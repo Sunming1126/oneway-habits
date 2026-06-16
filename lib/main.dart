@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'firebase_options.dart';
 import 'l10n/app_localizations.dart';
 import 'core/constants/app_theme.dart';
 import 'core/locale/locale_service.dart';
@@ -19,7 +20,7 @@ import 'presentation/screens/auth/onboarding_welcome_screen.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  await Firebase.initializeApp();
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
   await SystemChrome.setPreferredOrientations([
     DeviceOrientation.portraitUp,
@@ -63,7 +64,7 @@ class _ChatBillAppState extends State<ChatBillApp> {
     final prefs = await SharedPreferences.getInstance();
     final hasShown = prefs.getBool('has_shown_onboarding_welcome_v1') ?? false;
     final isLoggedIn = SessionService.instance.isLoggedIn;
-    
+
     setState(() {
       _shouldShowOnboarding = !hasShown && !isLoggedIn;
       _checkedOnboarding = true;
@@ -81,7 +82,10 @@ class _ChatBillAppState extends State<ChatBillApp> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([ThemeService.instance, LocaleService.instance]),
+      listenable: Listenable.merge([
+        ThemeService.instance,
+        LocaleService.instance,
+      ]),
       builder: (context, _) {
         return MaterialApp(
           title: 'OneSay: Voice Memo',
@@ -100,16 +104,14 @@ class _ChatBillAppState extends State<ChatBillApp> {
             '/welcome': (_) => const WelcomeScreen(),
           },
           home: !_checkedOnboarding
-              ? const Scaffold(
-                  body: Center(
-                    child: CircularProgressIndicator(),
-                  ),
-                )
+              ? const Scaffold(body: Center(child: CircularProgressIndicator()))
               : (_shouldShowOnboarding
-                  ? const OnboardingWelcomeScreen()
-                  : MainShell(
-                      key: ValueKey(LocaleService.instance.locale.languageCode),
-                    )),
+                    ? const OnboardingWelcomeScreen()
+                    : MainShell(
+                        key: ValueKey(
+                          LocaleService.instance.locale.languageCode,
+                        ),
+                      )),
         );
       },
     );

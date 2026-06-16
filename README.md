@@ -15,3 +15,9 @@ A few resources to get you started if this is your first Flutter project:
 For help getting started with Flutter development, view the
 [online documentation](https://docs.flutter.dev/), which offers tutorials,
 samples, guidance on mobile development, and a full API reference.
+
+# firebase配置的设备要求
+- iOS 15
+- macOS 10.15
+- tvOS 15
+- watchOS 7
