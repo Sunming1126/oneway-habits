@@ -11,9 +11,9 @@ class NotificationService {
   NotificationService._();
   static final NotificationService instance = NotificationService._();
 
-  static const _channelId          = 'screenremind_voice';
-  static const _activityChannelId  = 'screenremind_activity';
-  static const _reminderChannelId  = 'screenremind_reminder';
+  static const _channelId = 'screenremind_voice';
+  static const _activityChannelId = 'screenremind_activity';
+  static const _reminderChannelId = 'screenremind_reminder';
 
   static const _prefReminderEnabled = 'reminder_enabled';
   static const _prefReminderMinutes = 'reminder_advance_minutes';
@@ -22,10 +22,10 @@ class NotificationService {
   bool _ready = false;
 
   bool _reminderEnabled = true;
-  int  _reminderMinutes = 60;
+  int _reminderMinutes = 60;
 
   bool get reminderEnabled => _reminderEnabled;
-  int  get reminderMinutes => _reminderMinutes;
+  int get reminderMinutes => _reminderMinutes;
 
   // ── Dart-side polling (more reliable than AlarmManager on Chinese devices) ──
   Timer? _pollTimer;
@@ -41,7 +41,8 @@ class NotificationService {
     tz_data.initializeTimeZones();
 
     const android = AndroidInitializationSettings('@mipmap/ic_launcher');
-    const settings = InitializationSettings(android: android);
+    const ios = DarwinInitializationSettings();
+    const settings = InitializationSettings(android: android, iOS: ios);
     await _plugin.initialize(settings);
 
     final prefs = await SharedPreferences.getInstance();
@@ -55,8 +56,10 @@ class NotificationService {
   Future<void> requestPermissionsIfNeeded() async {
     if (!_ready) return;
     try {
-      final ap = _plugin.resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin>();
+      final ap = _plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
       if (ap == null) return;
       await ap.requestNotificationsPermission();
       if (_reminderEnabled) await ap.requestExactAlarmsPermission();
@@ -66,8 +69,10 @@ class NotificationService {
   /// Returns true if exact alarms are allowed (Android 12+).
   Future<bool> hasExactAlarmPermission() async {
     try {
-      final ap = _plugin.resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin>();
+      final ap = _plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
       if (ap == null) return true;
       return await ap.canScheduleExactNotifications() ?? false;
     } catch (_) {
@@ -109,7 +114,10 @@ class NotificationService {
     if (!_reminderEnabled) return;
     // Check immediately, then every 30 seconds
     _checkDueReminders();
-    _pollTimer = Timer.periodic(const Duration(seconds: 30), (_) => _checkDueReminders());
+    _pollTimer = Timer.periodic(
+      const Duration(seconds: 30),
+      (_) => _checkDueReminders(),
+    );
   }
 
   void stopReminderPolling() {
@@ -125,10 +133,12 @@ class NotificationService {
     final now = DateTime.now();
     try {
       // Filter at DB level — only load pending tasks with future due dates
-      final tasks = await DatabaseService.instance.getPendingTasksWithReminders();
+      final tasks = await DatabaseService.instance
+          .getPendingTasksWithReminders();
       for (final task in tasks) {
-        final reminderTime =
-            task.dueDate!.subtract(Duration(minutes: _reminderMinutes));
+        final reminderTime = task.dueDate!.subtract(
+          Duration(minutes: _reminderMinutes),
+        );
         final key = '${task.id}_$_reminderMinutes';
         // Fire if we are within a [-30s, +90s] window of the reminder time
         final diffSecs = now.difference(reminderTime).inSeconds;
@@ -145,11 +155,15 @@ class NotificationService {
   }
 
   Future<void> _showReminderNow(
-      String taskId, String title, String aheadLabel) async {
+    String taskId,
+    String title,
+    String aheadLabel,
+  ) async {
     final l10n = appL10n();
     final details = NotificationDetails(
       android: AndroidNotificationDetails(
-        _reminderChannelId, l10n.notifReminders,
+        _reminderChannelId,
+        l10n.notifReminders,
         channelDescription: l10n.notifRemindersDesc,
         importance: Importance.max,
         priority: Priority.max,
@@ -196,15 +210,19 @@ class NotificationService {
     final l10n = appL10n();
     final details = NotificationDetails(
       android: AndroidNotificationDetails(
-        _channelId, l10n.notifVoiceMemo,
+        _channelId,
+        l10n.notifVoiceMemo,
         channelDescription: l10n.notifVoiceMemoDesc,
-        importance: Importance.high, priority: Priority.high,
+        importance: Importance.high,
+        priority: Priority.high,
         icon: '@mipmap/ic_launcher',
       ),
     );
     await _plugin.show(
       DateTime.now().millisecondsSinceEpoch ~/ 1000,
-      l10n.memoAutoSaved, title, details,
+      l10n.memoAutoSaved,
+      title,
+      details,
     );
   }
 
@@ -213,16 +231,20 @@ class NotificationService {
     final l10n = appL10n();
     final details = NotificationDetails(
       android: AndroidNotificationDetails(
-        _activityChannelId, l10n.notifActivity,
+        _activityChannelId,
+        l10n.notifActivity,
         channelDescription: l10n.notifActivityDesc,
-        importance: Importance.high, priority: Priority.high,
+        importance: Importance.high,
+        priority: Priority.high,
         icon: '@mipmap/ic_launcher',
         visibility: NotificationVisibility.public,
       ),
     );
     await _plugin.show(
       DateTime.now().millisecondsSinceEpoch ~/ 1000,
-      title, body, details,
+      title,
+      body,
+      details,
     );
   }
 
@@ -246,22 +268,23 @@ class NotificationService {
     final scheduledUtc = tz.TZDateTime.from(scheduledLocal.toUtc(), tz.UTC);
 
     final l10n = appL10n();
-    final notifId    = _notifIdForTask(taskId);
+    final notifId = _notifIdForTask(taskId);
     final aheadLabel = ahead >= 60
         ? l10n.reminderAheadHours(ahead ~/ 60)
         : l10n.reminderAheadMinutes(ahead);
 
     final details = NotificationDetails(
       android: AndroidNotificationDetails(
-        _reminderChannelId, l10n.notifReminders,
+        _reminderChannelId,
+        l10n.notifReminders,
         channelDescription: l10n.notifRemindersDesc,
-        importance: Importance.max,       // MAX = heads-up banner
+        importance: Importance.max, // MAX = heads-up banner
         priority: Priority.max,
         icon: '@mipmap/ic_launcher',
         visibility: NotificationVisibility.public,
         playSound: true,
         enableVibration: true,
-        fullScreenIntent: true,           // shows even on lock screen
+        fullScreenIntent: true, // shows even on lock screen
       ),
     );
 
@@ -293,6 +316,5 @@ class NotificationService {
     await _plugin.cancelAll();
   }
 
-  int _notifIdForTask(String taskId) =>
-      taskId.hashCode.abs() & 0x7FFFFFFF;
+  int _notifIdForTask(String taskId) => taskId.hashCode.abs() & 0x7FFFFFFF;
 }
