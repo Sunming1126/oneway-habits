@@ -1,0 +1,117 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'l10n/app_localizations.dart';
+import 'core/constants/app_theme.dart';
+import 'core/locale/locale_service.dart';
+import 'data/services/cloud_service.dart';
+import 'data/services/session_service.dart';
+import 'data/services/notification_service.dart';
+import 'data/services/theme_service.dart';
+import 'data/services/quota_service.dart';
+import 'data/services/subscription_manager.dart';
+import 'presentation/screens/main_shell.dart';
+import 'presentation/screens/auth/welcome_screen.dart';
+import 'presentation/screens/auth/onboarding_welcome_screen.dart';
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  await Firebase.initializeApp();
+
+  await SystemChrome.setPreferredOrientations([
+    DeviceOrientation.portraitUp,
+    DeviceOrientation.portraitDown,
+  ]);
+  CloudService.instance.configure(
+    baseUrl: 'http://43.173.103.77/chatbill',
+    apiKey: '',
+  );
+  await LocaleService.instance.init();
+  await ThemeService.instance.init();
+  await SessionService.instance.init();
+
+  await QuotaService.instance.init();
+  SubscriptionManager.instance.init();
+
+  await NotificationService.instance.init();
+
+  runApp(const ChatBillApp());
+}
+
+class ChatBillApp extends StatefulWidget {
+  const ChatBillApp({super.key});
+
+  @override
+  State<ChatBillApp> createState() => _ChatBillAppState();
+}
+
+class _ChatBillAppState extends State<ChatBillApp> {
+  bool _checkedOnboarding = false;
+  bool _shouldShowOnboarding = false;
+
+  @override
+  void initState() {
+    super.initState();
+    LocaleService.instance.addListener(_onLocaleChanged);
+    _checkOnboarding();
+  }
+
+  Future<void> _checkOnboarding() async {
+    final prefs = await SharedPreferences.getInstance();
+    final hasShown = prefs.getBool('has_shown_onboarding_welcome_v1') ?? false;
+    final isLoggedIn = SessionService.instance.isLoggedIn;
+    
+    setState(() {
+      _shouldShowOnboarding = !hasShown && !isLoggedIn;
+      _checkedOnboarding = true;
+    });
+  }
+
+  @override
+  void dispose() {
+    LocaleService.instance.removeListener(_onLocaleChanged);
+    super.dispose();
+  }
+
+  void _onLocaleChanged() => setState(() {});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([ThemeService.instance, LocaleService.instance]),
+      builder: (context, _) {
+        return MaterialApp(
+          title: 'OneSay: Voice Memo',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.light,
+          locale: LocaleService.instance.locale,
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          routes: {
+            '/main': (_) => const MainShell(),
+            '/welcome': (_) => const WelcomeScreen(),
+          },
+          home: !_checkedOnboarding
+              ? const Scaffold(
+                  body: Center(
+                    child: CircularProgressIndicator(),
+                  ),
+                )
+              : (_shouldShowOnboarding
+                  ? const OnboardingWelcomeScreen()
+                  : MainShell(
+                      key: ValueKey(LocaleService.instance.locale.languageCode),
+                    )),
+        );
+      },
+    );
+  }
+}

@@ -1,0 +1,809 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for Japanese (`ja`).
+class AppLocalizationsJa extends AppLocalizations {
+  AppLocalizationsJa([String locale = 'ja']) : super(locale);
+
+  @override
+  String get appTitle => 'ChatBill';
+
+  @override
+  String get navToday => '今日';
+
+  @override
+  String get navStats => '統計';
+
+  @override
+  String get navGroups => 'グループ';
+
+  @override
+  String get navJournal => 'ノート';
+
+  @override
+  String get navActivity => 'アクティビティ';
+
+  @override
+  String get navProfile => 'マイページ';
+
+  @override
+  String get today => '今日';
+
+  @override
+  String get tomorrow => '明日';
+
+  @override
+  String get yesterday => '昨日';
+
+  @override
+  String get all => 'すべて';
+
+  @override
+  String get delete => '削除';
+
+  @override
+  String noTasksFor(Object date) {
+    return '$date のタスクはありません';
+  }
+
+  @override
+  String doneProgress(Object done, Object total) {
+    return '$done/$total 完了';
+  }
+
+  @override
+  String get onlyCreatorCanDelete => 'タスクの作成者のみがグループタスクを削除できます。';
+
+  @override
+  String get newTask => '新しいタスク';
+
+  @override
+  String get you => 'あなた';
+
+  @override
+  String get goToToday => '今日へ';
+
+  @override
+  String get activity => 'アクティビティ';
+
+  @override
+  String get markAllRead => 'すべて既読にする';
+
+  @override
+  String get noActivityYet => 'アクティビティはありません';
+
+  @override
+  String get sectionNew => '新規';
+
+  @override
+  String get sectionEarlier => '過去';
+
+  @override
+  String get justNow => 'たった今';
+
+  @override
+  String minAgo(Object count) {
+    return '$count分前';
+  }
+
+  @override
+  String hoursAgo(Object count) {
+    return '$count時間前';
+  }
+
+  @override
+  String daysAgo(Object count) {
+    return '$count日前';
+  }
+
+  @override
+  String get overdue => '期限切れ';
+
+  @override
+  String get taskReminders => 'タスクリマインダー';
+
+  @override
+  String get taskRemindersDesc => 'タスクの期限前に通知を受け取ります。設定時間があるタスクのみ有効。';
+
+  @override
+  String get exactAlarmPermission => '正確なアラーム権限が必要です。設定で許可してください。';
+
+  @override
+  String get remindMe => '通知設定';
+
+  @override
+  String minBefore(Object count) {
+    return '$count分前';
+  }
+
+  @override
+  String hoursBefore(Object count) {
+    return '$count時間前';
+  }
+
+  @override
+  String get xiaomiExtraTitle => 'Xiaomi / HyperOS · 追加設定';
+
+  @override
+  String get xiaomiExtraDesc =>
+      'Xiaomi製デバイスでは、バックグラウンドでの通知がブロックされないように以下の権限を許可してください：';
+
+  @override
+  String get xiaomiAutostart => '① 自動起動を有効にする';
+
+  @override
+  String get xiaomiAutostartSub => '設定 → アプリ → アプリを管理 → AirMemo → 自動起動';
+
+  @override
+  String get xiaomiBattery => '② バッテリー制限なし';
+
+  @override
+  String get xiaomiBatterySub => '設定 → アプリ → アプリを管理 → AirMemo → 省電力設定 → 制限なし';
+
+  @override
+  String get xiaomiNotification => '③ バックグラウンド通知';
+
+  @override
+  String get xiaomiNotificationSub => '設定 → 通知 → AirMemo → すべての通知を許可';
+
+  @override
+  String get profile => 'マイページ';
+
+  @override
+  String get notSignedIn => 'ログインしていません';
+
+  @override
+  String get signInToCustomize => 'ログインしてプロフィールをカスタマイズ';
+
+  @override
+  String userId(Object id) {
+    return 'ID: $id';
+  }
+
+  @override
+  String get lockScreenWidget => 'ロック画面ウィジェット';
+
+  @override
+  String get showOnLockScreen => 'ロック画面に表示';
+
+  @override
+  String get showOnLockScreenSub => 'ロック画面に今日のタスクを表示する';
+
+  @override
+  String get showGroupTasks => 'グループタスクを表示';
+
+  @override
+  String get showGroupTasksSub => '他から割り当てられたタスクを含む';
+
+  @override
+  String get maxTasksShown => '最大表示件数';
+
+  @override
+  String get lockScreen => 'ロック画面';
+
+  @override
+  String get lockScreenNotif => 'ロック画面に通知を表示';
+
+  @override
+  String get lockScreenNotifSub => '常駐通知として今日のタスクを表示する';
+
+  @override
+  String get notifications => '通知';
+
+  @override
+  String get pushNotifications => 'プッシュ通知';
+
+  @override
+  String get groupTaskAlerts => 'グループタスク通知';
+
+  @override
+  String get doNotDisturb => 'お休みモード';
+
+  @override
+  String get account => 'アカウント';
+
+  @override
+  String get signInWithEmail => 'メールアドレスでログイン';
+
+  @override
+  String get signOut => 'ログアウト';
+
+  @override
+  String get appVersion => 'ChatBill v1.0.0';
+
+  @override
+  String get editUsername => 'ユーザー名の変更';
+
+  @override
+  String get newUsername => '新しいユーザー名';
+
+  @override
+  String get cancel => 'キャンセル';
+
+  @override
+  String get save => '保存';
+
+  @override
+  String get avatarColor => 'アバターカラー';
+
+  @override
+  String get createAccount => 'アカウント作成';
+
+  @override
+  String get signIn => 'ログイン';
+
+  @override
+  String get username => 'ユーザー名';
+
+  @override
+  String get email => 'メールアドレス';
+
+  @override
+  String get password => 'パスワード';
+
+  @override
+  String get register => '新規登録';
+
+  @override
+  String get alreadyHaveAccount => 'アカウントをお持ちですか？';
+
+  @override
+  String get createNewAccount => '新規アカウントを作成';
+
+  @override
+  String taskCount(Object count) {
+    return '$count 件のタスク';
+  }
+
+  @override
+  String tasksCount(Object count) {
+    return '$count 件のタスク';
+  }
+
+  @override
+  String get language => '言語';
+
+  @override
+  String get languageEnglish => 'English';
+
+  @override
+  String get languageChinese => '中文';
+
+  @override
+  String get languageSpanish => 'Español';
+
+  @override
+  String get languageJapanese => '日本語';
+
+  @override
+  String get welcomeBack => 'おかえりなさい';
+
+  @override
+  String get joinSubtitle => 'メールアドレスで ScreenRemind に登録';
+
+  @override
+  String get signInSubtitle => 'メールアドレスでログイン';
+
+  @override
+  String get inviteCode => '招待コード';
+
+  @override
+  String get fillAllFields => 'すべての項目を入力してください';
+
+  @override
+  String get enterUsername => 'ユーザー名を入力してください';
+
+  @override
+  String get invalidInviteCode => '無効な招待コードです';
+
+  @override
+  String get alreadyHaveAccountSignIn => 'アカウントをお持ちですか？ログインへ';
+
+  @override
+  String get noAccountSignUp => 'アカウントがありませんか？登録へ';
+
+  @override
+  String get skipForNow => '一時的にスキップ';
+
+  @override
+  String get groups => 'グループ';
+
+  @override
+  String get loginRequired => 'ログインが必要です';
+
+  @override
+  String get loginRequiredBody => 'グループの作成や参加にはログインが必要です。';
+
+  @override
+  String get later => '後で';
+
+  @override
+  String get createNewGroup => '新規グループを作成';
+
+  @override
+  String get inviteFriends => '友達やチームメイトを招待してコラボレーション';
+
+  @override
+  String membersTasks(Object members, Object tasks) {
+    return '$members 人のメンバー · $tasks 件のタスク';
+  }
+
+  @override
+  String completedCount(Object done, Object total) {
+    return '$done / $total 完了';
+  }
+
+  @override
+  String doneCount(Object done, Object total) {
+    return '$done / $total 完了';
+  }
+
+  @override
+  String joinCodeCopied(Object code) {
+    return '参加コードをコピーしました: $code';
+  }
+
+  @override
+  String codeLabel(Object code) {
+    return 'コード: $code';
+  }
+
+  @override
+  String get share => '共有';
+
+  @override
+  String get leave => '退出';
+
+  @override
+  String get membersCanCreate => 'メンバーにタスク作成を許可';
+
+  @override
+  String get tabTasks => 'タスク';
+
+  @override
+  String get tabGroupChat => 'グループチャット';
+
+  @override
+  String get noGroupTasks => 'このグループにはまだタスクがありません。';
+
+  @override
+  String get groupTasksFilterAll => 'すべて';
+
+  @override
+  String get groupTasksFilterToday => '今日';
+
+  @override
+  String get groupTasksFilterPending => '未完了';
+
+  @override
+  String get groupTasksFilterDone => '完了';
+
+  @override
+  String get messageGroupHint => 'メッセージを入力...';
+
+  @override
+  String get leaveGroupTitle => 'グループを退出しますか？';
+
+  @override
+  String leaveGroupBody(Object name) {
+    return '「$name」を退出しますか？参加コードでいつでも再参加できます。';
+  }
+
+  @override
+  String get newGroup => '新規グループを作成';
+
+  @override
+  String get groupNameHint => 'グループ名...';
+
+  @override
+  String get passwordOptional => 'パスワード（任意）';
+
+  @override
+  String get maxMembers => '最大人数：';
+
+  @override
+  String get color => 'カラー';
+
+  @override
+  String get createGroup => 'グループを作成';
+
+  @override
+  String get joinGroup => 'グループに参加';
+
+  @override
+  String get enterJoinCode => '参加コードを入力...';
+
+  @override
+  String get passwordIfRequired => 'パスワード（必要な場合）';
+
+  @override
+  String get me => '自分';
+
+  @override
+  String get user => 'ユーザー';
+
+  @override
+  String get unknown => '不明';
+
+  @override
+  String get recognizing => '認識中...';
+
+  @override
+  String get listening => '聞き取り中...';
+
+  @override
+  String get whatToDo => '何をしますか？';
+
+  @override
+  String get addDateTime => '日時を追加';
+
+  @override
+  String todayAt(Object time) {
+    return '今日、$time';
+  }
+
+  @override
+  String tomorrowAt(Object time) {
+    return '明日、$time';
+  }
+
+  @override
+  String dateAt(Object date, Object time) {
+    return '$date、$time';
+  }
+
+  @override
+  String get groupSection => 'グループ';
+
+  @override
+  String get prioritySection => '優先度';
+
+  @override
+  String get personal => '個人';
+
+  @override
+  String get priorityHigh => '高';
+
+  @override
+  String get priorityMedium => '中';
+
+  @override
+  String get priorityLow => '低';
+
+  @override
+  String get addReminder => 'リマインダーを追加';
+
+  @override
+  String get am => '午前';
+
+  @override
+  String get pm => '午後';
+
+  @override
+  String get aiDraftedMemo => 'AIがメモを下書きしました';
+
+  @override
+  String get title => 'タイトル';
+
+  @override
+  String get noDueTime => '期限なし';
+
+  @override
+  String priorityLabel(Object name) {
+    return '優先度: $name';
+  }
+
+  @override
+  String get noGroup => 'グループなし';
+
+  @override
+  String groupLabel(Object name) {
+    return 'グループ: $name';
+  }
+
+  @override
+  String get discard => '破棄';
+
+  @override
+  String get saveNow => '今すぐ保存';
+
+  @override
+  String autoSaved(Object title) {
+    return '自動保存：$title';
+  }
+
+  @override
+  String memoSaved(Object title) {
+    return 'メモを保存しました：$title';
+  }
+
+  @override
+  String get noComments => 'コメントはまだありません。\n最初のコメントを書いてみましょう！';
+
+  @override
+  String get addComment => 'コメントを追加...';
+
+  @override
+  String fromAssignee(Object name) {
+    return '作成者：$name';
+  }
+
+  @override
+  String get releaseToCancel => '離すとキャンセル';
+
+  @override
+  String get slideUpToCancel => '上にスワイプしてキャンセル';
+
+  @override
+  String recordingEndsIn(Object seconds) {
+    return '録音終了まであと $seconds 秒';
+  }
+
+  @override
+  String get tapToDismiss => 'タップして閉じる';
+
+  @override
+  String get analyzing => '分析中…';
+
+  @override
+  String get keepHolding => '長押ししたまま話してください…';
+
+  @override
+  String get noSpeechDetected => '音声が検出されませんでした。\nタップして閉じる';
+
+  @override
+  String get recognitionFailed => '認識に失敗しました。\nタップして閉じる';
+
+  @override
+  String get weekMon => '月';
+
+  @override
+  String get weekTue => '火';
+
+  @override
+  String get weekWed => '水';
+
+  @override
+  String get weekThu => '木';
+
+  @override
+  String get weekFri => '金';
+
+  @override
+  String get weekSat => '土';
+
+  @override
+  String get weekSun => '日';
+
+  @override
+  String get notifVoiceMemo => 'ボイスメモ';
+
+  @override
+  String get notifVoiceMemoDesc => 'ボイスメモ自动保存の通知';
+
+  @override
+  String get notifActivity => 'アクティビティ';
+
+  @override
+  String get notifActivityDesc => 'タスクの更新やリマインダー';
+
+  @override
+  String get notifReminders => 'タスクリマインダー';
+
+  @override
+  String get notifRemindersDesc => '間近のタスクリマインダー';
+
+  @override
+  String get memoAutoSaved => 'メモが自動保存されました';
+
+  @override
+  String taskDueIn(Object label) {
+    return '⏰ 残り時間：$label';
+  }
+
+  @override
+  String reminderAheadHours(Object count) {
+    return '$count時間';
+  }
+
+  @override
+  String reminderAheadMinutes(Object count) {
+    return '$count分';
+  }
+
+  @override
+  String activityCreated(Object actor, Object title) {
+    return '$actor が「$title」を作成しました';
+  }
+
+  @override
+  String activityCompleted(Object actor, Object title) {
+    return '$actor が「$title」を完了しました';
+  }
+
+  @override
+  String activityReopened(Object actor, Object title) {
+    return '$actor が「$title」を再開しました';
+  }
+
+  @override
+  String activityJoinedGroup(Object actor, Object name) {
+    return '$actor が「$name」に参加しました';
+  }
+
+  @override
+  String activityLeftGroup(Object actor, Object name) {
+    return '$actor が「$name」から退出しました';
+  }
+
+  @override
+  String activityCreatedGroup(Object actor, Object name) {
+    return '$actor がグループ「$name」を作成しました';
+  }
+
+  @override
+  String activityVoiceAuto(Object actor, Object title) {
+    return '$actor がボイスメモ「$title」を自動保存しました';
+  }
+
+  @override
+  String activityVoiceSaved(Object actor, Object title) {
+    return '$actor がボイスメモ「$title」を保存しました';
+  }
+
+  @override
+  String get groupNotFound => 'グループが見つかりません。参加コードを確認してください。';
+
+  @override
+  String get groupRequiresPassword => 'このグループはパスワードが必要です。';
+
+  @override
+  String get incorrectPassword => 'パスワードが正しくありません。';
+
+  @override
+  String groupFull(Object max) {
+    return 'グループの最大人数（$max人）に達しています。';
+  }
+
+  @override
+  String get emailAlreadyRegistered => 'メールアドレスは既に登録されています';
+
+  @override
+  String get accountNotFound => 'アカウントが見つかりません';
+
+  @override
+  String get incorrectLoginPassword => 'パスワードが間違っています';
+
+  @override
+  String get guideSkip => 'スキップ';
+
+  @override
+  String get guideNext => '次へ';
+
+  @override
+  String get guideStart => '体験を開始';
+
+  @override
+  String get guideStep0Title => '� 今日のタスクと習慣';
+
+  @override
+  String get guideStep0Desc =>
+      'こちらは「今日」ページです。毎日のToDo、音声メモ、そして記録が必要な習慣が表示されます。上部の週カレンダーをタップして、素早く習慣を記録しましょう！';
+
+  @override
+  String get guideStep1Title => '� 習慣の分析と統計';
+
+  @override
+  String get guideStep1Desc =>
+      'こちらは「統計」ページです。完了率ヒートマップ、今日の習慣リスト、継続日数（Streak）など、あなたの習慣進捗を視覚的に深く分析・表示します。';
+
+  @override
+  String get guideStep2Title => '✍️ 音声メモと手動ノート';
+
+  @override
+  String get guideStep2Desc =>
+      'こちらは「メモ」ページです。マイクを長押ししてリアルタイムの音声入力を行うか、「+」ボタンをタップして手動で書き留めます。クラウドAIがスマートに解析・保存します。';
+
+  @override
+  String get guideStep3Title => '⚙️ 設定とグラデーションテーマ';
+
+  @override
+  String get guideStep3Desc =>
+      'こちらは「マイ」ページです。ユーザー名やアイコンカラーのカスタマイズ、ロック画面ウィジェットの切り替え、お好みの美しいグラデーションテーマの設定ができます。';
+
+  @override
+  String get speakTooShort => '録音時間が短すぎます';
+
+  @override
+  String get networkWeakManual => 'ネットワークが弱いため、手動作成モードを開始しました';
+
+  @override
+  String get tapAnywhereComplete => '任意の空白部分をタップしてスマート整理を完了';
+
+  @override
+  String get chooseLangAndTheme => '言語とテーマカラーの選択';
+
+  @override
+  String get selectLanguage => '言語を選択';
+
+  @override
+  String get chooseThemeColor => 'テーマカラーを選択';
+
+  @override
+  String get themeClassic => 'クラシック';
+
+  @override
+  String get themeBlue => 'ブルー';
+
+  @override
+  String get themeObsidian => 'オブシディアン';
+
+  @override
+  String get themeSakura => 'サクラ';
+
+  @override
+  String get welcomeSubtitle => 'マルチデバイス同期・爆速AI音声スケジュール管理';
+
+  @override
+  String get nextStep => '次へ';
+
+  @override
+  String get back => '戻る';
+
+  @override
+  String get skipAndStart => 'スキップして体験を開始';
+
+  @override
+  String get signInOrSignUp => 'ログイン / 新規登録';
+
+  @override
+  String get subscription => 'サブスクリプション';
+
+  @override
+  String get memberFree => '無料';
+
+  @override
+  String get memberPremium => 'プレミアム';
+
+  @override
+  String get memberPremiumActive => 'プレミアム有効';
+
+  @override
+  String memberFreeDesc(Object limit) {
+    return '無料プラン：月 $limit 件の音声録音';
+  }
+
+  @override
+  String get memberPremiumDesc => '音声録音が無制限';
+
+  @override
+  String remainingQuota(Object total, Object used) {
+    return '今月の使用量：$used/$total 件';
+  }
+
+  @override
+  String get upgradeToPremium => 'プレミアムにアップグレード';
+
+  @override
+  String subscriptionExpiry(Object date) {
+    return '有効期限：$date';
+  }
+
+  @override
+  String get journalTab => 'ノート';
+
+  @override
+  String get activityTab => 'アクティビティ';
+
+  @override
+  String get journalEmpty => 'ノートがありません';
+
+  @override
+  String get journalHint => 'マイクを長押しして音声入力';
+
+  @override
+  String get journalTitle => 'デイリーノート';
+}

@@ -1,0 +1,808 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for Chinese (`zh`).
+class AppLocalizationsZh extends AppLocalizations {
+  AppLocalizationsZh([String locale = 'zh']) : super(locale);
+
+  @override
+  String get appTitle => 'ChatBill';
+
+  @override
+  String get navToday => '今日';
+
+  @override
+  String get navStats => '统计';
+
+  @override
+  String get navGroups => '群组';
+
+  @override
+  String get navJournal => '记事';
+
+  @override
+  String get navActivity => '动态';
+
+  @override
+  String get navProfile => '我的';
+
+  @override
+  String get today => '今天';
+
+  @override
+  String get tomorrow => '明天';
+
+  @override
+  String get yesterday => '昨天';
+
+  @override
+  String get all => '全部';
+
+  @override
+  String get delete => '删除';
+
+  @override
+  String noTasksFor(Object date) {
+    return '$date 暂无待办';
+  }
+
+  @override
+  String doneProgress(Object done, Object total) {
+    return '已完成 $done/$total';
+  }
+
+  @override
+  String get onlyCreatorCanDelete => '只有任务创建者可以删除群组任务。';
+
+  @override
+  String get newTask => '新待办';
+
+  @override
+  String get you => '你';
+
+  @override
+  String get goToToday => '今天';
+
+  @override
+  String get activity => '动态';
+
+  @override
+  String get markAllRead => '全部已读';
+
+  @override
+  String get noActivityYet => '暂无动态';
+
+  @override
+  String get sectionNew => '未读';
+
+  @override
+  String get sectionEarlier => '更早';
+
+  @override
+  String get justNow => '刚刚';
+
+  @override
+  String minAgo(Object count) {
+    return '$count 分钟前';
+  }
+
+  @override
+  String hoursAgo(Object count) {
+    return '$count 小时前';
+  }
+
+  @override
+  String daysAgo(Object count) {
+    return '$count 天前';
+  }
+
+  @override
+  String get overdue => '已逾期';
+
+  @override
+  String get taskReminders => '待办提醒';
+
+  @override
+  String get taskRemindersDesc => '在待办到期前收到通知，仅适用于设置了时间的待办。';
+
+  @override
+  String get exactAlarmPermission => '需要精确闹钟权限，点击前往系统设置授权。';
+
+  @override
+  String get remindMe => '提前提醒';
+
+  @override
+  String minBefore(Object count) {
+    return '提前 $count 分钟';
+  }
+
+  @override
+  String hoursBefore(Object count) {
+    return '提前 $count 小时';
+  }
+
+  @override
+  String get xiaomiExtraTitle => '小米 / 澎湃系统 · 额外设置';
+
+  @override
+  String get xiaomiExtraDesc => '小米设备需手动开启以下权限，否则后台通知会被系统拦截：';
+
+  @override
+  String get xiaomiAutostart => '① 开启自启动';
+
+  @override
+  String get xiaomiAutostartSub => '设置 → 应用 → 管理应用 → AirMemo → 自启动';
+
+  @override
+  String get xiaomiBattery => '② 无限制省电策略';
+
+  @override
+  String get xiaomiBatterySub => '设置 → 应用 → 管理应用 → AirMemo → 省电策略 → 无限制';
+
+  @override
+  String get xiaomiNotification => '③ 后台弹出通知';
+
+  @override
+  String get xiaomiNotificationSub => '设置 → 通知 → 选择 AirMemo → 开启所有通知';
+
+  @override
+  String get profile => '我的';
+
+  @override
+  String get notSignedIn => '未登录';
+
+  @override
+  String get signInToCustomize => '登录后可自定义个人资料';
+
+  @override
+  String userId(Object id) {
+    return 'ID: $id';
+  }
+
+  @override
+  String get lockScreenWidget => '锁屏小组件';
+
+  @override
+  String get showOnLockScreen => '在锁屏显示';
+
+  @override
+  String get showOnLockScreenSub => '在锁屏上显示今日待办';
+
+  @override
+  String get showGroupTasks => '显示群组任务';
+
+  @override
+  String get showGroupTasksSub => '包含他人分配的任务';
+
+  @override
+  String get maxTasksShown => '最多显示条数';
+
+  @override
+  String get lockScreen => '锁屏通知';
+
+  @override
+  String get lockScreenNotif => '锁屏显示待办';
+
+  @override
+  String get lockScreenNotifSub => '以常驻通知形式显示今日待办';
+
+  @override
+  String get notifications => '通知';
+
+  @override
+  String get pushNotifications => '推送通知';
+
+  @override
+  String get groupTaskAlerts => '群组任务提醒';
+
+  @override
+  String get doNotDisturb => '勿扰模式';
+
+  @override
+  String get account => '账号';
+
+  @override
+  String get signInWithEmail => '邮箱登录';
+
+  @override
+  String get signOut => '退出登录';
+
+  @override
+  String get appVersion => 'ChatBill v1.0.0';
+
+  @override
+  String get editUsername => '修改昵称';
+
+  @override
+  String get newUsername => '新昵称';
+
+  @override
+  String get cancel => '取消';
+
+  @override
+  String get save => '保存';
+
+  @override
+  String get avatarColor => '头像颜色';
+
+  @override
+  String get createAccount => '注册账号';
+
+  @override
+  String get signIn => '登录';
+
+  @override
+  String get username => '用户名';
+
+  @override
+  String get email => '邮箱';
+
+  @override
+  String get password => '密码';
+
+  @override
+  String get register => '注册';
+
+  @override
+  String get alreadyHaveAccount => '已有账号？';
+
+  @override
+  String get createNewAccount => '创建新账号';
+
+  @override
+  String taskCount(Object count) {
+    return '$count 条任务';
+  }
+
+  @override
+  String tasksCount(Object count) {
+    return '$count 条任务';
+  }
+
+  @override
+  String get language => '语言';
+
+  @override
+  String get languageEnglish => 'English';
+
+  @override
+  String get languageChinese => '中文';
+
+  @override
+  String get languageSpanish => 'Español';
+
+  @override
+  String get languageJapanese => '日本語';
+
+  @override
+  String get welcomeBack => '欢迎回来';
+
+  @override
+  String get joinSubtitle => '使用邮箱加入 ScreenRemind';
+
+  @override
+  String get signInSubtitle => '使用邮箱登录';
+
+  @override
+  String get inviteCode => '邀请码';
+
+  @override
+  String get fillAllFields => '请填写所有字段';
+
+  @override
+  String get enterUsername => '请输入用户名';
+
+  @override
+  String get invalidInviteCode => '邀请码无效';
+
+  @override
+  String get alreadyHaveAccountSignIn => '已有账号？去登录';
+
+  @override
+  String get noAccountSignUp => '没有账号？去注册';
+
+  @override
+  String get skipForNow => '暂时跳过';
+
+  @override
+  String get groups => '群组';
+
+  @override
+  String get loginRequired => '需要登录';
+
+  @override
+  String get loginRequiredBody => '登录后才能创建或加入群组。';
+
+  @override
+  String get later => '稍后';
+
+  @override
+  String get createNewGroup => '创建新群组';
+
+  @override
+  String get inviteFriends => '邀请朋友或队友一起协作';
+
+  @override
+  String membersTasks(Object members, Object tasks) {
+    return '$members 人 · $tasks 条任务';
+  }
+
+  @override
+  String completedCount(Object done, Object total) {
+    return '已完成 $done/$total';
+  }
+
+  @override
+  String doneCount(Object done, Object total) {
+    return '$done/$total 已完成';
+  }
+
+  @override
+  String joinCodeCopied(Object code) {
+    return '已复制加入码：$code';
+  }
+
+  @override
+  String codeLabel(Object code) {
+    return '加入码：$code';
+  }
+
+  @override
+  String get share => '分享';
+
+  @override
+  String get leave => '退出';
+
+  @override
+  String get membersCanCreate => '成员可创建任务';
+
+  @override
+  String get tabTasks => '任务';
+
+  @override
+  String get tabGroupChat => '群聊';
+
+  @override
+  String get noGroupTasks => '该群组暂无任务。';
+
+  @override
+  String get groupTasksFilterAll => '全部';
+
+  @override
+  String get groupTasksFilterToday => '今天';
+
+  @override
+  String get groupTasksFilterPending => '待完成';
+
+  @override
+  String get groupTasksFilterDone => '已完成';
+
+  @override
+  String get messageGroupHint => '发送群消息...';
+
+  @override
+  String get leaveGroupTitle => '退出群组？';
+
+  @override
+  String leaveGroupBody(Object name) {
+    return '确定退出「$name」？可使用加入码重新加入。';
+  }
+
+  @override
+  String get newGroup => '新建群组';
+
+  @override
+  String get groupNameHint => '群组名称...';
+
+  @override
+  String get passwordOptional => '密码（可选）';
+
+  @override
+  String get maxMembers => '人数上限：';
+
+  @override
+  String get color => '颜色';
+
+  @override
+  String get createGroup => '创建群组';
+
+  @override
+  String get joinGroup => '加入群组';
+
+  @override
+  String get enterJoinCode => '输入加入码...';
+
+  @override
+  String get passwordIfRequired => '密码（如需要）';
+
+  @override
+  String get me => '我';
+
+  @override
+  String get user => '用户';
+
+  @override
+  String get unknown => '未知';
+
+  @override
+  String get recognizing => '识别中...';
+
+  @override
+  String get listening => '聆听中...';
+
+  @override
+  String get whatToDo => '你需要做什么？';
+
+  @override
+  String get addDateTime => '添加日期和时间';
+
+  @override
+  String todayAt(Object time) {
+    return '今天 $time';
+  }
+
+  @override
+  String tomorrowAt(Object time) {
+    return '明天 $time';
+  }
+
+  @override
+  String dateAt(Object date, Object time) {
+    return '$date $time';
+  }
+
+  @override
+  String get groupSection => '群组';
+
+  @override
+  String get prioritySection => '优先级';
+
+  @override
+  String get personal => '个人';
+
+  @override
+  String get priorityHigh => '高';
+
+  @override
+  String get priorityMedium => '中';
+
+  @override
+  String get priorityLow => '低';
+
+  @override
+  String get addReminder => '添加待办';
+
+  @override
+  String get am => '上午';
+
+  @override
+  String get pm => '下午';
+
+  @override
+  String get aiDraftedMemo => 'AI 已为你整理备忘';
+
+  @override
+  String get title => '标题';
+
+  @override
+  String get noDueTime => '无截止时间';
+
+  @override
+  String priorityLabel(Object name) {
+    return '优先级：$name';
+  }
+
+  @override
+  String get noGroup => '无群组';
+
+  @override
+  String groupLabel(Object name) {
+    return '群组：$name';
+  }
+
+  @override
+  String get discard => '放弃';
+
+  @override
+  String get saveNow => '立即保存';
+
+  @override
+  String autoSaved(Object title) {
+    return '已自动保存：$title';
+  }
+
+  @override
+  String memoSaved(Object title) {
+    return '备忘已保存：$title';
+  }
+
+  @override
+  String get noComments => '暂无评论\n来发表第一条吧！';
+
+  @override
+  String get addComment => '添加评论...';
+
+  @override
+  String fromAssignee(Object name) {
+    return '来自 $name';
+  }
+
+  @override
+  String get releaseToCancel => '松手取消';
+
+  @override
+  String get slideUpToCancel => '上滑取消';
+
+  @override
+  String recordingEndsIn(Object seconds) {
+    return '录音将在 $seconds 秒后结束';
+  }
+
+  @override
+  String get tapToDismiss => '点击关闭';
+
+  @override
+  String get analyzing => '分析中…';
+
+  @override
+  String get keepHolding => '继续按住说话…';
+
+  @override
+  String get noSpeechDetected => '未检测到语音\n点击关闭';
+
+  @override
+  String get recognitionFailed => '识别失败\n点击关闭';
+
+  @override
+  String get weekMon => '一';
+
+  @override
+  String get weekTue => '二';
+
+  @override
+  String get weekWed => '三';
+
+  @override
+  String get weekThu => '四';
+
+  @override
+  String get weekFri => '五';
+
+  @override
+  String get weekSat => '六';
+
+  @override
+  String get weekSun => '日';
+
+  @override
+  String get notifVoiceMemo => '语音备忘';
+
+  @override
+  String get notifVoiceMemoDesc => '语音备忘自动保存通知';
+
+  @override
+  String get notifActivity => '动态';
+
+  @override
+  String get notifActivityDesc => '任务更新与提醒';
+
+  @override
+  String get notifReminders => '待办提醒';
+
+  @override
+  String get notifRemindersDesc => '即将到期的待办提醒';
+
+  @override
+  String get memoAutoSaved => '备忘已自动保存';
+
+  @override
+  String taskDueIn(Object label) {
+    return '⏰ 还有 $label 到期';
+  }
+
+  @override
+  String reminderAheadHours(Object count) {
+    return '$count小时';
+  }
+
+  @override
+  String reminderAheadMinutes(Object count) {
+    return '$count分钟';
+  }
+
+  @override
+  String activityCreated(Object actor, Object title) {
+    return '$actor 创建了「$title」';
+  }
+
+  @override
+  String activityCompleted(Object actor, Object title) {
+    return '$actor 完成了「$title」';
+  }
+
+  @override
+  String activityReopened(Object actor, Object title) {
+    return '$actor 重新打开了「$title」';
+  }
+
+  @override
+  String activityJoinedGroup(Object actor, Object name) {
+    return '$actor 加入了「$name」';
+  }
+
+  @override
+  String activityLeftGroup(Object actor, Object name) {
+    return '$actor 退出了「$name」';
+  }
+
+  @override
+  String activityCreatedGroup(Object actor, Object name) {
+    return '$actor 创建了群组「$name」';
+  }
+
+  @override
+  String activityVoiceAuto(Object actor, Object title) {
+    return '$actor 自动保存了语音备忘：「$title」';
+  }
+
+  @override
+  String activityVoiceSaved(Object actor, Object title) {
+    return '$actor 保存了语音备忘：「$title」';
+  }
+
+  @override
+  String get groupNotFound => '未找到群组，请检查加入码。';
+
+  @override
+  String get groupRequiresPassword => '该群组需要密码。';
+
+  @override
+  String get incorrectPassword => '密码错误。';
+
+  @override
+  String groupFull(Object max) {
+    return '群组已满（最多 $max 人）。';
+  }
+
+  @override
+  String get emailAlreadyRegistered => '该邮箱已注册';
+
+  @override
+  String get accountNotFound => '账号不存在';
+
+  @override
+  String get incorrectLoginPassword => '密码错误';
+
+  @override
+  String get guideSkip => '跳过';
+
+  @override
+  String get guideNext => '下一步';
+
+  @override
+  String get guideStart => '开始体验';
+
+  @override
+  String get guideStep0Title => '� 今日待办与打卡';
+
+  @override
+  String get guideStep0Desc =>
+      '这里是【今日】页面。集中展示你当天的所有待办事项、语音备忘以及需要打卡的习惯。通过顶部的滑动周历，轻松点按即可实现极速习惯打卡！';
+
+  @override
+  String get guideStep1Title => '� 习惯分析与统计';
+
+  @override
+  String get guideStep1Desc =>
+      '这里是【统计】页面。为你深度呈现已打卡习惯的宏观分析。包括习惯完成率热力图、今日习惯卡片以及连续打卡天数（Streak），督促你每日进步。';
+
+  @override
+  String get guideStep2Title => '✍️ 随心语音与手动记事';
+
+  @override
+  String get guideStep2Desc =>
+      '这里是【记事】页面。长按住右下角的麦克风进行流式语音转写，或者点击 “+” 按钮直接手动输入。智能云端实时解析，为你的生活点滴保驾护航。';
+
+  @override
+  String get guideStep3Title => '⚙️ 个人中心与渐变背景';
+
+  @override
+  String get guideStep3Desc =>
+      '这里是【我的】页面。你可以自定义昵称与头像颜色，还可以开启锁屏小组件，或者挑选一款你最心仪的梦幻毛玻璃渐变背景配色方案，打造专属的主题风格。';
+
+  @override
+  String get speakTooShort => '说话时间太短';
+
+  @override
+  String get networkWeakManual => '网络较弱，已为您开启手动创建模式';
+
+  @override
+  String get tapAnywhereComplete => '轻点任意空白处完成智能整理';
+
+  @override
+  String get chooseLangAndTheme => '选择语言与最喜爱的配色';
+
+  @override
+  String get selectLanguage => '选择语言';
+
+  @override
+  String get chooseThemeColor => '挑选配色';
+
+  @override
+  String get themeClassic => '红棕';
+
+  @override
+  String get themeBlue => '经典蓝';
+
+  @override
+  String get themeObsidian => '曜石黑';
+
+  @override
+  String get themeSakura => '樱花粉';
+
+  @override
+  String get welcomeSubtitle => '多端协同 · 极速 AI 语音日程管家';
+
+  @override
+  String get nextStep => '下一步';
+
+  @override
+  String get back => '返回';
+
+  @override
+  String get skipAndStart => '跳过登录，直接体验';
+
+  @override
+  String get signInOrSignUp => '注册 / 登录 账号';
+
+  @override
+  String get subscription => '订阅';
+
+  @override
+  String get memberFree => '免费版';
+
+  @override
+  String get memberPremium => 'Premium 会员';
+
+  @override
+  String get memberPremiumActive => 'Premium 会员';
+
+  @override
+  String memberFreeDesc(Object limit) {
+    return '免费版：每月 $limit 条语音记录';
+  }
+
+  @override
+  String get memberPremiumDesc => '无限语音记录';
+
+  @override
+  String remainingQuota(Object total, Object used) {
+    return '本月已使用 $used/$total 条语音记录';
+  }
+
+  @override
+  String get upgradeToPremium => '升级为 Premium';
+
+  @override
+  String subscriptionExpiry(Object date) {
+    return '有效期至 $date';
+  }
+
+  @override
+  String get journalTab => '记事';
+
+  @override
+  String get activityTab => '动态';
+
+  @override
+  String get journalEmpty => '暂无记事';
+
+  @override
+  String get journalHint => '长按麦克风语音记录';
+
+  @override
+  String get journalTitle => '每日记事';
+}

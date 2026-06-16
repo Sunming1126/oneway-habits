@@ -1,0 +1,445 @@
+import 'dart:convert';
+import 'dart:io';
+import 'package:flutter/foundation.dart' show debugPrint, compute;
+import 'package:http/http.dart' as http;
+import '../../core/locale/locale_service.dart';
+import '../models/task_model.dart';
+import 'llm_service.dart';
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 配置
+// ─────────────────────────────────────────────────────────────────────────────
+
+class DashScopeConfig {
+  static const apiKey = 'sk-7bec309f11f74febb153b1b0be4680bd';
+  static const baseUrl = 'https://dashscope.aliyuncs.com';
+  static const compatBase = 'https://dashscope.aliyuncs.com/compatible-mode/v1';
+  static const asrModel = 'fun-asr';
+  static const llmModel = 'qwen3.5-flash';
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// fun-asr REST 实现（data URL 绕过文件托管问题）
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Encode audio bytes to base64 in an isolate to avoid blocking the main thread.
+/// This is especially important for long voice recordings (60s WAV = ~10MB).
+Future<String> _encodeBase64Isolate(List<int> bytes) async {
+  return compute(_encodeBase64Sync, bytes);
+}
+
+String _encodeBase64Sync(List<int> bytes) => base64.encode(bytes);
+
+class DashScopeAsrService {
+  DashScopeAsrService._();
+  static final DashScopeAsrService instance = DashScopeAsrService._();
+
+  static const _headers = {
+    'Authorization': 'Bearer ${DashScopeConfig.apiKey}',
+    'Content-Type': 'application/json',
+  };
+
+  Future<String> _submitTask(String dataUrl, String lang) async {
+    final uri = Uri.parse(
+        '${DashScopeConfig.baseUrl}/api/v1/services/audio/asr/transcription');
+    final asyncHeaders = Map<String, String>.from(_headers)
+      ..['X-DashScope-Async'] = 'enable';
+    final resp = await http.post(
+      uri,
+      headers: asyncHeaders,
+      body: jsonEncode({
+        'model': DashScopeConfig.asrModel,
+        'input': {
+          'file_urls': [dataUrl],
+        },
+        'parameters': {
+          'language_hints': [lang],
+        },
+      }),
+    );
+    if (resp.statusCode != 200) {
+      throw Exception('ASR submit failed ${resp.statusCode}: ${resp.body}');
+    }
+    final data = jsonDecode(resp.body) as Map<String, dynamic>;
+    return (data['output'] as Map<String, dynamic>)['task_id'] as String;
+  }
+
+  Future<String> _pollTask(String taskId) async {
+    for (var i = 0; i < 60; i++) {
+      await Future.delayed(const Duration(seconds: 3));
+      final resp = await http.get(
+        Uri.parse('${DashScopeConfig.baseUrl}/api/v1/tasks/$taskId'),
+        headers: _headers,
+      );
+      if (resp.statusCode != 200) continue;
+      final data = jsonDecode(resp.body) as Map<String, dynamic>;
+      final output = data['output'] as Map<String, dynamic>;
+      final status = output['task_status'] as String;
+      if (status == 'SUCCEEDED') {
+        final results = output['results'] as List<dynamic>;
+        if (results.isNotEmpty) {
+          return (results.first as Map<String, dynamic>)['transcription_url'] as String;
+        }
+        throw Exception('ASR succeeded but results empty');
+      }
+      if (status == 'FAILED') {
+        throw Exception('ASR task FAILED: ${resp.body}');
+      }
+    }
+    throw Exception('ASR polling timeout');
+  }
+
+  Future<String> _fetchTranscript(String transcriptionUrl) async {
+    final resp = await http.get(Uri.parse(transcriptionUrl));
+    if (resp.statusCode != 200) {
+      throw Exception('Fetch transcript failed: ${resp.statusCode}');
+    }
+    final data = jsonDecode(resp.body) as Map<String, dynamic>;
+    final transcripts = data['transcripts'] as List<dynamic>?;
+    if (transcripts == null || transcripts.isEmpty) return '';
+    return (transcripts.first as Map<String, dynamic>)['text'] as String? ?? '';
+  }
+
+  Future<String> transcribe(File audioFile, String lang) async {
+    final bytes = audioFile.readAsBytesSync();
+    // Encode on a separate isolate so the main thread stays responsive.
+    final b64 = await _encodeBase64Isolate(bytes);
+    final dataUrl = 'data:audio/wav;base64,$b64';
+    debugPrint('[ASR] data URL length: ${dataUrl.length}');
+    final taskId = await _submitTask(dataUrl, lang);
+    debugPrint('[ASR] Task submitted: $taskId');
+    final resultUrl = await _pollTask(taskId);
+    debugPrint('[ASR] Task completed, fetching result');
+    return _fetchTranscript(resultUrl);
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// qwen LLM — 意图识别 + 备忘录/账单解析
+// ─────────────────────────────────────────────────────────────────────────────
+
+class DashScopeLlmService implements LlmService {
+  DashScopeLlmService._();
+  static final DashScopeLlmService instance = DashScopeLlmService._();
+
+  String _buildMemoPrompt(List<UserGroupRef> groups, String locale) {
+    final today = DateTime.now().toIso8601String().substring(0, 10);
+    final groupList = groups.isEmpty
+        ? (locale == 'zh' ? '（暂无群组）' : '(No groups)')
+        : groups.map((g) => '"${g.name}"').join(', ');
+
+    if (locale == 'zh') {
+      return '''
+你是一个智能备忘录助手。用户会用中文口语描述一件事，你需要从中提取结构化信息并以 JSON 格式返回。
+返回格式（严格 JSON，不含 markdown 代码块）：
+{
+  "title": "任务标题（简洁清晰，不要包含群组名称）",
+  "due": "ISO8601 日期时间或 null，如 2025-06-01T15:00:00",
+  "priority": "high|medium|low",
+  "group": "群组名称或 null",
+  "notes": "原始文本"
+}
+今天是 $today。
+用户的群组列表：$groupList
+规则：
+- 若用户说「在XX群」「XX组里」「给XX群」「XX小组」「XX组」等，group 字段填对应群组名，名称必须与列表中完全一致（包括纯数字名如 "12"、"123"）。
+- 未明确提及任何群组名则 group 填 null。
+- 优先使用精确匹配，群组名可能是纯数字或极短字符，不要随意忽略。
+- ASR 语音识别抗噪与纠错：用户的输入属于语音直接转录，偶发出现同音字、拼写或近音错字，请根据日常语境逻辑予以智能识别并合理修正。
+- 在生成简洁的 "title" 任务标题时，应当自动净化口语中的无意义语气助词（例如："那个"、"呃"、"啊"、"哈"等）。
+''';
+    } else if (locale == 'ja') {
+      return '''
+あなたはインテリジェントなメモアシスタントです。ユーザーが日本語の話し言葉で予定を説明しますので、構造化された情報を抽出し、JSONフォーマットで返してください。
+返す形式（厳密なJSON、markdownコードブロックは含まないこと）：
+{
+  "title": "タスクタイトル（簡潔で明確に。グループ名は含めないでください。言語は日本語にしてください）",
+  "due": "ISO8601日付形式またはnull、例：2025-06-01T15:00:00",
+  "priority": "high|medium|low",
+  "group": "グループ名またはnull",
+  "notes": "元のテキスト"
+}
+本日は $today です。
+ユーザーのグループリスト：$groupList
+''';
+    } else if (locale == 'es') {
+      return '''
+Eres un asistente de notas inteligente. El usuario describira un evento de forma oral en espanol, extrae la informacion estructurada y devuelvela en JSON.
+Formato (JSON estricto):
+{
+  "title": "Titulo de la tarea (conciso y claro)",
+  "due": "ISO8601 datetime o null",
+  "priority": "high|medium|low",
+  "group": "Nombre del grupo o null",
+  "notes": "Texto original"
+}
+''';
+    }
+    return '''
+You are an intelligent memo assistant. Extract structured info and return JSON.
+Return format (strict JSON, no markdown):
+{
+  "title": "Task title (concise, clear)",
+  "due": "ISO8601 datetime or null",
+  "priority": "high|medium|low",
+  "group": "Group name or null",
+  "notes": "Original text"
+}
+''';
+  }
+
+  String _buildExpensePrompt(String locale) {
+    final today = DateTime.now().toIso8601String().substring(0, 10);
+    if (locale == 'zh') {
+      return '''
+你是一个智能记账助手。用户会用中文口语描述一笔消费或收入，你需要从中提取结构化信息并以 JSON 格式返回。
+返回格式（严格 JSON，不含 markdown 代码块）：
+{
+  "amount": "数字金额（支出为负数，收入为正数，如 -38.5、+8000）",
+  "currency": "CNY",
+  "category": "food|transport|shopping|housing|entertain|health|education|travel|utilities|salary|investment|other",
+  "description": "简洁的账单描述（10个字以内，如"午餐"、"打车费"、"工资"）",
+  "isAsset": false,
+  "assetName": null,
+  "assetValue": null,
+  "expenseDate": "ISO8601 日期，如 2025-06-01（用户提到具体日期则用指定日期，未提则用今天）",
+  "notes": "原始语音文本"
+}
+规则：
+- 金额识别：支持中文数字（如"三十八块五"=38.5，"八千"=8000，"三十二"=32）。支出用负数，收入用正数。
+- 类别识别：餐饮→food，交通→transport，购物→shopping，住房→housing，娱乐→entertain，健康→health，教育→education，旅行→travel，水电煤→utilities，工资/收入→salary，投资理财→investment，其余→other。
+- isAsset：只有当用户说"记为资产""这是我的资产""固定资产""买了房子"等明确表示资产时才为 true，否则 false。
+- ASR 纠错：对同音字、数字近音字进行智能纠错。
+今天是 $today。
+''';
+    } else if (locale == 'ja') {
+      return '''
+あなたはインテリジェントな経費管理アシスタントです。支出や収入をJSONで返してください。
+{
+  "amount": "金額（支出は負数、収入は正数）",
+  "currency": "JPY",
+  "category": "food|transport|shopping|housing|entertain|health|education|travel|utilities|salary|investment|other",
+  "description": "簡潔な説明（10文字以内）",
+  "isAsset": false,
+  "expenseDate": "ISO8601日付",
+  "notes": "元のテキスト"
+}
+今日は $today です。
+''';
+    }
+    return '''
+You are an intelligent expense tracker. Extract expense info and return JSON.
+{
+  "amount": "number (negative for expense, positive for income)",
+  "currency": "USD",
+  "category": "food|transport|shopping|housing|entertain|health|education|travel|utilities|salary|investment|other",
+  "description": "brief description",
+  "isAsset": false,
+  "expenseDate": "ISO8601 date",
+  "notes": "original text"
+}
+''';
+  }
+
+  String _buildIntentPrompt(String locale) {
+    if (locale == 'zh') {
+      return '''
+用户说了一句话，判断意图是「备忘」「记账」还是「日记」，返回 JSON。
+返回格式（严格 JSON）：
+{
+  "intent": "memo|expense|journal",
+  "reason": "判断理由（1句话）"
+}
+判断标准：
+- 记账意图：提到金额（数字、"块"、"元"、"花了"、"买了"、"支出"、"消费"、"工资"、"收入"、"赚了"等）→ expense
+- 日记意图：分享感悟、记录心情、记录灵感、写日记、写日志、记录想法、随笔等，不涉及金额和待办事项 → journal
+- 备忘意图：安排事项、提醒、计划、约会、会议、任务等，不涉及金额 → memo
+- 模糊时：同时涉及金额和待办，以金额为主（expense）；涉及日记/感悟/灵感时优先 journal
+''';
+    }
+    return '''
+Classify intent as "memo", "expense", or "journal". Return JSON: {"intent": "memo|expense|journal", "reason": "..."}
+Expense if amount/money mentioned. Journal if sharing thoughts/feelings/inspiration/diary. Memo if tasks/reminders without money.
+''';
+  }
+
+  Map<String, dynamic>? _parseJson(String content) {
+    try {
+      var clean = content
+          .replaceAll(RegExp(r'^```json\s*', multiLine: true), '')
+          .replaceAll(RegExp(r'^```\s*', multiLine: true), '')
+          .trim();
+      return jsonDecode(clean) as Map<String, dynamic>;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<Map<String, dynamic>?> _callLlm(String systemPrompt, String userContent) async {
+    final uri = Uri.parse('${DashScopeConfig.compatBase}/chat/completions');
+    final resp = await http.post(
+      uri,
+      headers: {
+        'Authorization': 'Bearer ${DashScopeConfig.apiKey}',
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({
+        'model': DashScopeConfig.llmModel,
+        'messages': [
+          {'role': 'system', 'content': systemPrompt},
+          {'role': 'user', 'content': userContent},
+        ],
+        'temperature': 0.2,
+        'enable_thinking': false,
+      }),
+    );
+    if (resp.statusCode != 200) return null;
+    try {
+      final body = jsonDecode(resp.body) as Map<String, dynamic>;
+      final content = ((body['choices'] as List).first['message']
+          as Map<String, dynamic>)['content'] as String;
+      return _parseJson(content);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<ParsedMemo> parseMemo(
+    String transcript, {
+    List<UserGroupRef> groups = const [],
+  }) async {
+    final prompt = _buildMemoPrompt(groups, LocaleService.instance.localeCode);
+    final result = await _callLlm(prompt, transcript);
+    if (result == null) {
+      return DefaultLlmService.instance.parseMemo(transcript, groups: groups);
+    }
+
+    DateTime? due;
+    if (result['due'] != null && result['due'] != 'null') {
+      due = DateTime.tryParse(result['due'] as String);
+    }
+
+    final priorityStr = (result['priority'] as String?) ?? 'medium';
+    final priority = TaskPriority.values
+        .firstWhere((p) => p.name == priorityStr, orElse: () => TaskPriority.medium);
+
+    String? groupName;
+    final rawGroup = result['group'];
+    if (rawGroup != null && rawGroup != 'null' && rawGroup.toString().trim().isNotEmpty) {
+      groupName = rawGroup.toString().trim();
+    }
+
+    return ParsedMemo(
+      title: (result['title'] as String?) ?? transcript,
+      dueDate: due,
+      priority: priority,
+      groupName: groupName,
+      notes: transcript,
+    );
+  }
+
+  @override
+  Future<ParsedExpense> parseExpense(
+    String transcript, {
+    String locale = 'zh',
+  }) async {
+    final prompt = _buildExpensePrompt(locale);
+    final result = await _callLlm(prompt, transcript);
+    if (result == null) {
+      return DefaultLlmService.instance.parseExpense(transcript, locale: locale);
+    }
+
+    double amount = 0;
+    final amountRaw = result['amount'];
+    if (amountRaw is num) {
+      amount = amountRaw.toDouble();
+    } else if (amountRaw is String) {
+      amount = double.tryParse(amountRaw.replaceAll(',', '.')) ?? 0;
+    }
+
+    final currency = (result['currency'] as String?) ?? (locale == 'zh' ? 'CNY' : 'USD');
+    final category = (result['category'] as String?) ?? 'other';
+
+    DateTime? expenseDate;
+    if (result['expenseDate'] != null) {
+      expenseDate = DateTime.tryParse(result['expenseDate'] as String);
+    }
+
+    final isAsset = result['isAsset'] == true;
+
+    return ParsedExpense(
+      amount: amount,
+      currency: currency,
+      category: category,
+      description: (result['description'] as String?) ?? '',
+      expenseDate: expenseDate,
+      isAsset: isAsset,
+      assetName: result['assetName'] as String?,
+      assetValue: result['assetValue'] != null
+          ? (result['assetValue'] as num).toDouble()
+          : null,
+      notes: (result['notes'] as String?) ?? transcript,
+    );
+  }
+
+  @override
+  Future<VoiceIntentResult> classifyAndParse(
+    String transcript, {
+    List<UserGroupRef> groups = const [],
+    String locale = 'zh',
+  }) async {
+    // Step 1: Ask LLM to classify intent
+    final intentPrompt = _buildIntentPrompt(locale);
+    final intentResult = await _callLlm(intentPrompt, transcript);
+
+    IntentType intent;
+    if (intentResult != null) {
+      final intentStr = (intentResult['intent'] as String?)?.toLowerCase() ?? '';
+      if (intentStr == 'expense') {
+        intent = IntentType.expense;
+      } else if (intentStr == 'journal') {
+        intent = IntentType.journal;
+      } else {
+        intent = IntentType.memo;
+      }
+    } else {
+      // Fallback: keyword-based classification
+      final lower = transcript.toLowerCase();
+      final journalKeywords = [
+        '日记', '日志', '感悟', '心情', '灵感', '随笔', '随想',
+        '今天感觉', '记录一下', '写下来', '感想', '思考',
+        'journal', 'diary', 'feel', 'inspire', 'thought',
+      ];
+      final expenseKeywords = [
+        '花了', '消费', '支出', '买了', '花费', '付了', '转账', '充值',
+        'cost', 'spent', 'paid', 'bought', 'buy', 'expense', '花费',
+        '收入', '工资', '赚了', '入账', 'income', 'salary', 'earned',
+        '记账', '记一下账', '这笔', '消费了', '支出是',
+      ];
+      if (journalKeywords.any((kw) => lower.contains(kw))) {
+        intent = IntentType.journal;
+      } else if (expenseKeywords.any((kw) => lower.contains(kw))) {
+        intent = IntentType.expense;
+      } else {
+        intent = IntentType.memo;
+      }
+    }
+
+    // Step 2: Parse based on intent
+    if (intent == IntentType.expense) {
+      final expense = await parseExpense(transcript, locale: locale);
+      return VoiceIntentResult.expense(expense);
+    } else if (intent == IntentType.journal) {
+      final parsed = _parseJournal(transcript);
+      return VoiceIntentResult.journal(parsed);
+    } else {
+      final memo = await parseMemo(transcript, groups: groups);
+      return VoiceIntentResult.memo(memo);
+    }
+  }
+
+  ParsedJournal _parseJournal(String transcript) {
+    return ParsedJournal(content: transcript, journalDate: DateTime.now());
+  }
+}

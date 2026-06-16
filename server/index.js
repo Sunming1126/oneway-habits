@@ -1,0 +1,805 @@
+const express = require('express');
+const http    = require('http');
+const WebSocket = require('ws');
+const fs   = require('fs');
+const path = require('path');
+const rateLimit = require('express-rate-limit');
+const crypto = require('crypto');
+
+const app    = express();
+app.set('trust proxy', 1);
+
+const server = http.createServer(app);
+const wss    = new WebSocket.Server({ server });
+const PORT   = process.env.PORT || 8002;
+
+const SALT = 'ChatBillSecretSalt2024';
+function hashPassword(passwordHash) {
+  if (!passwordHash) return '';
+  return crypto.createHmac('sha256', SALT).update(passwordHash).digest('hex');
+}
+
+// ── Google Play Developer API ─────────────────────────────────
+const { google } = require('googleapis');
+
+let _playApi = null;
+function getPlayApi() {
+  if (_playApi) return _playApi;
+  try {
+    const creds = process.env.GOOGLE_APPLICATION_CREDENTIALS;
+    if (creds && fs.existsSync(creds)) {
+      const auth = new google.auth.GoogleAuth({
+        keyFile: creds,
+        scopes: ['https://www.googleapis.com/auth/androidpublisher'],
+      });
+      _playApi = google.androidpublisher({ version: 'v3', auth });
+    }
+  } catch (e) {
+    console.error('[PlayAPI] Failed to init Google Play API:', e.message);
+  }
+  return _playApi;
+}
+
+const GOOGLE_PLAY_PACKAGE_NAME = process.env.GOOGLE_PLAY_PACKAGE_NAME || 'com.chatbill.chatbill';
+
+async function verifyGooglePlaySubscription(purchaseToken) {
+  const play = getPlayApi();
+  if (!play) return null;
+
+  try {
+    const resp = await play.purchases.subscriptionsv2.get({
+      packageName: GOOGLE_PLAY_PACKAGE_NAME,
+      token: purchaseToken,
+    });
+    const data = resp.data;
+    if (!data) return null;
+    const state = data.subscriptionState || '';
+    const isActive = ['SUBSCRIPTION_STATE_ACTIVE', 'SUBSCRIPTION_STATE_PAUSED', 'SUBSCRIPTION_STATE_GRACE_PERIOD'].includes(state);
+    let expiryMs = 0;
+    if (data.latestExpiryTimeMillis) {
+      expiryMs = parseInt(data.latestExpiryTimeMillis);
+    }
+    return {
+      isActive,
+      isEntitlementActive: isActive,
+      expiryMs,
+      subscriptionState: state,
+    };
+  } catch (e) {
+    console.error('[PlayAPI] verify error:', e.message);
+    return null;
+  }
+}
+
+// ── Monthly usage tracking ───────────────────────────────────
+function getMonthKey() {
+  return new Date().toISOString().slice(0, 7);
+}
+
+function loadMonthlyUsage(userId) {
+  const key = getMonthKey();
+  const data = load('usage_' + key + '_' + userId);
+  return data || { count: 0 };
+}
+
+function saveMonthlyUsage(userId, data) {
+  const key = getMonthKey();
+  save('usage_' + key + '_' + userId + '_', data);
+}
+
+const FREE_MONTHLY_LIMIT = 999;
+
+// ── Subscription Guardian ─────────────────────────────────────
+let _guardianInterval = null;
+
+async function runSubscriptionGuardian() {
+  const users = load('users');
+  let changed = false;
+
+  for (const emailKey of Object.keys(users)) {
+    const user = users[emailKey];
+    if (user.isPremium !== true || !user.purchaseToken) continue;
+
+    try {
+      const verified = await verifyGooglePlaySubscription(user.purchaseToken);
+      const stillActive = verified && verified.isEntitlementActive && verified.expiryMs > Date.now();
+      const newExpirySec = verified ? Math.floor(verified.expiryMs / 1000) : 0;
+
+      if (!stillActive) {
+        console.log(`[Guardian] User ${user.id} subscription expired or invalid, revoking premium.`);
+        user.isPremium = false;
+        user.subscriptionExpiry = 0;
+        changed = true;
+      } else if (newExpirySec !== user.subscriptionExpiry) {
+        console.log(`[Guardian] User ${user.id} expiry updated to ${new Date(newExpirySec * 1000).toISOString()}`);
+        user.subscriptionExpiry = newExpirySec;
+        changed = true;
+      }
+    } catch (e) {
+      console.error(`[Guardian] Error verifying user ${user.id}:`, e.message);
+    }
+  }
+
+  if (changed) save('users', users);
+}
+
+function startGuardian() {
+  _guardianInterval = setInterval(runSubscriptionGuardian, 30 * 60 * 1000);
+  console.log('[Guardian] Subscription guardian started (every 30 min)');
+  runSubscriptionGuardian().catch(e => console.error('[Guardian] Initial run error:', e));
+}
+
+function stopGuardian() {
+  if (_guardianInterval) {
+    clearInterval(_guardianInterval);
+    _guardianInterval = null;
+  }
+}
+
+// ── Core ─────────────────────────────────────────────────────
+
+app.use(express.json({ limit: '5mb' }));
+
+const apiLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 120,
+  message: { error: 'Too many requests from this IP, please try again later.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  message: { error: 'Too many authentication attempts, please try again after 15 minutes.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+app.use('/api/', apiLimiter);
+app.use('/api/auth/register', authLimiter);
+app.use('/api/auth/login', authLimiter);
+
+const DATA_DIR = path.join(__dirname, 'data');
+if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+
+function load(name) {
+  const f = path.join(DATA_DIR, name + '.json');
+  try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (_) { return null; }
+}
+function save(name, data) {
+  fs.writeFileSync(path.join(DATA_DIR, name + '.json'), JSON.stringify(data, null, 2));
+}
+
+// ── WebSocket channel management ─────────────────────────────
+const channels = new Map();
+
+function broadcast(channel, event) {
+  const subs = channels.get(channel);
+  if (!subs || subs.size === 0) return;
+  const payload = JSON.stringify({ channel, ...event });
+  subs.forEach(ws => {
+    if (ws.readyState === WebSocket.OPEN) ws.send(payload);
+  });
+}
+
+wss.on('connection', (ws) => {
+  ws._channels = new Set();
+
+  ws.on('message', (rawData) => {
+    try {
+      const msg = JSON.parse(rawData.toString());
+      if (msg.action === 'subscribe' && msg.channel) {
+        const ch = msg.channel;
+        if (!channels.has(ch)) channels.set(ch, new Set());
+        channels.get(ch).add(ws);
+        ws._channels.add(ch);
+        ws.send(JSON.stringify({ type: 'subscribed', channel: ch }));
+      }
+    } catch (_) {}
+  });
+
+  ws.on('close', () => {
+    ws._channels.forEach(ch => channels.get(ch)?.delete(ws));
+  });
+
+  ws.on('error', () => {
+    ws._channels.forEach(ch => channels.get(ch)?.delete(ws));
+  });
+
+  ws._pingInterval = setInterval(() => {
+    if (ws.readyState === WebSocket.OPEN) ws.ping();
+  }, 30000);
+});
+
+// ── Auth ─────────────────────────────────────────────────────
+
+const INVITE_CODE = '888999';
+
+app.post('/api/auth/register', (req, res) => {
+  const { userId, email, passwordHash, username, avatarColor, inviteCode } = req.body;
+  if (!email || !passwordHash || !username || !userId) {
+    return res.status(400).json({ error: 'Missing required fields' });
+  }
+  if (inviteCode !== INVITE_CODE) {
+    return res.status(403).json({ error: 'Invalid invite code' });
+  }
+  const users = load('users') || {};
+  const emailKey = email.trim().toLowerCase();
+  if (users[emailKey]) {
+    return res.status(409).json({ error: 'Email already registered' });
+  }
+  const user = {
+    id: userId, email: emailKey,
+    passwordHash: hashPassword(passwordHash),
+    username: username.trim(),
+    avatarColor: avatarColor || 0xFF5E5CE6,
+    isPremium: false,
+    subscriptionType: null,
+    subscriptionExpiry: 0,
+    purchaseToken: null,
+    createdAt: new Date().toISOString(),
+  };
+  users[emailKey] = user;
+  save('users', users);
+  res.status(201).json({ user });
+});
+
+app.post('/api/auth/login', (req, res) => {
+  const { email, passwordHash } = req.body;
+  if (!email || !passwordHash) {
+    return res.status(400).json({ error: 'Missing email or password' });
+  }
+  const users = load('users') || {};
+  const emailKey = email.trim().toLowerCase();
+  const user  = users[emailKey];
+  if (!user) return res.status(404).json({ error: 'Account not found' });
+
+  const hashedInput = hashPassword(passwordHash);
+  if (user.passwordHash !== hashedInput) {
+    if (user.passwordHash === passwordHash) {
+      user.passwordHash = hashedInput;
+      users[emailKey] = user;
+      save('users', users);
+    } else {
+      return res.status(401).json({ error: 'Incorrect password' });
+    }
+  }
+  res.json({ user });
+});
+
+app.post('/api/auth/google', (req, res) => {
+  const { googleId, email, name, photo } = req.body;
+  if (!googleId || !email) {
+    return res.status(400).json({ error: 'Missing googleId or email' });
+  }
+  const users = load('users') || {};
+  let user = Object.values(users).find(u => u.googleId === googleId);
+
+  if (user) {
+    user.googleId = googleId;
+    if (name) user.username = name;
+    if (photo) user.photo = photo;
+    users[user.email] = user;
+    save('users', users);
+    return res.json({ user, isNew: false });
+  }
+
+  const emailKey = email.trim().toLowerCase();
+  const avatarColors = [0xFF5E5CE6, 0xFFFF453A, 0xFFFF9F0A, 0xFF30D158, 0xFF0A84FF, 0xFFBF5AF2];
+  const avatarColor = avatarColors[Math.abs(googleId.split('').reduce((a, c) => ((a << 5) - a + c.charCodeAt(0)), 0)) % avatarColors.length];
+  const newUser = {
+    id: 'g_' + googleId.substring(0, 16),
+    email: emailKey,
+    googleId,
+    username: name || emailKey.split('@')[0],
+    avatarColor,
+    photo: photo || '',
+    isPremium: false,
+    subscriptionType: null,
+    subscriptionExpiry: 0,
+    purchaseToken: null,
+    createdAt: new Date().toISOString(),
+  };
+  users[emailKey] = newUser;
+  save('users', users);
+  res.status(201).json({ user: newUser, isNew: true });
+});
+
+// ── Groups ───────────────────────────────────────────────────
+
+app.post('/api/groups/register', (req, res) => {
+  const { id, name, color, initial, joinCode, passwordHash, maxMembers, ownerId, ownerName } = req.body;
+  if (!id || !name || !joinCode || !ownerId) {
+    return res.status(400).json({ error: 'Missing required fields' });
+  }
+  const groups = load('group_registry') || {};
+  groups[joinCode.toUpperCase()] = {
+    id, name, color, initial,
+    joinCode: joinCode.toUpperCase(),
+    passwordHash: passwordHash || '',
+    maxMembers: maxMembers || 10,
+    ownerId, ownerName: ownerName || '',
+    memberIds: [ownerId],
+    membersCanCreate: false,
+    createdAt: new Date().toISOString(),
+  };
+  save('group_registry', groups);
+  res.status(201).json({ ok: true });
+});
+
+app.post('/api/groups/join', (req, res) => {
+  const { joinCode, groupPassword, userId, userName } = req.body;
+  if (!joinCode || !userId) {
+    return res.status(400).json({ error: 'Missing joinCode or userId' });
+  }
+  const groups = load('group_registry') || {};
+  const key   = joinCode.trim().toUpperCase();
+  const group = groups[key];
+  if (!group) return res.status(404).json({ error: 'Group not found. Check the join code.' });
+  if (group.passwordHash && group.passwordHash.length > 0) {
+    if (!groupPassword || groupPassword.trim() === '') {
+      return res.status(403).json({ error: 'This group requires a password.' });
+    }
+    if (group.passwordHash !== groupPassword) {
+      return res.status(403).json({ error: 'Incorrect password.' });
+    }
+  }
+  if (group.memberIds.length >= group.maxMembers && !group.memberIds.includes(userId)) {
+    return res.status(400).json({ error: `Group is full (${group.maxMembers} members max).` });
+  }
+  if (!group.memberIds.includes(userId)) {
+    group.memberIds.push(userId);
+    groups[key] = group;
+    save('group_registry', groups);
+  }
+  res.json({ group });
+});
+
+app.get('/api/groups/user/:userId', (req, res) => {
+  const groups = load('group_registry') || {};
+  const userId = req.params.userId;
+  const result = Object.values(groups).filter(g =>
+    g.ownerId === userId || (g.memberIds && g.memberIds.includes(userId))
+  );
+  res.json(result);
+});
+
+app.delete('/api/groups/:joinCode/members/:userId', (req, res) => {
+  const groups = load('group_registry') || {};
+  const key   = req.params.joinCode.toUpperCase();
+  const group = groups[key];
+  if (!group) return res.status(404).json({ error: 'Group not found' });
+  group.memberIds = (group.memberIds || []).filter(id => id !== req.params.userId);
+  groups[key] = group;
+  save('group_registry', groups);
+  res.json({ ok: true });
+});
+
+// ── Group Messages ───────────────────────────────────────────
+
+app.get('/api/groups/:gid/messages', (req, res) => {
+  const data  = load('messages_' + req.params.gid) || {};
+  const since = req.query.since ? new Date(req.query.since) : null;
+  const list  = Object.values(data);
+  const filtered = since ? list.filter(m => new Date(m.createdAt) > since) : list;
+  res.json(filtered);
+});
+
+app.post('/api/groups/:gid/messages', (req, res) => {
+  const data = load('messages_' + req.params.gid) || {};
+  const msg  = { ...req.body, createdAt: req.body.createdAt || new Date().toISOString() };
+  data[msg.id] = msg;
+  save('messages_' + req.params.gid, data);
+  broadcast(req.params.gid, { type: 'new_message', data: msg });
+  res.status(201).json({ ok: true });
+});
+
+// ── Group Tasks ──────────────────────────────────────────────
+
+app.get('/api/groups/:gid/tasks', (req, res) => {
+  const data  = load('tasks_' + req.params.gid) || {};
+  const since = req.query.since ? new Date(req.query.since) : null;
+  const list  = Object.values(data);
+  const filtered = since ? list.filter(t => new Date(t.createdAt) > since) : list;
+  res.json(filtered);
+});
+
+app.post('/api/groups/:gid/tasks', (req, res) => {
+  const data = load('tasks_' + req.params.gid) || {};
+  const task = { ...req.body, createdAt: req.body.createdAt || new Date().toISOString() };
+  data[task.id] = task;
+  save('tasks_' + req.params.gid, data);
+  broadcast(req.params.gid, { type: 'new_task', data: task });
+  res.status(201).json({ ok: true });
+});
+
+app.delete('/api/groups/:gid/tasks/:tid', (req, res) => {
+  const data = load('tasks_' + req.params.gid) || {};
+  if (!data[req.params.tid]) return res.status(404).json({ error: 'Task not found' });
+  delete data[req.params.tid];
+  save('tasks_' + req.params.gid, data);
+  broadcast(req.params.gid, { type: 'delete_task', taskId: req.params.tid });
+  res.status(200).json({ ok: true });
+});
+
+// ── Group Settings ───────────────────────────────────────────
+
+app.put('/api/groups/:gid/settings', (req, res) => {
+  const gid = req.params.gid;
+  const settings = load('group_settings') || {};
+  settings[gid] = { ...(settings[gid] || {}), ...req.body };
+  save('group_settings', settings);
+
+  if (req.body.membersCanCreateTasks !== undefined) {
+    const groups = load('group_registry') || {};
+    const key = Object.keys(groups).find(k => groups[k].id === gid);
+    if (key) {
+      groups[key].membersCanCreate = req.body.membersCanCreateTasks === true;
+      save('group_registry', groups);
+      broadcast(gid, { type: 'settings_updated', membersCanCreate: groups[key].membersCanCreate });
+    }
+  }
+  res.json({ ok: true });
+});
+
+app.get('/api/groups/:gid/settings', (req, res) => {
+  const settings = load('group_settings') || {};
+  const groups   = load('group_registry') || {};
+  const s = settings[req.params.gid] || {};
+  const key = Object.keys(groups).find(k => groups[k].id === req.params.gid);
+  const membersCanCreate = key ? (groups[key].membersCanCreate === true) : (s.membersCanCreateTasks === true);
+  res.json({ membersCanCreate });
+});
+
+app.get('/api/groups/:gid/permissions', (req, res) => {
+  const data     = load('group_settings') || {};
+  const groups   = load('group_registry') || {};
+  const settings = data[req.params.gid] || {};
+  const key = Object.keys(groups).find(k => groups[k].id === req.params.gid);
+  const ownerId  = key ? groups[key].ownerId : (settings.ownerId || '');
+  const membersCanCreate = key ? (groups[key].membersCanCreate === true) : (settings.membersCanCreateTasks === true);
+  const canCreate = req.query.userId === ownerId || membersCanCreate;
+  res.json({ canCreateTask: canCreate });
+});
+
+// ── Voice Quota ──────────────────────────────────────────────
+
+app.get('/api/voice/can-use', (req, res) => {
+  const authHeader = req.headers.authorization || '';
+  const userId = authHeader.replace('Bearer ', '').trim();
+  if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+
+  const users = load('users') || {};
+  const user = Object.values(users).find(u => u.id === userId);
+  const nowSec = Math.floor(Date.now() / 1000);
+  const isPremium = user && user.isPremium === true && (user.subscriptionExpiry || 0) > nowSec;
+
+  const usage = loadMonthlyUsage(userId);
+  const count = isPremium ? 0 : (usage.count || 0);
+  const limit = isPremium ? 9999 : FREE_MONTHLY_LIMIT;
+  res.json({ canUse: isPremium || count < limit, isPremium, count, limit });
+});
+
+app.post('/api/voice/record', (req, res) => {
+  const authHeader = req.headers.authorization || '';
+  const userId = authHeader.replace('Bearer ', '').trim();
+  if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+
+  const users = load('users') || {};
+  const user = Object.values(users).find(u => u.id === userId);
+  const nowSec = Math.floor(Date.now() / 1000);
+  const isPremium = user && user.isPremium === true && (user.subscriptionExpiry || 0) > nowSec;
+
+  if (!isPremium) {
+    const usage = loadMonthlyUsage(userId);
+    if ((usage.count || 0) >= FREE_MONTHLY_LIMIT) {
+      return res.status(403).json({
+        error: 'Monthly limit reached',
+        count: usage.count || 0,
+        limit: FREE_MONTHLY_LIMIT,
+      });
+    }
+    usage.count = (usage.count || 0) + 1;
+    saveMonthlyUsage(userId, usage);
+  }
+
+  res.json({ ok: true });
+});
+
+// ── Subscription ──────────────────────────────────────────────
+
+app.patch('/api/subscription/sync', async (req, res) => {
+  const authHeader = req.headers.authorization || '';
+  const userId = authHeader.replace('Bearer ', '').trim();
+  if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+
+  const users = load('users') || {};
+  const user = Object.values(users).find(u => u.id === userId);
+  if (!user) return res.status(404).json({ error: 'User not found' });
+
+  const { isPremium, subscriptionType, subscriptionExpiry, purchaseToken } = req.body;
+  const emailKey = user.email;
+
+  if (isPremium === true && purchaseToken) {
+    const verified = await verifyGooglePlaySubscription(purchaseToken);
+    if (!verified || !verified.isEntitlementActive) {
+      return res.status(403).json({ error: 'Invalid purchase token. Subscription could not be verified.' });
+    }
+    const googleExpirySec = Math.floor(verified.expiryMs / 1000);
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (googleExpirySec <= nowSec) {
+      return res.status(403).json({ error: 'Subscription has expired.' });
+    }
+    users[emailKey] = {
+      ...user,
+      isPremium: true,
+      subscriptionType: subscriptionType || user.subscriptionType || null,
+      subscriptionExpiry: googleExpirySec,
+      purchaseToken,
+      updatedAt: new Date().toISOString(),
+    };
+  } else {
+    users[emailKey] = {
+      ...user,
+      isPremium: false,
+      subscriptionType: null,
+      subscriptionExpiry: 0,
+      purchaseToken: user.purchaseToken,
+    };
+  }
+
+  save('users', users);
+  res.json({ ok: true, isPremium: users[emailKey].isPremium });
+});
+
+app.get('/api/subscription/status', (req, res) => {
+  const authHeader = req.headers.authorization || '';
+  const userId = authHeader.replace('Bearer ', '').trim();
+  if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+
+  const users = load('users') || {};
+  const user = Object.values(users).find(u => u.id === userId);
+  if (!user) return res.status(404).json({ error: 'User not found' });
+
+  const nowSec = Math.floor(Date.now() / 1000);
+  const isPremium = user.isPremium === true && (user.subscriptionExpiry || 0) > nowSec;
+
+  res.json({
+    isPremium,
+    subscriptionType: isPremium ? (user.subscriptionType || null) : null,
+    subscriptionExpiry: user.subscriptionExpiry || 0,
+  });
+});
+
+// ═══════════════════════════════════════════════════════════════════
+// ── EXPENSE / BILLING API ──────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════
+
+// GET /api/expenses - list expenses for a user
+app.get('/api/expenses', (req, res) => {
+  const authHeader = req.headers.authorization || '';
+  const userId = authHeader.replace('Bearer ', '').trim();
+  if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+
+  const all = load('expenses') || {};
+  const list = Object.values(all)
+    .filter(e => e.userId === userId)
+    .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+
+  res.json(list);
+});
+
+// POST /api/expenses - create a new expense record
+app.post('/api/expenses', (req, res) => {
+  const authHeader = req.headers.authorization || '';
+  const userId = authHeader.replace('Bearer ', '').trim();
+  if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+
+  const {
+    id, amount, currency, category, description,
+    expenseDate, assetName, assetValue, isAsset, notes, tags
+  } = req.body;
+
+  if (!id || amount == null) {
+    return res.status(400).json({ error: 'Missing required fields: id, amount' });
+  }
+
+  const all = load('expenses') || {};
+  const expense = {
+    id: String(id),
+    userId,
+    amount: parseFloat(amount),
+    currency: currency || 'CNY',
+    category: category || 'other',
+    description: description || '',
+    expenseDate: expenseDate || new Date().toISOString().slice(0, 10),
+    assetName: assetName || null,
+    assetValue: assetValue != null ? parseFloat(assetValue) : null,
+    isAsset: isAsset === true,
+    notes: notes || '',
+    tags: Array.isArray(tags) ? tags : [],
+    createdAt: new Date().toISOString(),
+  };
+
+  all[id] = expense;
+  save('expenses', all);
+  res.status(201).json({ ok: true, expense });
+});
+
+// PUT /api/expenses/:id - update an expense record
+app.put('/api/expenses/:id', (req, res) => {
+  const authHeader = req.headers.authorization || '';
+  const userId = authHeader.replace('Bearer ', '').trim();
+  if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+
+  const all = load('expenses') || {};
+  const expense = all[req.params.id];
+
+  if (!expense) return res.status(404).json({ error: 'Expense not found' });
+  if (expense.userId !== userId) return res.status(403).json({ error: 'Forbidden' });
+
+  const { amount, currency, category, description, expenseDate, assetName, assetValue, isAsset, notes, tags } = req.body;
+
+  if (amount != null) expense.amount = parseFloat(amount);
+  if (currency != null) expense.currency = currency;
+  if (category != null) expense.category = category;
+  if (description != null) expense.description = description;
+  if (expenseDate != null) expense.expenseDate = expenseDate;
+  if (assetName != null) expense.assetName = assetName;
+  if (assetValue != null) expense.assetValue = parseFloat(assetValue);
+  if (isAsset != null) expense.isAsset = isAsset;
+  if (notes != null) expense.notes = notes;
+  if (Array.isArray(tags)) expense.tags = tags;
+
+  expense.updatedAt = new Date().toISOString();
+  all[expense.id] = expense;
+  save('expenses', all);
+  res.json({ ok: true, expense });
+});
+
+// DELETE /api/expenses/:id
+app.delete('/api/expenses/:id', (req, res) => {
+  const authHeader = req.headers.authorization || '';
+  const userId = authHeader.replace('Bearer ', '').trim();
+  if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+
+  const all = load('expenses') || {};
+  const expense = all[req.params.id];
+
+  if (!expense) return res.status(404).json({ error: 'Expense not found' });
+  if (expense.userId !== userId) return res.status(403).json({ error: 'Forbidden' });
+
+  delete all[req.params.id];
+  save('expenses', all);
+  res.json({ ok: true });
+});
+
+// GET /api/expenses/stats - monthly/category stats
+app.get('/api/expenses/stats', (req, res) => {
+  const authHeader = req.headers.authorization || '';
+  const userId = authHeader.replace('Bearer ', '').trim();
+  if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+
+  const month = req.query.month; // format: "2026-05"
+  const all = load('expenses') || {};
+  const list = Object.values(all).filter(e => {
+    if (e.userId !== userId) return false;
+    if (!month) return true;
+    return e.expenseDate && e.expenseDate.startsWith(month);
+  });
+
+  const totalExpense = list
+    .filter(e => !e.isAsset)
+    .reduce((sum, e) => sum + e.amount, 0);
+
+  const totalAsset = list
+    .filter(e => e.isAsset)
+    .reduce((sum, e) => sum + (e.assetValue || 0), 0);
+
+  const byCategory = {};
+  for (const e of list.filter(e => !e.isAsset)) {
+    byCategory[e.category] = (byCategory[e.category] || 0) + e.amount;
+  }
+
+  res.json({
+    totalExpense,
+    totalAsset,
+    count: list.length,
+    byCategory,
+  });
+});
+
+// GET /api/expenses/categories - available categories
+app.get('/api/expenses/categories', (req, res) => {
+  const categories = [
+    { id: 'food',       name: 'Food & Dining',     icon: 'restaurant',   color: 0xFFFF9500 },
+    { id: 'transport',   name: 'Transportation',   icon: 'directions_car', color: 0xFF007AFF },
+    { id: 'shopping',    name: 'Shopping',          icon: 'shopping_bag', color: 0xFFFF2D55 },
+    { id: 'housing',     name: 'Housing',           icon: 'home',         color: 0xFF34C759 },
+    { id: 'entertain',   name: 'Entertainment',    icon: 'movie',        color: 0xFFAF52DE },
+    { id: 'health',      name: 'Health',            icon: 'favorite',     color: 0xFFFF3B30 },
+    { id: 'education',   name: 'Education',         icon: 'school',       color: 0xFF5856D6 },
+    { id: 'travel',      name: 'Travel',            icon: 'flight',       color: 0xFF00C7BE },
+    { id: 'utilities',   name: 'Utilities',         icon: 'bolt',         color: 0xFFFFCC00 },
+    { id: 'salary',      name: 'Salary/Income',     icon: 'account_balance_wallet', color: 0xFF30D158 },
+    { id: 'investment',  name: 'Investment',        icon: 'trending_up',  color: 0xFF0A84FF },
+    { id: 'other',       name: 'Other',            icon: 'more_horiz',   color: 0xFF8E8E93 },
+  ];
+  res.json(categories);
+});
+
+// GET /api/journals - list all journals for user
+app.get('/api/journals', (req, res) => {
+  const authHeader = req.headers.authorization || '';
+  const userId = authHeader.replace('Bearer ', '').trim();
+  if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+
+  const all = load('journals') || {};
+  const list = Object.values(all)
+    .filter(j => j.userId === userId)
+    .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+
+  res.json(list);
+});
+
+// POST /api/journals - create a new journal entry
+app.post('/api/journals', (req, res) => {
+  const authHeader = req.headers.authorization || '';
+  const userId = authHeader.replace('Bearer ', '').trim();
+  if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+
+  const { id, content, journalDate } = req.body;
+
+  if (!id || !content) {
+    return res.status(400).json({ error: 'Missing required fields: id, content' });
+  }
+
+  const all = load('journals') || {};
+  const journal = {
+    id: String(id),
+    userId,
+    content: String(content),
+    journalDate: journalDate || new Date().toISOString().slice(0, 10),
+    createdAt: new Date().toISOString(),
+  };
+
+  all[id] = journal;
+  save('journals', all);
+  res.status(201).json({ ok: true, journal });
+});
+
+// DELETE /api/journals/:id
+app.delete('/api/journals/:id', (req, res) => {
+  const authHeader = req.headers.authorization || '';
+  const userId = authHeader.replace('Bearer ', '').trim();
+  if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+
+  const all = load('journals') || {};
+  const journal = all[req.params.id];
+
+  if (!journal) return res.status(404).json({ error: 'Journal not found' });
+  if (journal.userId !== userId) return res.status(403).json({ error: 'Forbidden' });
+
+  delete all[req.params.id];
+  save('journals', all);
+  res.json({ ok: true });
+});
+
+// ── Health ───────────────────────────────────────────────────
+
+app.get('/health', (req, res) => res.json({
+  status: 'ok',
+  uptime: process.uptime(),
+  wsClients: wss.clients.size,
+}));
+
+server.listen(PORT, '0.0.0.0', () => {
+  console.log(`ChatBill server running on port ${PORT} (HTTP + WS)`);
+  startGuardian();
+});
+
+process.on('SIGTERM', () => {
+  stopGuardian();
+  server.close(() => process.exit(0));
+});

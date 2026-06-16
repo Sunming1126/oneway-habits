@@ -1,0 +1,145 @@
+{
+  "project_info": {
+    "project_number": "262388467758",
+    "project_id": "chatbill-2a4b0",
+    "storage_bucket": "chatbill-2a4b0.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:262388467758:android:79cbff5e5aff1e772ef7bf",
+        "android_client_info": {
+          "package_name": "com.chatbill.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "262388467758-amhdn8kb1vhq2buqp8an67vsm21ndcr0.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.chatbill.app",
+            "certificate_hash": "57da1576e17d4e54ff5c5a03ab0085ce715f28bd"
+          }
+        },
+        {
+          "client_id": "262388467758-qbmetppnovdn1crge57mvef8ul6ejir0.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.chatbill.app",
+            "certificate_hash": "47537439afbb8978760854695beee60404a6df55"
+          }
+        },
+        {
+          "client_id": "262388467758-0gjninr472iqgc9kbnu71nh0k9orbcfd.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBxXGHA4TISvmcs-WHAlPJO1niZHdKf_Lo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "262388467758-0gjninr472iqgc9kbnu71nh0k9orbcfd.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:262388467758:android:ac218a120d2e20712ef7bf",
+        "android_client_info": {
+          "package_name": "com.chatbill.chatbill"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "262388467758-5afs7r6e4eu2blvbqe2v8cfsgp8lq4ig.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.chatbill.chatbill",
+            "certificate_hash": "e110b50641e41c2db96079debf9c73854cf141cf"
+          }
+        },
+        {
+          "client_id": "262388467758-am94590nse19d9bvhrqlsu46d9s4bhib.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.chatbill.chatbill",
+            "certificate_hash": "57da1576e17d4e54ff5c5a03ab0085ce715f28bd"
+          }
+        },
+        {
+          "client_id": "262388467758-qfujupaf4oove9dqjbucd0ua3ue2u0po.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.chatbill.chatbill",
+            "certificate_hash": "ad40c00db58ae5c9e1baf446dd4359433c13ea7b"
+          }
+        },
+        {
+          "client_id": "262388467758-r0kffc8p102qok35ct6nh3s7g3hvinvk.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.chatbill.chatbill",
+            "certificate_hash": "56f081506df18d05de4294550075e09d93aac2c5"
+          }
+        },
+        {
+          "client_id": "262388467758-0gjninr472iqgc9kbnu71nh0k9orbcfd.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBxXGHA4TISvmcs-WHAlPJO1niZHdKf_Lo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "262388467758-0gjninr472iqgc9kbnu71nh0k9orbcfd.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:262388467758:android:e3e8e576933f2d8c2ef7bf",
+        "android_client_info": {
+          "package_name": "com.screenremind.screenremind"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "262388467758-0gjninr472iqgc9kbnu71nh0k9orbcfd.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBxXGHA4TISvmcs-WHAlPJO1niZHdKf_Lo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "262388467758-0gjninr472iqgc9kbnu71nh0k9orbcfd.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

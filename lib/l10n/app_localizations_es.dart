@@ -1,0 +1,824 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for Spanish Castilian (`es`).
+class AppLocalizationsEs extends AppLocalizations {
+  AppLocalizationsEs([String locale = 'es']) : super(locale);
+
+  @override
+  String get appTitle => 'ChatBill';
+
+  @override
+  String get navToday => 'Hoy';
+
+  @override
+  String get navStats => 'Estadísticas';
+
+  @override
+  String get navGroups => 'Grupos';
+
+  @override
+  String get navJournal => 'Notas';
+
+  @override
+  String get navActivity => 'Actividad';
+
+  @override
+  String get navProfile => 'Perfil';
+
+  @override
+  String get today => 'Hoy';
+
+  @override
+  String get tomorrow => 'Mañana';
+
+  @override
+  String get yesterday => 'Ayer';
+
+  @override
+  String get all => 'Todo';
+
+  @override
+  String get delete => 'Eliminar';
+
+  @override
+  String noTasksFor(Object date) {
+    return 'No hay tareas para $date';
+  }
+
+  @override
+  String doneProgress(Object done, Object total) {
+    return '$done/$total completado';
+  }
+
+  @override
+  String get onlyCreatorCanDelete =>
+      'Solo el creador de la tarea puede eliminar tareas grupales.';
+
+  @override
+  String get newTask => 'Nueva tarea';
+
+  @override
+  String get you => 'Tú';
+
+  @override
+  String get goToToday => 'Hoy';
+
+  @override
+  String get activity => 'Actividad';
+
+  @override
+  String get markAllRead => 'Marcar todo como leído';
+
+  @override
+  String get noActivityYet => 'Sin actividad aún';
+
+  @override
+  String get sectionNew => 'NUEVO';
+
+  @override
+  String get sectionEarlier => 'MÁS TEMPRANO';
+
+  @override
+  String get justNow => 'Ahora mismo';
+
+  @override
+  String minAgo(Object count) {
+    return 'Hace $count min';
+  }
+
+  @override
+  String hoursAgo(Object count) {
+    return 'Hace ${count}h';
+  }
+
+  @override
+  String daysAgo(Object count) {
+    return 'Hace ${count}d';
+  }
+
+  @override
+  String get overdue => 'Atrasado';
+
+  @override
+  String get taskReminders => 'Recordatorios de Tareas';
+
+  @override
+  String get taskRemindersDesc =>
+      'Recibe notificaciones antes de que venza una tarea. Solo para tareas con hora programada.';
+
+  @override
+  String get exactAlarmPermission =>
+      'Se requiere permiso de alarma precisa. Toca para otorgar en Ajustes.';
+
+  @override
+  String get remindMe => 'RECORDARME';
+
+  @override
+  String minBefore(Object count) {
+    return '$count min antes';
+  }
+
+  @override
+  String hoursBefore(Object count) {
+    return '${count}h antes';
+  }
+
+  @override
+  String get xiaomiExtraTitle => 'Xiaomi / HyperOS · Ajustes Extras';
+
+  @override
+  String get xiaomiExtraDesc =>
+      'En dispositivos Xiaomi, habilita estos permisos para que las notificaciones no se bloqueen en segundo plano:';
+
+  @override
+  String get xiaomiAutostart => '① Habilitar Inicio Automático';
+
+  @override
+  String get xiaomiAutostartSub =>
+      'Ajustes → Aplicaciones → Administrar aplicaciones → AirMemo → Inicio automático';
+
+  @override
+  String get xiaomiBattery => '② Sin restricciones de batería';
+
+  @override
+  String get xiaomiBatterySub =>
+      'Ajustes → Aplicaciones → Administrar aplicaciones → AirMemo → Batería → Sin restricciones';
+
+  @override
+  String get xiaomiNotification => '③ Notificaciones en segundo plano';
+
+  @override
+  String get xiaomiNotificationSub =>
+      'Ajustes → Notificaciones → AirMemo → Activar todo';
+
+  @override
+  String get profile => 'Perfil';
+
+  @override
+  String get notSignedIn => 'Sesión no iniciada';
+
+  @override
+  String get signInToCustomize => 'Inicia sesión para personalizar tu perfil';
+
+  @override
+  String userId(Object id) {
+    return 'ID: $id';
+  }
+
+  @override
+  String get lockScreenWidget => 'Widget de pantalla de bloqueo';
+
+  @override
+  String get showOnLockScreen => 'Mostrar en pantalla de bloqueo';
+
+  @override
+  String get showOnLockScreenSub =>
+      'Mostrar tareas de hoy en la pantalla de bloqueo';
+
+  @override
+  String get showGroupTasks => 'Mostrar tareas de grupo';
+
+  @override
+  String get showGroupTasksSub => 'Incluir tareas asignadas por otros';
+
+  @override
+  String get maxTasksShown => 'Máximo de tareas mostradas';
+
+  @override
+  String get lockScreen => 'Pantalla de bloqueo';
+
+  @override
+  String get lockScreenNotif => 'Mostrar tareas en pantalla de bloqueo';
+
+  @override
+  String get lockScreenNotifSub =>
+      'Mostrar tareas de hoy como una notificación persistente';
+
+  @override
+  String get notifications => 'Notificaciones';
+
+  @override
+  String get pushNotifications => 'Notificaciones Push';
+
+  @override
+  String get groupTaskAlerts => 'Alertas de Tareas Grupales';
+
+  @override
+  String get doNotDisturb => 'No molestar';
+
+  @override
+  String get account => 'Cuenta';
+
+  @override
+  String get signInWithEmail => 'Iniciar sesión con correo';
+
+  @override
+  String get signOut => 'Cerrar sesión';
+
+  @override
+  String get appVersion => 'ChatBill v1.0.0';
+
+  @override
+  String get editUsername => 'Editar nombre de usuario';
+
+  @override
+  String get newUsername => 'Nuevo nombre de usuario';
+
+  @override
+  String get cancel => 'Cancelar';
+
+  @override
+  String get save => 'Guardar';
+
+  @override
+  String get avatarColor => 'Color de avatar';
+
+  @override
+  String get createAccount => 'Crear Cuenta';
+
+  @override
+  String get signIn => 'Iniciar Sesión';
+
+  @override
+  String get username => 'Nombre de usuario';
+
+  @override
+  String get email => 'Correo electrónico';
+
+  @override
+  String get password => 'Contraseña';
+
+  @override
+  String get register => 'Registrarse';
+
+  @override
+  String get alreadyHaveAccount => '¿Ya tienes una cuenta?';
+
+  @override
+  String get createNewAccount => 'Crear cuenta nueva';
+
+  @override
+  String taskCount(Object count) {
+    return '$count tarea';
+  }
+
+  @override
+  String tasksCount(Object count) {
+    return '$count tareas';
+  }
+
+  @override
+  String get language => 'Idioma';
+
+  @override
+  String get languageEnglish => 'English';
+
+  @override
+  String get languageChinese => '中文';
+
+  @override
+  String get languageSpanish => 'Español';
+
+  @override
+  String get languageJapanese => '日本語';
+
+  @override
+  String get welcomeBack => 'Bienvenido de nuevo';
+
+  @override
+  String get joinSubtitle => 'Únete a ScreenRemind con tu correo electrónico';
+
+  @override
+  String get signInSubtitle => 'Inicia sesión con tu correo electrónico';
+
+  @override
+  String get inviteCode => 'Código de invitación';
+
+  @override
+  String get fillAllFields => 'Por favor, completa todos los campos';
+
+  @override
+  String get enterUsername => 'Introduce un nombre de usuario';
+
+  @override
+  String get invalidInviteCode => 'Código de invitación no válido';
+
+  @override
+  String get alreadyHaveAccountSignIn =>
+      '¿Ya tienes una cuenta? Iniciar sesión';
+
+  @override
+  String get noAccountSignUp => '¿No tienes una cuenta? Regístrate';
+
+  @override
+  String get skipForNow => 'Omitir por ahora';
+
+  @override
+  String get groups => 'Grupos';
+
+  @override
+  String get loginRequired => 'Inicio de Sesión Requerido';
+
+  @override
+  String get loginRequiredBody => 'Inicia sesión para crear o unirte a grupos.';
+
+  @override
+  String get later => 'Más tarde';
+
+  @override
+  String get createNewGroup => 'Crear un Nuevo Grupo';
+
+  @override
+  String get inviteFriends =>
+      'Invita a amigos o compañeros de equipo a colaborar';
+
+  @override
+  String membersTasks(Object members, Object tasks) {
+    return '$members miembros · $tasks tareas';
+  }
+
+  @override
+  String completedCount(Object done, Object total) {
+    return '$done / $total completado';
+  }
+
+  @override
+  String doneCount(Object done, Object total) {
+    return '$done / $total completado';
+  }
+
+  @override
+  String joinCodeCopied(Object code) {
+    return 'Código de unión copiado: $code';
+  }
+
+  @override
+  String codeLabel(Object code) {
+    return 'Código: $code';
+  }
+
+  @override
+  String get share => 'Compartir';
+
+  @override
+  String get leave => 'Salir';
+
+  @override
+  String get membersCanCreate => 'Los miembros pueden crear tareas';
+
+  @override
+  String get tabTasks => 'Tareas';
+
+  @override
+  String get tabGroupChat => 'Chat de Grupo';
+
+  @override
+  String get noGroupTasks => 'Aún no hay tareas en este grupo.';
+
+  @override
+  String get groupTasksFilterAll => 'Todo';
+
+  @override
+  String get groupTasksFilterToday => 'Hoy';
+
+  @override
+  String get groupTasksFilterPending => 'Pendiente';
+
+  @override
+  String get groupTasksFilterDone => 'Completado';
+
+  @override
+  String get messageGroupHint => 'Escribir mensaje...';
+
+  @override
+  String get leaveGroupTitle => '¿Salir del grupo?';
+
+  @override
+  String leaveGroupBody(Object name) {
+    return '¿Salir de \"$name\"? Puedes volver a unirte con el código.';
+  }
+
+  @override
+  String get newGroup => 'Nuevo Grupo';
+
+  @override
+  String get groupNameHint => 'Nombre del grupo...';
+
+  @override
+  String get passwordOptional => 'Contraseña (opcional)';
+
+  @override
+  String get maxMembers => 'Miembros máx: ';
+
+  @override
+  String get color => 'COLOR';
+
+  @override
+  String get createGroup => 'Crear Grupo';
+
+  @override
+  String get joinGroup => 'Unirse al Grupo';
+
+  @override
+  String get enterJoinCode => 'Introduce el código...';
+
+  @override
+  String get passwordIfRequired => 'Contraseña (si es requerida)';
+
+  @override
+  String get me => 'Yo';
+
+  @override
+  String get user => 'Usuario';
+
+  @override
+  String get unknown => 'Desconocido';
+
+  @override
+  String get recognizing => 'Reconociendo...';
+
+  @override
+  String get listening => 'Escuchando...';
+
+  @override
+  String get whatToDo => '¿Qué necesitas hacer?';
+
+  @override
+  String get addDateTime => 'Añadir fecha y hora';
+
+  @override
+  String todayAt(Object time) {
+    return 'Hoy, $time';
+  }
+
+  @override
+  String tomorrowAt(Object time) {
+    return 'Mañana, $time';
+  }
+
+  @override
+  String dateAt(Object date, Object time) {
+    return '$date, $time';
+  }
+
+  @override
+  String get groupSection => 'GRUPO';
+
+  @override
+  String get prioritySection => 'PRIORIDAD';
+
+  @override
+  String get personal => 'Personal';
+
+  @override
+  String get priorityHigh => 'Alta';
+
+  @override
+  String get priorityMedium => 'Media';
+
+  @override
+  String get priorityLow => 'Baja';
+
+  @override
+  String get addReminder => 'Añadir Recordatorio';
+
+  @override
+  String get am => 'AM';
+
+  @override
+  String get pm => 'PM';
+
+  @override
+  String get aiDraftedMemo => 'AI ha redactado tu memo';
+
+  @override
+  String get title => 'Título';
+
+  @override
+  String get noDueTime => 'Sin hora de vencimiento';
+
+  @override
+  String priorityLabel(Object name) {
+    return 'Prioridad: $name';
+  }
+
+  @override
+  String get noGroup => 'Sin grupo';
+
+  @override
+  String groupLabel(Object name) {
+    return 'Grupo: $name';
+  }
+
+  @override
+  String get discard => 'Descartar';
+
+  @override
+  String get saveNow => 'Guardar ahora';
+
+  @override
+  String autoSaved(Object title) {
+    return 'Guardado automático: $title';
+  }
+
+  @override
+  String memoSaved(Object title) {
+    return 'Memo guardado: $title';
+  }
+
+  @override
+  String get noComments =>
+      'Aún no hay comentarios.\n¡Sé el primero en decir algo!';
+
+  @override
+  String get addComment => 'Añadir comentario...';
+
+  @override
+  String fromAssignee(Object name) {
+    return 'de $name';
+  }
+
+  @override
+  String get releaseToCancel => 'Suelta para cancelar';
+
+  @override
+  String get slideUpToCancel => 'Desliza hacia arriba para cancelar';
+
+  @override
+  String recordingEndsIn(Object seconds) {
+    return 'La grabación termina en ${seconds}s';
+  }
+
+  @override
+  String get tapToDismiss => 'Toca para cerrar';
+
+  @override
+  String get analyzing => 'Analizando…';
+
+  @override
+  String get keepHolding => 'Sigue presionando, habla ahora…';
+
+  @override
+  String get noSpeechDetected => 'No se detectó voz.\nToca para cerrar.';
+
+  @override
+  String get recognitionFailed => 'Error de reconocimiento.\nToca para cerrar.';
+
+  @override
+  String get weekMon => 'Lun';
+
+  @override
+  String get weekTue => 'Mar';
+
+  @override
+  String get weekWed => 'Mié';
+
+  @override
+  String get weekThu => 'Jue';
+
+  @override
+  String get weekFri => 'Vie';
+
+  @override
+  String get weekSat => 'Sáb';
+
+  @override
+  String get weekSun => 'Dom';
+
+  @override
+  String get notifVoiceMemo => 'Memo de Voz';
+
+  @override
+  String get notifVoiceMemoDesc =>
+      'Notificaciones de guardado automático de memo de voz';
+
+  @override
+  String get notifActivity => 'Actividad';
+
+  @override
+  String get notifActivityDesc => 'Actualizaciones de tareas y recordatorios';
+
+  @override
+  String get notifReminders => 'Recordatorios de Tareas';
+
+  @override
+  String get notifRemindersDesc => 'Próximos recordatorios de tareas';
+
+  @override
+  String get memoAutoSaved => 'Memo guardado automáticamente';
+
+  @override
+  String taskDueIn(Object label) {
+    return '⏰ Tarea vence en $label';
+  }
+
+  @override
+  String reminderAheadHours(Object count) {
+    return '${count}h';
+  }
+
+  @override
+  String reminderAheadMinutes(Object count) {
+    return '${count}min';
+  }
+
+  @override
+  String activityCreated(Object actor, Object title) {
+    return '$actor creó \"$title\"';
+  }
+
+  @override
+  String activityCompleted(Object actor, Object title) {
+    return '$actor completó \"$title\"';
+  }
+
+  @override
+  String activityReopened(Object actor, Object title) {
+    return '$actor reabrió \"$title\"';
+  }
+
+  @override
+  String activityJoinedGroup(Object actor, Object name) {
+    return '$actor se unió a \"$name\"';
+  }
+
+  @override
+  String activityLeftGroup(Object actor, Object name) {
+    return '$actor salió de \"$name\"';
+  }
+
+  @override
+  String activityCreatedGroup(Object actor, Object name) {
+    return '$actor creó el grupo \"$name\"';
+  }
+
+  @override
+  String activityVoiceAuto(Object actor, Object title) {
+    return '$actor guardó automáticamente el memo de voz: \"$title\"';
+  }
+
+  @override
+  String activityVoiceSaved(Object actor, Object title) {
+    return '$actor guardó el memo de voz: \"$title\"';
+  }
+
+  @override
+  String get groupNotFound => 'Grupo no encontrado. Comprueba el código.';
+
+  @override
+  String get groupRequiresPassword => 'Este grupo requiere contraseña.';
+
+  @override
+  String get incorrectPassword => 'Contraseña incorrecta.';
+
+  @override
+  String groupFull(Object max) {
+    return 'El grupo está lleno ($max miembros máx).';
+  }
+
+  @override
+  String get emailAlreadyRegistered => 'El correo ya está registrado';
+
+  @override
+  String get accountNotFound => 'Cuenta no encontrada';
+
+  @override
+  String get incorrectLoginPassword => 'Contraseña incorrecta';
+
+  @override
+  String get guideSkip => 'Omitir';
+
+  @override
+  String get guideNext => 'Siguiente';
+
+  @override
+  String get guideStart => 'Empezar';
+
+  @override
+  String get guideStep0Title => '� Tareas y Hábitos de Hoy';
+
+  @override
+  String get guideStep0Desc =>
+      'Esta es la página de \'Hoy\'. Muestra tus tareas diarias, notas de voz y hábitos para registrar. ¡Toca el calendario semanal en la parte superior para registrar y completar tus hábitos rápidamente!';
+
+  @override
+  String get guideStep1Title => '� Estadísticas de Hábitos';
+
+  @override
+  String get guideStep1Desc =>
+      'Esta es la página de \'Estadísticas\'. Te ofrece un análisis profundo de tu progreso, incluyendo un mapa de calor de finalización, la lista de hábitos de hoy y el seguimiento de rachas (Streak).';
+
+  @override
+  String get guideStep2Title => '✍️ Notas de Voz y Manuales';
+
+  @override
+  String get guideStep2Desc =>
+      'Esta es la página de \'Notas\'. Mantén presionado el micrófono para transcripción de voz en tiempo real, o toca el botón \'+\' para escribir notas manuales. Nuestra nube inteligente analiza y guarda todo de forma segura.';
+
+  @override
+  String get guideStep3Title => '⚙️ Ajustes y Temas de Degradado';
+
+  @override
+  String get guideStep3Desc =>
+      'Esta es la página de \'Perfil\'. Personaliza tu nombre de usuario, color de avatar, activa widgets de pantalla de bloqueo o elige entre una variedad de espectaculares temas de degradado.';
+
+  @override
+  String get speakTooShort => 'Grabación demasiado corta';
+
+  @override
+  String get networkWeakManual =>
+      'Conexión débil. Pasando al modo de entrada manual...';
+
+  @override
+  String get tapAnywhereComplete =>
+      'Toca en cualquier lugar para completar AirMemo';
+
+  @override
+  String get chooseLangAndTheme => 'Seleccionar idioma y tema de color';
+
+  @override
+  String get selectLanguage => 'Seleccionar Idioma';
+
+  @override
+  String get chooseThemeColor => 'Elegir Color de Tema';
+
+  @override
+  String get themeClassic => 'Clásico';
+
+  @override
+  String get themeBlue => 'Azul';
+
+  @override
+  String get themeObsidian => 'Obsidiana';
+
+  @override
+  String get themeSakura => 'Cerezo';
+
+  @override
+  String get welcomeSubtitle =>
+      'Sincronización · Programador de voz con IA ultra rápido';
+
+  @override
+  String get nextStep => 'Siguiente';
+
+  @override
+  String get back => 'Atrás';
+
+  @override
+  String get skipAndStart => 'Omitir e Iniciar Gratis';
+
+  @override
+  String get signInOrSignUp => 'Registrarse / Iniciar Sesión';
+
+  @override
+  String get subscription => 'Suscripción';
+
+  @override
+  String get memberFree => 'Gratis';
+
+  @override
+  String get memberPremium => 'Premium';
+
+  @override
+  String get memberPremiumActive => 'Premium Activo';
+
+  @override
+  String memberFreeDesc(Object limit) {
+    return 'Plan gratis: $limit grabaciones de voz/mes';
+  }
+
+  @override
+  String get memberPremiumDesc => 'Grabaciones de voz ilimitadas';
+
+  @override
+  String remainingQuota(Object total, Object used) {
+    return '$used/$total grabaciones usadas este mes';
+  }
+
+  @override
+  String get upgradeToPremium => 'Mejorar a Premium';
+
+  @override
+  String subscriptionExpiry(Object date) {
+    return 'Expira $date';
+  }
+
+  @override
+  String get journalTab => 'Notas';
+
+  @override
+  String get activityTab => 'Actividad';
+
+  @override
+  String get journalEmpty => 'Sin entradas de diario';
+
+  @override
+  String get journalHint => 'Mantén pulsado el mic para grabar tu diario';
+
+  @override
+  String get journalTitle => 'Diario';
+}

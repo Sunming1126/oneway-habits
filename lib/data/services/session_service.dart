@@ -1,0 +1,233 @@
+import 'dart:convert';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../models/user_model.dart';
+import 'database_service.dart';
+import 'cloud_service.dart';
+import 'google_auth_service.dart';
+
+class SessionService {
+  SessionService._();
+  static final SessionService instance = SessionService._();
+
+  UserModel? _currentUser;
+
+  UserModel? get currentUser => _currentUser;
+  bool get isLoggedIn => _currentUser != null;
+  String get currentUserId => _currentUser?.id ?? 'anonymous';
+
+  Future<void> init() async {
+    final prefs = await SharedPreferences.getInstance();
+    final userId = prefs.getString('session_user_id');
+    if (userId != null) {
+      _currentUser = await DatabaseService.instance.getUser(userId);
+      if (_currentUser == null) {
+        // Stored user ID no longer exists in DB — remove stale entry.
+        await prefs.remove('session_user_id');
+      }
+    }
+  }
+
+  Future<UserModel> register(String email, String password, String username,
+      {String inviteCode = '888999'}) async {
+    final db = DatabaseService.instance;
+    final passwordHash = db.hashPassword(password);
+
+    // Try server first so the account is available on all devices.
+    final cloud = CloudService.instance;
+    if (cloud.isConfigured) {
+      // Pre-compute an ID so the server and local DB stay in sync.
+      final tentativeId = 'u_${DateTime.now().millisecondsSinceEpoch}';
+      final avatarColors = [
+        0xFF5E5CE6, 0xFFFF453A, 0xFFFF9F0A, 0xFF30D158, 0xFF0A84FF, 0xFFBF5AF2,
+      ];
+      final avatarColor = avatarColors[tentativeId.hashCode.abs() % avatarColors.length];
+      final serverUser = await cloud.registerUser(
+        userId: tentativeId,
+        email: email,
+        passwordHash: passwordHash,
+        username: username,
+        avatarColor: avatarColor,
+        inviteCode: inviteCode,
+      );
+      if (serverUser != null) {
+        final user = await db.upsertUser(
+          id: serverUser['id'] as String,
+          email: serverUser['email'] as String,
+          passwordHash: serverUser['passwordHash'] as String,
+          username: serverUser['username'] as String,
+          avatarColor: (serverUser['avatarColor'] as num).toInt(),
+        );
+        _currentUser = user;
+        await _saveSession(user.id);
+        return user;
+      }
+      // Server returned 409 (email taken) – let the exception propagate.
+    }
+
+    // Offline fallback: register locally only.
+    final existing = await db.getUserByEmail(email);
+    if (existing != null) throw Exception('Email already registered');
+    final user = await db.createUser(email, password, username);
+    _currentUser = user;
+    await _saveSession(user.id);
+    return user;
+  }
+
+  Future<UserModel> login(String email, String password) async {
+    final db = DatabaseService.instance;
+    final passwordHash = db.hashPassword(password);
+
+    // Try server first so cross-device login works.
+    final cloud = CloudService.instance;
+    if (cloud.isConfigured) {
+      final serverUser = await cloud.loginUser(email, passwordHash);
+      if (serverUser != null) {
+        // Sync user data locally (handles first login on a new device).
+        final user = await db.upsertUser(
+          id: serverUser['id'] as String,
+          email: serverUser['email'] as String,
+          passwordHash: serverUser['passwordHash'] as String,
+          username: serverUser['username'] as String,
+          avatarColor: (serverUser['avatarColor'] as num).toInt(),
+        );
+        _currentUser = user;
+        await _saveSession(user.id);
+        return user;
+      }
+      // CloudService re-throws on 404/401 – propagate those.
+    }
+
+    // Offline fallback: check local DB.
+    final user = await db.getUserByEmail(email);
+    if (user == null) throw Exception('Account not found');
+    if (!db.verifyPassword(password, await db.getUserPasswordHash(user.id))) {
+      throw Exception('Incorrect password');
+    }
+    _currentUser = user;
+    await _saveSession(user.id);
+    return user;
+  }
+
+  Future<void> logout() async {
+    _currentUser = null;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('session_user_id');
+    // Clear locally cached groups so the next user starts with a clean slate.
+    await DatabaseService.instance.clearAllGroups();
+  }
+
+  /// Google 登录：触发 Google OAuth 流程，将 Google 用户信息同步到服务器和本地数据库。
+  /// 返回登录后的 UserModel；失败抛出 Exception。
+  Future<UserModel> loginWithGoogle() async {
+    final googleResult = await GoogleAuthService.instance.signIn();
+    if (googleResult == null) {
+      throw Exception('Google sign-in cancelled or failed');
+    }
+
+    final cloud = CloudService.instance;
+    Map<String, dynamic>? serverUser;
+    if (cloud.isConfigured) {
+      serverUser = await cloud.loginWithGoogle(
+        googleId: googleResult.googleId,
+        email: googleResult.email,
+        name: googleResult.name,
+        photo: googleResult.photoUrl,
+      );
+    }
+
+    if (serverUser != null) {
+      final user = await DatabaseService.instance.upsertUser(
+        id: serverUser['id'] as String,
+        email: serverUser['email'] as String,
+        passwordHash: (serverUser['passwordHash'] as String?) ?? '',
+        username: serverUser['username'] as String,
+        avatarColor: (serverUser['avatarColor'] as num?)?.toInt() ?? 0xFF5E5CE6,
+        googleId: serverUser['googleId'] as String?,
+      );
+      _currentUser = user;
+      await _saveSession(user.id);
+      return user;
+    }
+
+    // 云端不可用：本地也找不到（无网络 + 首次 Google 登录）
+    // 创建一个本地账号先顶着，等网络恢复再同步
+    final db = DatabaseService.instance;
+    final existing = await db.getUserByEmail(googleResult.email);
+    if (existing != null) {
+      // 已存在本地账号，绑定 googleId
+      final updated = existing.copyWith(
+        googleId: googleResult.googleId,
+        username: googleResult.name,
+      );
+      _currentUser = updated;
+      await _saveSession(updated.id);
+      return updated;
+    }
+    final newUser = await db.createUser(
+      googleResult.email,
+      '', // 无密码
+      googleResult.name,
+      googleId: googleResult.googleId,
+    );
+    _currentUser = newUser;
+    await _saveSession(newUser.id);
+    return newUser;
+  }
+
+  /// 退出 Google 登录（同时退出 Google 账号和 Firebase）。
+  Future<void> logoutGoogle() async {
+    await GoogleAuthService.instance.signOut();
+    await logout();
+  }
+
+  Future<void> updateProfile({String? username, int? avatarColor}) async {
+    if (_currentUser == null) return;
+    final db = DatabaseService.instance;
+    await db.updateUser(_currentUser!.id,
+        username: username, avatarColor: avatarColor);
+    _currentUser = await db.getUser(_currentUser!.id);
+  }
+
+  Future<void> _saveSession(String userId) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('session_user_id', userId);
+  }
+
+  String encryptMessage(String text, String groupId) {
+    final key = _deriveKey(groupId);
+    final codes = utf8.encode(text);
+    final encrypted = List<int>.generate(codes.length, (i) => codes[i] ^ key[i % key.length]);
+    return base64.encode(encrypted);
+  }
+
+  String decryptMessage(String base64text, String groupId) {
+    try {
+      final encrypted = base64.decode(base64text);
+      final key = _deriveKey(groupId);
+      final decrypted = List<int>.generate(encrypted.length, (i) => encrypted[i] ^ key[i % key.length]);
+      return utf8.decode(decrypted);
+    } catch (_) {
+      // 旧版未加密消息或解码失败，返回原文
+      return base64text;
+    }
+  }
+
+  bool isEncrypted(String text) {
+    try { base64.decode(text); return true; } catch (_) { return false; }
+  }
+
+  List<int> _deriveKey(String seed) {
+    var hash = 5381;
+    for (var i = 0; i < seed.length; i++) {
+      hash = ((hash << 5) + hash) ^ seed.codeUnitAt(i);
+    }
+    // Generate 32-byte key from hash
+    final key = <int>[];
+    var h = hash;
+    for (var i = 0; i < 32; i++) {
+      key.add(((h >> ((i % 4) * 8)) & 0xFF) + i);
+      h = h * 1103515245 + 12345;
+    }
+    return key;
+  }
+}

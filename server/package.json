@@ -1,0 +1,14 @@
+{
+  "name": "chatbill-server",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "express": "^4.21.0",
+    "ws": "^8.18.0",
+    "express-rate-limit": "^7.1.0",
+    "googleapis": "^140.0.0"
+  }
+}
