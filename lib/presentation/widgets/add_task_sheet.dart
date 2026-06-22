@@ -13,8 +13,13 @@ import 'sheet_surface.dart';
 
 class AddTaskSheet extends StatefulWidget {
   final List<GroupModel> groups;
-  final void Function(String title, TaskPriority priority,
-      String? groupId, DateTime? dueDate) onAdd;
+  final void Function(
+    String title,
+    TaskPriority priority,
+    String? groupId,
+    DateTime? dueDate,
+  )
+  onAdd;
   final String? prefillText;
 
   const AddTaskSheet({
@@ -67,12 +72,23 @@ class _AddTaskSheetState extends State<AddTaskSheet>
   Future<void> _startVoice() async {
     HapticFeedback.mediumImpact();
     setState(() {
-      _isListening = true;
+      _isListening = false;
+      _isProcessing = true;
       _ctrl.clear();
     });
     try {
-      final session = await DefaultSttService.instance.start(LocaleService.instance.localeCode);
+      final session = await DefaultSttService.instance.start(
+        LocaleService.instance.localeCode,
+      );
+      if (!mounted) {
+        await session.cancel();
+        return;
+      }
       _session = session;
+      setState(() {
+        _isListening = true;
+        _isProcessing = false;
+      });
       // 实时字幕流入输入框
       _textSub = session.partialText.listen((text) {
         if (!mounted) return;
@@ -90,7 +106,14 @@ class _AddTaskSheetState extends State<AddTaskSheet>
       _ampSub = session.amplitude.listen((_) {});
     } catch (e) {
       debugPrint('[AddTask] STT start error: $e');
-      setState(() => _isListening = false);
+      if (!mounted) return;
+      setState(() {
+        _isListening = false;
+        _isProcessing = false;
+      });
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(context.l10n.recognitionFailed)));
     }
   }
 
@@ -109,13 +132,23 @@ class _AddTaskSheetState extends State<AddTaskSheet>
         _isProcessing = false;
         if (transcript.isNotEmpty) {
           _ctrl.text = transcript;
-          _ctrl.selection =
-              TextSelection.collapsed(offset: transcript.length);
+          _ctrl.selection = TextSelection.collapsed(offset: transcript.length);
         }
       });
     } catch (e) {
       debugPrint('[AddTask] STT stop error: $e');
-      if (mounted) setState(() { _isListening = false; _isProcessing = false; });
+      await _textSub?.cancel();
+      await _ampSub?.cancel();
+      _session = null;
+      if (mounted) {
+        setState(() {
+          _isListening = false;
+          _isProcessing = false;
+        });
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(context.l10n.recognitionFailed)));
+      }
     }
   }
 
@@ -143,7 +176,12 @@ class _AddTaskSheetState extends State<AddTaskSheet>
       if (time != null) {
         setState(() {
           _dueDate = DateTime(
-              picked.year, picked.month, picked.day, time.hour, time.minute);
+            picked.year,
+            picked.month,
+            picked.day,
+            time.hour,
+            time.minute,
+          );
         });
       }
     }
@@ -188,8 +226,8 @@ class _AddTaskSheetState extends State<AddTaskSheet>
                     hintText: _isProcessing
                         ? l10n.recognizing
                         : _isListening
-                            ? l10n.listening
-                            : l10n.whatToDo,
+                        ? l10n.listening
+                        : l10n.whatToDo,
                     hintStyle: TextStyle(
                       color: _isListening || _isProcessing
                           ? AppColors.accent
@@ -225,13 +263,14 @@ class _AddTaskSheetState extends State<AddTaskSheet>
                       color: _isListening
                           ? Colors.red
                           : _isProcessing
-                              ? AppColors.accent.withValues(alpha: 0.15)
-                              : const Color(0xFFECE8F5),
+                          ? AppColors.accent.withValues(alpha: 0.15)
+                          : const Color(0xFFECE8F5),
                       boxShadow: _isListening
                           ? [
                               BoxShadow(
                                 color: Colors.red.withValues(
-                                    alpha: 0.2 + _pulseCtrl.value * 0.35),
+                                  alpha: 0.2 + _pulseCtrl.value * 0.35,
+                                ),
                                 blurRadius: 10 + _pulseCtrl.value * 16,
                                 spreadRadius: _pulseCtrl.value * 6,
                               ),
@@ -254,8 +293,9 @@ class _AddTaskSheetState extends State<AddTaskSheet>
                             _isListening
                                 ? Icons.mic_rounded
                                 : Icons.mic_none_rounded,
-                            color:
-                                _isListening ? Colors.white : AppColors.muted,
+                            color: _isListening
+                                ? Colors.white
+                                : AppColors.muted,
                             size: 20,
                           ),
                   ),
@@ -275,14 +315,19 @@ class _AddTaskSheetState extends State<AddTaskSheet>
               borderRadius: BorderRadius.circular(12),
               onTap: _pickDate,
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
                 child: Row(
                   children: [
-                    Icon(Icons.schedule_rounded,
-                        size: 20,
-                        color: _dueDate != null
-                            ? AppColors.accent
-                            : AppColors.muted),
+                    Icon(
+                      Icons.schedule_rounded,
+                      size: 20,
+                      color: _dueDate != null
+                          ? AppColors.accent
+                          : AppColors.muted,
+                    ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
@@ -301,12 +346,18 @@ class _AddTaskSheetState extends State<AddTaskSheet>
                     if (_dueDate != null)
                       GestureDetector(
                         onTap: () => setState(() => _dueDate = null),
-                        child: const Icon(Icons.close,
-                            size: 18, color: AppColors.muted),
+                        child: const Icon(
+                          Icons.close,
+                          size: 18,
+                          color: AppColors.muted,
+                        ),
                       )
                     else
-                      const Icon(Icons.chevron_right,
-                          size: 18, color: AppColors.muted),
+                      const Icon(
+                        Icons.chevron_right,
+                        size: 18,
+                        color: AppColors.muted,
+                      ),
                   ],
                 ),
               ),
@@ -334,13 +385,14 @@ class _AddTaskSheetState extends State<AddTaskSheet>
                   isSelected: _selectedGroupId == null,
                   onTap: () => setState(() => _selectedGroupId = null),
                 ),
-                ...widget.groups.map((g) => _GroupChip(
-                      label: g.name,
-                      color: g.color,
-                      isSelected: _selectedGroupId == g.id,
-                      onTap: () =>
-                          setState(() => _selectedGroupId = g.id),
-                    )),
+                ...widget.groups.map(
+                  (g) => _GroupChip(
+                    label: g.name,
+                    color: g.color,
+                    isSelected: _selectedGroupId == g.id,
+                    onTap: () => setState(() => _selectedGroupId = g.id),
+                  ),
+                ),
               ],
             ),
           ),
@@ -359,27 +411,26 @@ class _AddTaskSheetState extends State<AddTaskSheet>
           Row(
             children: [
               _PriorityChip(
-                label: '🔴  ${TaskFormat.priorityName(l10n, TaskPriority.high)}',
+                label:
+                    '🔴  ${TaskFormat.priorityName(l10n, TaskPriority.high)}',
                 color: AppColors.accentRed,
                 isSelected: _priority == TaskPriority.high,
-                onTap: () =>
-                    setState(() => _priority = TaskPriority.high),
+                onTap: () => setState(() => _priority = TaskPriority.high),
               ),
               const SizedBox(width: 8),
               _PriorityChip(
-                label: '🟡  ${TaskFormat.priorityName(l10n, TaskPriority.medium)}',
+                label:
+                    '🟡  ${TaskFormat.priorityName(l10n, TaskPriority.medium)}',
                 color: AppColors.accentOrange,
                 isSelected: _priority == TaskPriority.medium,
-                onTap: () =>
-                    setState(() => _priority = TaskPriority.medium),
+                onTap: () => setState(() => _priority = TaskPriority.medium),
               ),
               const SizedBox(width: 8),
               _PriorityChip(
                 label: '🟢  ${TaskFormat.priorityName(l10n, TaskPriority.low)}',
                 color: AppColors.accentGreen,
                 isSelected: _priority == TaskPriority.low,
-                onTap: () =>
-                    setState(() => _priority = TaskPriority.low),
+                onTap: () => setState(() => _priority = TaskPriority.low),
               ),
             ],
           ),
@@ -393,11 +444,15 @@ class _AddTaskSheetState extends State<AddTaskSheet>
                 backgroundColor: AppColors.accent,
                 padding: const EdgeInsets.symmetric(vertical: 14),
                 shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14)),
+                  borderRadius: BorderRadius.circular(14),
+                ),
               ),
               child: Text(
                 l10n.addReminder,
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
           ),
@@ -405,7 +460,6 @@ class _AddTaskSheetState extends State<AddTaskSheet>
       ),
     );
   }
-
 }
 
 // Solid light border used inside the opaque SheetSurface (transparent-white border is invisible there)
@@ -433,7 +487,9 @@ class _GroupChip extends StatelessWidget {
         margin: const EdgeInsets.only(right: 8),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
         decoration: BoxDecoration(
-          color: isSelected ? color.withValues(alpha: 0.10) : Colors.transparent,
+          color: isSelected
+              ? color.withValues(alpha: 0.10)
+              : Colors.transparent,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: isSelected ? color : _kChipBorderIdle,
@@ -474,7 +530,9 @@ class _PriorityChip extends StatelessWidget {
         duration: const Duration(milliseconds: 150),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         decoration: BoxDecoration(
-          color: isSelected ? color.withValues(alpha: 0.10) : Colors.transparent,
+          color: isSelected
+              ? color.withValues(alpha: 0.10)
+              : Colors.transparent,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: isSelected ? color : _kChipBorderIdle,

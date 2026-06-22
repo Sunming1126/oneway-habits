@@ -87,5 +87,31 @@ void main() {
     await expectLensMovesTo('Journal', 2);
     await expectLensMovesTo('Profile', 3);
     await expectLensMovesTo('Today', 0);
+
+    final lens = find.byKey(const ValueKey('liquid-glass-selection-lens'));
+    final bar = find.byType(LiquidGlassNavigationBar);
+    final idleLensHeight = tester.getSize(lens).height;
+    final startCenter = tester.getCenter(lens);
+    final itemWidth = tester.getSize(bar).width / 4;
+    final gesture = await tester.startGesture(startCenter);
+
+    await gesture.moveBy(const Offset(20, 0));
+    await tester.pump();
+    await gesture.moveBy(Offset(itemWidth * 3 - 20, 0));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 220));
+
+    expect(
+      currentIndex,
+      0,
+      reason: 'Pages switch only after the drag settles.',
+    );
+    expect(tester.getCenter(lens).dx, greaterThan(startCenter.dx));
+    expect(tester.getSize(lens).height, greaterThan(idleLensHeight));
+    expect(find.byIcon(Icons.person), findsOneWidget);
+
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(currentIndex, 3);
   });
 }

@@ -44,15 +44,26 @@ class LiquidGlassNavigationItem {
 }
 
 class _LiquidGlassNavigationBarState extends State<LiquidGlassNavigationBar>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final AnimationController _lensController = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 460),
     value: 1,
   );
+  late final AnimationController _interactionController = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 170),
+  );
 
   late double _fromIndex = widget.currentIndex.toDouble();
   late double _toIndex = widget.currentIndex.toDouble();
+  late double _dragPosition = widget.currentIndex.toDouble();
+  late int _dragVisualIndex = widget.currentIndex;
+  double _dragGrabOffset = 0;
+  double _dragStretch = 0;
+  double _barWidth = 1;
+  int? _pendingDragSelection;
+  bool _dragging = false;
   bool _reduceMotion = false;
 
   double get _currentLensPosition {
@@ -64,8 +75,11 @@ class _LiquidGlassNavigationBarState extends State<LiquidGlassNavigationBar>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _reduceMotion = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
-    if (_reduceMotion && _lensController.isAnimating) {
-      _lensController.value = 1;
+    if (_reduceMotion) {
+      if (_lensController.isAnimating) _lensController.value = 1;
+      if (_interactionController.isAnimating) {
+        _interactionController.value = _dragging ? 1 : 0;
+      }
     }
   }
 
@@ -74,8 +88,14 @@ class _LiquidGlassNavigationBarState extends State<LiquidGlassNavigationBar>
     super.didUpdateWidget(oldWidget);
     if (oldWidget.currentIndex == widget.currentIndex) return;
 
+    if (_pendingDragSelection == widget.currentIndex) {
+      _pendingDragSelection = null;
+      return;
+    }
+
     _fromIndex = _currentLensPosition;
     _toIndex = widget.currentIndex.toDouble();
+    _lensController.duration = const Duration(milliseconds: 460);
     if (_reduceMotion) {
       _lensController.value = 1;
     } else {
@@ -86,6 +106,7 @@ class _LiquidGlassNavigationBarState extends State<LiquidGlassNavigationBar>
   @override
   void dispose() {
     _lensController.dispose();
+    _interactionController.dispose();
     super.dispose();
   }
 
@@ -95,6 +116,90 @@ class _LiquidGlassNavigationBarState extends State<LiquidGlassNavigationBar>
     widget.onTap(index);
   }
 
+  double get _itemWidth => _barWidth / widget.items.length;
+
+  double _positionForLocalX(double x) =>
+      (x / _itemWidth - 0.5).clamp(0.0, widget.items.length - 1.0);
+
+  void _handleDragStart(DragStartDetails details) {
+    final currentPosition = _currentLensPosition;
+    _lensController.stop();
+    _pendingDragSelection = null;
+    _dragGrabOffset =
+        _positionForLocalX(details.localPosition.dx) - currentPosition;
+    _dragPosition = currentPosition;
+    _dragVisualIndex = currentPosition.round();
+    _dragStretch = 0;
+    setState(() => _dragging = true);
+
+    if (_reduceMotion) {
+      _interactionController.value = 1;
+    } else {
+      _interactionController.forward(from: _interactionController.value);
+    }
+    HapticFeedback.lightImpact();
+  }
+
+  void _handleDragUpdate(DragUpdateDetails details) {
+    if (!_dragging) return;
+    final nextPosition =
+        (_positionForLocalX(details.localPosition.dx) - _dragGrabOffset).clamp(
+          0.0,
+          widget.items.length - 1.0,
+        );
+    final nextIndex = nextPosition.round();
+    if (nextIndex != _dragVisualIndex) {
+      _dragVisualIndex = nextIndex;
+      HapticFeedback.selectionClick();
+    }
+
+    setState(() {
+      _dragPosition = nextPosition;
+      final impulse = (details.primaryDelta?.abs() ?? 0) * 2.2;
+      _dragStretch = ui
+          .lerpDouble(_dragStretch, impulse, 0.42)!
+          .clamp(0.0, _itemWidth * 0.16);
+    });
+  }
+
+  void _handleDragEnd(DragEndDetails details) {
+    if (!_dragging) return;
+    final projectedPosition =
+        _dragPosition + details.velocity.pixelsPerSecond.dx / _itemWidth * 0.08;
+    final target = projectedPosition.round().clamp(0, widget.items.length - 1);
+    _settleDrag(target);
+  }
+
+  void _handleDragCancel() {
+    if (!_dragging) return;
+    _settleDrag(widget.currentIndex);
+  }
+
+  void _settleDrag(int target) {
+    final start = _dragPosition;
+    setState(() {
+      _dragging = false;
+      _dragStretch = 0;
+      _dragVisualIndex = target;
+      _pendingDragSelection = target == widget.currentIndex ? null : target;
+    });
+
+    _fromIndex = start;
+    _toIndex = target.toDouble();
+    _lensController.duration = const Duration(milliseconds: 320);
+    if (_reduceMotion) {
+      _interactionController.value = 0;
+      _lensController.value = 1;
+    } else {
+      _interactionController.reverse();
+      _lensController.forward(from: 0);
+    }
+
+    if (target != widget.currentIndex) {
+      widget.onTap(target);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.maybeOf(context);
@@ -102,116 +207,159 @@ class _LiquidGlassNavigationBarState extends State<LiquidGlassNavigationBar>
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final radius = widget.height / 2;
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(radius),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(
-              alpha: isDark ? 0.26 : (highContrast ? 0.16 : 0.11),
-            ),
-            blurRadius: 28,
-            spreadRadius: -7,
-            offset: const Offset(0, 10),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onHorizontalDragStart: _handleDragStart,
+      onHorizontalDragUpdate: _handleDragUpdate,
+      onHorizontalDragEnd: _handleDragEnd,
+      onHorizontalDragCancel: _handleDragCancel,
+      child: AnimatedScale(
+        scale: _dragging ? 1.018 : 1,
+        duration: _reduceMotion
+            ? Duration.zero
+            : const Duration(milliseconds: 170),
+        curve: _dragging ? Curves.easeOutBack : Curves.easeOutCubic,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(radius),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(
+                  alpha: isDark ? 0.26 : (highContrast ? 0.16 : 0.11),
+                ),
+                blurRadius: 28,
+                spreadRadius: -7,
+                offset: const Offset(0, 10),
+              ),
+              BoxShadow(
+                color: Colors.black.withValues(alpha: isDark ? 0.18 : 0.055),
+                blurRadius: 7,
+                spreadRadius: -3,
+                offset: const Offset(0, 2),
+              ),
+            ],
           ),
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.18 : 0.055),
-            blurRadius: 7,
-            spreadRadius: -3,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(radius),
-        child: BackdropFilter(
-          filter: ui.ImageFilter.blur(sigmaX: 24, sigmaY: 24),
           child: SizedBox(
             height: widget.height,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  stops: const [0, 0.42, 1],
-                  colors: isDark
-                      ? [
-                          Colors.white.withValues(
-                            alpha: highContrast ? 0.28 : 0.21,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned.fill(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(radius),
+                    child: BackdropFilter(
+                      filter: ui.ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            stops: const [0, 0.42, 1],
+                            colors: isDark
+                                ? [
+                                    Colors.white.withValues(
+                                      alpha: highContrast ? 0.28 : 0.21,
+                                    ),
+                                    Colors.white.withValues(
+                                      alpha: highContrast ? 0.20 : 0.13,
+                                    ),
+                                    Colors.black.withValues(
+                                      alpha: highContrast ? 0.28 : 0.18,
+                                    ),
+                                  ]
+                                : [
+                                    Colors.white.withValues(
+                                      alpha: highContrast ? 0.86 : 0.66,
+                                    ),
+                                    Colors.white.withValues(
+                                      alpha: highContrast ? 0.72 : 0.48,
+                                    ),
+                                    Colors.white.withValues(
+                                      alpha: highContrast ? 0.68 : 0.40,
+                                    ),
+                                  ],
                           ),
-                          Colors.white.withValues(
-                            alpha: highContrast ? 0.20 : 0.13,
+                        ),
+                        child: CustomPaint(
+                          painter: _GlassEdgePainter(
+                            isDark: isDark,
+                            highContrast: highContrast,
                           ),
-                          Colors.black.withValues(
-                            alpha: highContrast ? 0.28 : 0.18,
-                          ),
-                        ]
-                      : [
-                          Colors.white.withValues(
-                            alpha: highContrast ? 0.86 : 0.66,
-                          ),
-                          Colors.white.withValues(
-                            alpha: highContrast ? 0.72 : 0.48,
-                          ),
-                          Colors.white.withValues(
-                            alpha: highContrast ? 0.68 : 0.40,
-                          ),
-                        ],
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
-              ),
-              child: CustomPaint(
-                painter: _GlassEdgePainter(
-                  isDark: isDark,
-                  highContrast: highContrast,
-                ),
-                child: LayoutBuilder(
+                LayoutBuilder(
                   builder: (context, constraints) {
-                    final itemWidth =
-                        constraints.maxWidth / widget.items.length;
+                    _barWidth = constraints.maxWidth;
+                    final itemWidth = _itemWidth;
+                    final visualIndex = _dragging
+                        ? _dragVisualIndex
+                        : (_pendingDragSelection ?? widget.currentIndex);
                     return Stack(
                       fit: StackFit.expand,
                       children: [
                         AnimatedBuilder(
-                          animation: _lensController,
-                          builder: (context, child) {
+                          animation: Listenable.merge([
+                            _lensController,
+                            _interactionController,
+                          ]),
+                          builder: (context, _) {
                             final rawProgress = _lensController.value;
                             final progress = _reduceMotion
                                 ? 1.0
                                 : Curves.easeOutCubic.transform(rawProgress);
-                            final position = _reduceMotion
-                                ? _toIndex
-                                : ui.lerpDouble(
-                                        _fromIndex,
-                                        _toIndex,
-                                        progress,
-                                      ) ??
-                                      _toIndex;
+                            final position = _dragging
+                                ? _dragPosition
+                                : (_reduceMotion
+                                      ? _toIndex
+                                      : ui.lerpDouble(
+                                              _fromIndex,
+                                              _toIndex,
+                                              progress,
+                                            ) ??
+                                            _toIndex);
                             final travel = (_toIndex - _fromIndex).abs();
-                            final stretch = _reduceMotion
+                            final travelStretch = _dragging || _reduceMotion
                                 ? 0.0
                                 : math.sin(math.pi * rawProgress) *
                                       math.min(
                                         itemWidth * 0.28,
                                         14 + travel * 5,
                                       );
-                            final lensWidth = itemWidth - 8 + stretch;
+                            final interaction = _interactionController.value;
+                            final interactionStretch =
+                                interaction * itemWidth * 0.14 + _dragStretch;
+                            final lensWidth =
+                                itemWidth -
+                                8 +
+                                travelStretch +
+                                interactionStretch;
                             final center = (position + 0.5) * itemWidth;
+                            final verticalInset = ui.lerpDouble(
+                              4,
+                              -4,
+                              interaction,
+                            )!;
 
                             return Positioned(
                               left: center - lensWidth / 2,
-                              top: 4,
-                              bottom: 4,
+                              top: verticalInset,
+                              bottom: verticalInset,
                               width: lensWidth,
-                              child: child!,
+                              child: _SelectionLens(
+                                key: const ValueKey(
+                                  'liquid-glass-selection-lens',
+                                ),
+                                radius: radius - verticalInset,
+                                selectedColor: widget.selectedColor,
+                                isDark: isDark,
+                                highContrast: highContrast,
+                                interaction: interaction,
+                              ),
                             );
                           },
-                          child: _SelectionLens(
-                            key: const ValueKey('liquid-glass-selection-lens'),
-                            radius: radius - 4,
-                            selectedColor: widget.selectedColor,
-                            isDark: isDark,
-                            highContrast: highContrast,
-                          ),
                         ),
                         Row(
                           children: [
@@ -223,7 +371,7 @@ class _LiquidGlassNavigationBarState extends State<LiquidGlassNavigationBar>
                               Expanded(
                                 child: _NavigationItemView(
                                   item: widget.items[index],
-                                  selected: index == widget.currentIndex,
+                                  selected: index == visualIndex,
                                   selectedColor: widget.selectedColor,
                                   unselectedColor: isDark
                                       ? Colors.white.withValues(alpha: 0.78)
@@ -240,7 +388,7 @@ class _LiquidGlassNavigationBarState extends State<LiquidGlassNavigationBar>
                     );
                   },
                 ),
-              ),
+              ],
             ),
           ),
         ),
@@ -256,12 +404,14 @@ class _SelectionLens extends StatelessWidget {
     required this.selectedColor,
     required this.isDark,
     required this.highContrast,
+    required this.interaction,
   });
 
   final double radius;
   final Color selectedColor;
   final bool isDark;
   final bool highContrast;
+  final double interaction;
 
   @override
   Widget build(BuildContext context) {
@@ -271,11 +421,13 @@ class _SelectionLens extends StatelessWidget {
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(
-              alpha: isDark ? 0.22 : (highContrast ? 0.10 : 0.065),
+              alpha: isDark
+                  ? 0.22 + interaction * 0.08
+                  : (highContrast ? 0.10 : 0.065) + interaction * 0.045,
             ),
-            blurRadius: 12,
-            spreadRadius: -4,
-            offset: const Offset(0, 4),
+            blurRadius: 12 + interaction * 10,
+            spreadRadius: -4 + interaction * 1.5,
+            offset: Offset(0, 4 + interaction * 3),
           ),
           BoxShadow(
             color: selectedColor.withValues(alpha: isDark ? 0.08 : 0.045),
@@ -286,31 +438,45 @@ class _SelectionLens extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(radius),
-        child: CustomPaint(
-          painter: _LensEdgePainter(isDark: isDark),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(radius),
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: isDark
-                    ? [
-                        Colors.white.withValues(
-                          alpha: highContrast ? 0.34 : 0.26,
-                        ),
-                        Colors.white.withValues(
-                          alpha: highContrast ? 0.20 : 0.13,
-                        ),
-                      ]
-                    : [
-                        Colors.white.withValues(
-                          alpha: highContrast ? 0.96 : 0.82,
-                        ),
-                        Colors.white.withValues(
-                          alpha: highContrast ? 0.82 : 0.56,
-                        ),
-                      ],
+        child: BackdropFilter(
+          filter: ui.ImageFilter.blur(
+            sigmaX: 2 + interaction * 2.5,
+            sigmaY: 2 + interaction * 2.5,
+          ),
+          child: CustomPaint(
+            painter: _LensEdgePainter(isDark: isDark, interaction: interaction),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(radius),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: isDark
+                      ? [
+                          Colors.white.withValues(
+                            alpha:
+                                (highContrast ? 0.34 : 0.26) +
+                                interaction * 0.08,
+                          ),
+                          Colors.white.withValues(
+                            alpha:
+                                (highContrast ? 0.20 : 0.13) +
+                                interaction * 0.04,
+                          ),
+                        ]
+                      : [
+                          Colors.white.withValues(
+                            alpha: highContrast
+                                ? 0.98
+                                : 0.82 + interaction * 0.10,
+                          ),
+                          Colors.white.withValues(
+                            alpha:
+                                (highContrast ? 0.82 : 0.56) +
+                                interaction * 0.08,
+                          ),
+                        ],
+                ),
               ),
             ),
           ),
@@ -462,9 +628,10 @@ class _GlassEdgePainter extends CustomPainter {
 }
 
 class _LensEdgePainter extends CustomPainter {
-  const _LensEdgePainter({required this.isDark});
+  const _LensEdgePainter({required this.isDark, required this.interaction});
 
   final bool isDark;
+  final double interaction;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -485,6 +652,68 @@ class _LensEdgePainter extends CustomPainter {
       ).createShader(rect);
     canvas.drawRRect(rrect, paint);
 
+    if (interaction > 0) {
+      final spectralPaint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1 + interaction * 1.4
+        ..shader = LinearGradient(
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          colors: [
+            const Color(0x0000DFFF),
+            const Color(0xFF00DFFF).withValues(alpha: interaction * 0.42),
+            Colors.white.withValues(alpha: interaction * 0.68),
+            const Color(0xFFFF4F9A).withValues(alpha: interaction * 0.34),
+            const Color(0x00FF4F9A),
+          ],
+        ).createShader(rect);
+      canvas.drawRRect(rrect.deflate(0.9), spectralPaint);
+
+      final causticRect = Rect.fromLTWH(
+        size.width * 0.23,
+        -1.5,
+        size.width * 0.54,
+        7 + interaction * 2,
+      );
+      canvas.drawOval(
+        causticRect,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.2
+          ..shader = LinearGradient(
+            colors: [
+              const Color(0x0000E5FF),
+              const Color(0xFF00E5FF).withValues(alpha: interaction * 0.35),
+              Colors.white.withValues(alpha: interaction * 0.62),
+              const Color(0xFFFF3D81).withValues(alpha: interaction * 0.28),
+              const Color(0x00FF3D81),
+            ],
+          ).createShader(causticRect),
+      );
+
+      final lowerCausticRect = Rect.fromLTWH(
+        size.width * 0.20,
+        size.height - 5.5 - interaction * 1.5,
+        size.width * 0.60,
+        7 + interaction * 2,
+      );
+      canvas.drawOval(
+        lowerCausticRect,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.1
+          ..shader = LinearGradient(
+            colors: [
+              const Color(0x00FF3D81),
+              const Color(0xFFFF3D81).withValues(alpha: interaction * 0.26),
+              Colors.white.withValues(alpha: interaction * 0.48),
+              const Color(0xFF00E5FF).withValues(alpha: interaction * 0.32),
+              const Color(0x0000E5FF),
+            ],
+          ).createShader(lowerCausticRect),
+      );
+    }
+
     final glintRect = Rect.fromLTWH(
       size.width * 0.14,
       1.6,
@@ -502,5 +731,5 @@ class _LensEdgePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _LensEdgePainter oldDelegate) =>
-      oldDelegate.isDark != isDark;
+      oldDelegate.isDark != isDark || oldDelegate.interaction != interaction;
 }

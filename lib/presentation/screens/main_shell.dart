@@ -40,7 +40,8 @@ class MainShell extends StatefulWidget {
   State<MainShell> createState() => _MainShellState();
 }
 
-class _MainShellState extends State<MainShell> with TickerProviderStateMixin, WidgetsBindingObserver {
+class _MainShellState extends State<MainShell>
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   final _db = DatabaseService.instance;
   final _homeReloadNotifier = ValueNotifier<int>(0);
   final _activityReloadNotifier = ValueNotifier<int>(0);
@@ -53,6 +54,9 @@ class _MainShellState extends State<MainShell> with TickerProviderStateMixin, Wi
 
   // Voice recording state
   bool _recording = false;
+  bool _startingRecording = false;
+  bool _finishRequested = false;
+  bool _cancelRequested = false;
   bool _isCancelZone = false;
   bool _processing = false;
   double _amp = 0.2;
@@ -60,17 +64,42 @@ class _MainShellState extends State<MainShell> with TickerProviderStateMixin, Wi
   String? _recError;
   int _recSeconds = 0;
   DateTime _recStartTime = DateTime.now();
+  DateTime? _recordingEndedAt;
   SttSession? _session;
   StreamSubscription<double>? _ampSub;
   StreamSubscription<String>? _textSub;
   Timer? _countdownTimer;
   // 音量条动画数据
   final List<_VoiceBar> _bars = List.generate(21, (i) {
-    const ratios = [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.5, 0.3, 0.5, 0.8, 1.0, 0.8, 0.5, 0.3, 0.5, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2];
+    const ratios = [
+      0.2,
+      0.3,
+      0.4,
+      0.5,
+      0.6,
+      0.7,
+      0.5,
+      0.3,
+      0.5,
+      0.8,
+      1.0,
+      0.8,
+      0.5,
+      0.3,
+      0.5,
+      0.7,
+      0.6,
+      0.5,
+      0.4,
+      0.3,
+      0.2,
+    ];
     return _VoiceBar(ratio: ratios[i.clamp(0, ratios.length - 1)]);
   });
 
-  static const _quickRecordChannel = MethodChannel('com.screenremind/quick_record');
+  static const _quickRecordChannel = MethodChannel(
+    'com.screenremind/quick_record',
+  );
 
   void _initQuickRecord() {
     _quickRecordChannel.setMethodCallHandler((call) async {
@@ -131,10 +160,10 @@ class _MainShellState extends State<MainShell> with TickerProviderStateMixin, Wi
     super.dispose();
   }
 
-
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused || state == AppLifecycleState.inactive) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive) {
       if (_recording) {
         _cancelRecording();
       }
@@ -184,6 +213,7 @@ class _MainShellState extends State<MainShell> with TickerProviderStateMixin, Wi
       if (d == null) return false;
       return DateTime(d.year, d.month, d.day) == today;
     }
+
     final count = tasks.where((t) {
       if (t.isDone) return false;
       return isDueToday(t.dueDate) || t.dueDate == null;
@@ -206,33 +236,76 @@ class _MainShellState extends State<MainShell> with TickerProviderStateMixin, Wi
 
     HapticFeedback.mediumImpact();
     _recStartTime = DateTime.now();
-    final locale = LocaleService.instance.localeCode;
-    final s = await DefaultSttService.instance.start(locale);
-    _session = s;
-    _ampSub = s.amplitude.listen((v) {
-      if (mounted) setState(() {
-        _amp = v;
-        for (final b in _bars) { b.update(v); }
-      });
-    });
-    _textSub = s.partialText.listen((v) {
-      if (!mounted) return;
-      if (v == '[processing]') {
-        setState(() => _processing = true);
-      } else {
-        setState(() { _recText = v; _processing = false; });
-      }
-    });
-    _recSeconds = 0;
-    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted || _processing) return;
-      setState(() { if (_recSeconds < _maxRecordSeconds) _recSeconds++; });
-      if (_recSeconds >= _maxRecordSeconds) {
-        _countdownTimer?.cancel();
-        _finishRecording();
-      }
-    });
+    _recordingEndedAt = null;
+    _finishRequested = false;
+    _cancelRequested = false;
+    _startingRecording = true;
     setState(() => _recording = true);
+
+    final locale = LocaleService.instance.localeCode;
+    try {
+      final s = await DefaultSttService.instance.start(locale);
+      if (!mounted) {
+        await s.cancel();
+        return;
+      }
+
+      _session = s;
+      _startingRecording = false;
+      _ampSub = s.amplitude.listen((v) {
+        if (mounted) {
+          setState(() {
+            _amp = v;
+            for (final b in _bars) {
+              b.update(v);
+            }
+          });
+        }
+      });
+      _textSub = s.partialText.listen((v) {
+        if (!mounted) return;
+        if (v == '[processing]') {
+          setState(() => _processing = true);
+        } else {
+          setState(() {
+            _recText = v;
+            _processing = false;
+          });
+        }
+      });
+
+      if (_cancelRequested) {
+        await _cancelRecording();
+        return;
+      }
+
+      _recSeconds = 0;
+      _countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (!mounted || _processing) return;
+        setState(() {
+          if (_recSeconds < _maxRecordSeconds) _recSeconds++;
+        });
+        if (_recSeconds >= _maxRecordSeconds) {
+          _countdownTimer?.cancel();
+          _finishRecording();
+        }
+      });
+
+      if (_finishRequested) {
+        await _finishRecording();
+      }
+    } catch (e) {
+      debugPrint('[Voice] STT start error: $e');
+      final wasCancelled = _cancelRequested;
+      _startingRecording = false;
+      if (!mounted) return;
+      _resetRecording();
+      if (!wasCancelled) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(context.l10n.recognitionFailed)));
+      }
+    }
   }
 
   void _onMicDrag(double verticalRatio) {
@@ -240,18 +313,24 @@ class _MainShellState extends State<MainShell> with TickerProviderStateMixin, Wi
   }
 
   Future<void> _finishRecording() async {
+    if (_startingRecording) {
+      _finishRequested = true;
+      _recordingEndedAt ??= DateTime.now();
+      return;
+    }
     if (_session == null || _processing) return;
     _countdownTimer?.cancel();
 
     // 校验按压时长防止误触 (低于 600 毫秒判定为说话时间太短)
-    final durationMs = DateTime.now().difference(_recStartTime).inMilliseconds;
+    final endedAt = _recordingEndedAt ?? DateTime.now();
+    final durationMs = endedAt.difference(_recStartTime).inMilliseconds;
     if (durationMs < 600) {
       await _session!.cancel();
       await _ampSub?.cancel();
       await _textSub?.cancel();
       HapticFeedback.lightImpact(); // 轻微物理震动反馈
       _resetRecording();
-      
+
       if (mounted) {
         final l10n = AppLocalizations.of(context);
         ScaffoldMessenger.of(context).showSnackBar(
@@ -260,7 +339,9 @@ class _MainShellState extends State<MainShell> with TickerProviderStateMixin, Wi
             duration: const Duration(milliseconds: 1500),
             behavior: SnackBarBehavior.floating,
             margin: const EdgeInsets.fromLTRB(60, 0, 60, 92),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
           ),
         );
       }
@@ -276,7 +357,10 @@ class _MainShellState extends State<MainShell> with TickerProviderStateMixin, Wi
       final cleanDeviceText = _recText.replaceAll('[processing]', '').trim();
       final input = transcript.isNotEmpty ? transcript : cleanDeviceText;
       if (input.isEmpty) {
-        setState(() { _processing = false; _recError = context.l10n.noSpeechDetected; });
+        setState(() {
+          _processing = false;
+          _recError = context.l10n.noSpeechDetected;
+        });
         return;
       }
       debugPrint('[Voice] Input for LLM: "$input"');
@@ -305,19 +389,23 @@ class _MainShellState extends State<MainShell> with TickerProviderStateMixin, Wi
         // ── Route to memo confirm ──
         final saved = await MemoConfirmSheet.show(
           context,
-          result.memo.copyWith(title: result.memo.title.isEmpty ? result.memo.notes : result.memo.title),
+          result.memo.copyWith(
+            title: result.memo.title.isEmpty
+                ? result.memo.notes
+                : result.memo.title,
+          ),
         );
         if (saved == true && mounted) {
-        await QuotaService.instance.recordUsage();
-        _loadUnread();
-        _homeReloadNotifier.value++;
-        setState(() => _index = 0);
+          await QuotaService.instance.recordUsage();
+          _loadUnread();
+          _homeReloadNotifier.value++;
+          setState(() => _index = 0);
         }
       }
     } catch (e) {
       debugPrint('[Voice] Error: $e');
       _resetRecording();
-      
+
       // 离线弱网无感平滑降级（KISS / 离线优先最佳实践）
       if (mounted) {
         final l10n = AppLocalizations.of(context);
@@ -327,7 +415,9 @@ class _MainShellState extends State<MainShell> with TickerProviderStateMixin, Wi
             duration: const Duration(seconds: 2),
             behavior: SnackBarBehavior.floating,
             margin: const EdgeInsets.fromLTRB(16, 0, 16, 92),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
           ),
         );
 
@@ -364,6 +454,10 @@ class _MainShellState extends State<MainShell> with TickerProviderStateMixin, Wi
   }
 
   Future<void> _cancelRecording() async {
+    if (_startingRecording) {
+      _cancelRequested = true;
+      return;
+    }
     await _session?.cancel();
     await _ampSub?.cancel();
     await _textSub?.cancel();
@@ -382,7 +476,8 @@ class _MainShellState extends State<MainShell> with TickerProviderStateMixin, Wi
 
     if (lang == 'en') {
       titleText = 'Manual Note';
-      hintText = 'Write something... For example:\n- It\'s a nice day today, went for a walk in the park.';
+      hintText =
+          'Write something... For example:\n- It\'s a nice day today, went for a walk in the park.';
       buttonText = 'Save Note';
     } else if (lang == 'ja') {
       titleText = '手動メモ';
@@ -390,7 +485,8 @@ class _MainShellState extends State<MainShell> with TickerProviderStateMixin, Wi
       buttonText = 'メモを保存';
     } else if (lang == 'es') {
       titleText = 'Nota Manual';
-      hintText = 'Escribe algo... Por ejemplo:\n- Hace un buen día hoy, fui a pasear por el parque.';
+      hintText =
+          'Escribe algo... Por ejemplo:\n- Hace un buen día hoy, fui a pasear por el parque.';
       buttonText = 'Guardar Nota';
     }
 
@@ -425,7 +521,11 @@ class _MainShellState extends State<MainShell> with TickerProviderStateMixin, Wi
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.close, size: 20, color: AppColors.muted),
+                      icon: const Icon(
+                        Icons.close,
+                        size: 20,
+                        color: AppColors.muted,
+                      ),
                       onPressed: () => Navigator.pop(ctx),
                     ),
                   ],
@@ -437,16 +537,27 @@ class _MainShellState extends State<MainShell> with TickerProviderStateMixin, Wi
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(color: Colors.grey.shade200),
                   ),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 4,
+                  ),
                   child: TextField(
                     controller: controller,
                     maxLines: 4,
                     minLines: 2,
                     autofocus: true,
-                    style: const TextStyle(fontSize: 14, height: 1.4, color: AppColors.fg),
+                    style: const TextStyle(
+                      fontSize: 14,
+                      height: 1.4,
+                      color: AppColors.fg,
+                    ),
                     decoration: InputDecoration(
                       hintText: hintText,
-                      hintStyle: TextStyle(color: Colors.black.withValues(alpha: 0.24), fontSize: 13, height: 1.5),
+                      hintStyle: TextStyle(
+                        color: Colors.black.withValues(alpha: 0.24),
+                        fontSize: 13,
+                        height: 1.5,
+                      ),
                       border: InputBorder.none,
                     ),
                   ),
@@ -473,7 +584,10 @@ class _MainShellState extends State<MainShell> with TickerProviderStateMixin, Wi
                     ),
                     child: Text(
                       buttonText,
-                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
                 ),
@@ -517,14 +631,20 @@ class _MainShellState extends State<MainShell> with TickerProviderStateMixin, Wi
     _countdownTimer?.cancel();
     setState(() {
       _recording = false;
+      _startingRecording = false;
+      _finishRequested = false;
+      _cancelRequested = false;
       _isCancelZone = false;
       _processing = false;
       _amp = 0.2;
       _recText = '';
       _recError = null;
       _recSeconds = 0;
+      _recordingEndedAt = null;
       _session = null;
-      for (final b in _bars) { b.reset(); }
+      for (final b in _bars) {
+        b.reset();
+      }
     });
   }
 
@@ -547,10 +667,7 @@ class _MainShellState extends State<MainShell> with TickerProviderStateMixin, Wi
       body: Stack(
         children: [
           const _AppBackground(),
-          IndexedStack(
-            index: _index,
-            children: _buildScreens(),
-          ),
+          IndexedStack(index: _index, children: _buildScreens()),
           if (_recording) _buildRecordOverlay(),
           // 记事页面：麦克风上方的“+”手动添加按钮
           if (_index == 2 && !_recording && !_processing)
@@ -574,11 +691,7 @@ class _MainShellState extends State<MainShell> with TickerProviderStateMixin, Wi
                       ),
                     ],
                   ),
-                  child: const Icon(
-                    Icons.add,
-                    color: Colors.white,
-                    size: 30,
-                  ),
+                  child: const Icon(Icons.add, color: Colors.white, size: 30),
                 ),
               ),
             ),
@@ -603,11 +716,7 @@ class _MainShellState extends State<MainShell> with TickerProviderStateMixin, Wi
                       ),
                     ],
                   ),
-                  child: const Icon(
-                    Icons.add,
-                    color: Colors.white,
-                    size: 30,
-                  ),
+                  child: const Icon(Icons.add, color: Colors.white, size: 30),
                 ),
               ),
             ),
@@ -621,8 +730,10 @@ class _MainShellState extends State<MainShell> with TickerProviderStateMixin, Wi
                 onMicStart: _startRecording,
                 onMicDrag: _onMicDrag,
                 onMicEnd: () {
-                  if (_isCancelZone) _cancelRecording();
-                  else _finishRecording();
+                  if (_isCancelZone)
+                    _cancelRecording();
+                  else
+                    _finishRecording();
                 },
               ),
             ),
@@ -634,7 +745,10 @@ class _MainShellState extends State<MainShell> with TickerProviderStateMixin, Wi
   }
 
   Widget _buildFloatingNav(
-      BuildContext context, AppLocalizations l10n, double bottomInset) {
+    BuildContext context,
+    AppLocalizations l10n,
+    double bottomInset,
+  ) {
     return Positioned(
       // Other Stack children (the add/mic FABs) appear conditionally. Keep the
       // navigation element stable when those siblings are inserted or removed,
@@ -697,7 +811,7 @@ class _MainShellState extends State<MainShell> with TickerProviderStateMixin, Wi
                   : Colors.black.withValues(alpha: 0.12),
             ),
           ),
-          
+
           // 右下角专属流式聊天气泡 (动态撑高，精准尾部对齐麦克风)
           Positioned(
             bottom: bottom + 154, // 完美避开麦克风按钮(bottom + 88 + 56 = 144)
@@ -745,10 +859,13 @@ class _MainShellState extends State<MainShell> with TickerProviderStateMixin, Wi
                             Row(
                               children: [
                                 Container(
-                                  width: 8, height: 8,
+                                  width: 8,
+                                  height: 8,
                                   decoration: BoxDecoration(
                                     shape: BoxShape.circle,
-                                    color: _isCancelZone ? AppColors.accentRed : AppColors.accent,
+                                    color: _isCancelZone
+                                        ? AppColors.accentRed
+                                        : AppColors.accent,
                                   ),
                                 ),
                                 const SizedBox(width: 6),
@@ -757,7 +874,9 @@ class _MainShellState extends State<MainShell> with TickerProviderStateMixin, Wi
                                   style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.bold,
-                                    color: _isCancelZone ? AppColors.accentRed : AppColors.muted,
+                                    color: _isCancelZone
+                                        ? AppColors.accentRed
+                                        : AppColors.muted,
                                   ),
                                 ),
                               ],
@@ -766,7 +885,9 @@ class _MainShellState extends State<MainShell> with TickerProviderStateMixin, Wi
                               Text(
                                 '剩余 $remain 秒',
                                 style: TextStyle(
-                                  color: remain <= 3 ? AppColors.accentRed : AppColors.accent,
+                                  color: remain <= 3
+                                      ? AppColors.accentRed
+                                      : AppColors.accent,
                                   fontSize: 11,
                                   fontWeight: FontWeight.bold,
                                 ),
@@ -774,50 +895,81 @@ class _MainShellState extends State<MainShell> with TickerProviderStateMixin, Wi
                           ],
                         ),
                         const SizedBox(height: 12),
-                        
+
                         // 实时语音转文字（流式输出承载区，动态包裹）
                         ConstrainedBox(
-                          constraints: const BoxConstraints(minHeight: 32, maxHeight: 150),
+                          constraints: const BoxConstraints(
+                            minHeight: 32,
+                            maxHeight: 150,
+                          ),
                           child: SingleChildScrollView(
                             physics: const BouncingScrollPhysics(),
                             child: _processing
                                 ? Row(
                                     children: [
                                       const SizedBox(
-                                        width: 12, height: 12,
-                                        child: CircularProgressIndicator(strokeWidth: 1.5, color: AppColors.muted),
+                                        width: 12,
+                                        height: 12,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 1.5,
+                                          color: AppColors.muted,
+                                        ),
                                       ),
                                       const SizedBox(width: 8),
                                       Text(
                                         l10n.analyzing,
-                                        style: const TextStyle(color: AppColors.muted, fontSize: 13, fontWeight: FontWeight.w500),
+                                        style: const TextStyle(
+                                          color: AppColors.muted,
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w500,
+                                        ),
                                       ),
                                     ],
                                   )
                                 : _recError != null
-                                    ? Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Text(_recError!, style: const TextStyle(color: AppColors.accentRed, fontSize: 13, fontWeight: FontWeight.bold)),
-                                          const SizedBox(height: 6),
-                                          Text(l10n.tapToDismiss, style: TextStyle(color: AppColors.muted.withValues(alpha: 0.5), fontSize: 10)),
-                                        ],
-                                      )
-                                    : Text(
-                                        _recText.isEmpty || _recText == '[processing]'
-                                            ? (_isCancelZone ? '松开立刻取消本次记录' : '请说话，您的声音将自动被转为文字，松开即保存...')
-                                            : _recText,
-                                        style: TextStyle(
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w600,
-                                          height: 1.4,
-                                          color: _isCancelZone
-                                              ? AppColors.accentRed
-                                              : (_recText.isEmpty || _recText == '[processing]'
-                                                  ? Colors.black38
-                                                  : AppColors.fg),
+                                ? Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        _recError!,
+                                        style: const TextStyle(
+                                          color: AppColors.accentRed,
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.bold,
                                         ),
                                       ),
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        l10n.tapToDismiss,
+                                        style: TextStyle(
+                                          color: AppColors.muted.withValues(
+                                            alpha: 0.5,
+                                          ),
+                                          fontSize: 10,
+                                        ),
+                                      ),
+                                    ],
+                                  )
+                                : Text(
+                                    _recText.isEmpty ||
+                                            _recText == '[processing]'
+                                        ? (_isCancelZone
+                                              ? '松开立刻取消本次记录'
+                                              : '请说话，您的声音将自动被转为文字，松开即保存...')
+                                        : _recText,
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
+                                      height: 1.4,
+                                      color: _isCancelZone
+                                          ? AppColors.accentRed
+                                          : (_recText.isEmpty ||
+                                                    _recText == '[processing]'
+                                                ? Colors.black38
+                                                : AppColors.fg),
+                                    ),
+                                  ),
                           ),
                         ),
                         const SizedBox(height: 10),
@@ -835,7 +987,7 @@ class _MainShellState extends State<MainShell> with TickerProviderStateMixin, Wi
                       ],
                     ),
                   ),
-                  
+
                   // 实体的聊天气泡尾巴：三角形。右侧外间距22，使尖端精确位于右边44px处（即麦克风圆环的几何中心）
                   Padding(
                     padding: const EdgeInsets.only(right: 22),
@@ -968,7 +1120,8 @@ class _MicFabState extends State<_MicFab> with SingleTickerProviderStateMixin {
             scale: _scale,
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 120),
-              width: 56, height: 56,
+              width: 56,
+              height: 56,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 gradient: LinearGradient(
@@ -978,14 +1131,19 @@ class _MicFabState extends State<_MicFab> with SingleTickerProviderStateMixin {
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: AppColors.accent
-                        .withValues(alpha: _pressing ? 0.60 : 0.38),
+                    color: AppColors.accent.withValues(
+                      alpha: _pressing ? 0.60 : 0.38,
+                    ),
                     blurRadius: _pressing ? 22 : 14,
                     offset: const Offset(0, 5),
                   ),
                 ],
               ),
-              child: const Icon(Icons.mic_rounded, color: Colors.white, size: 26),
+              child: const Icon(
+                Icons.mic_rounded,
+                color: Colors.white,
+                size: 26,
+              ),
             ),
           ),
         ),
@@ -1050,11 +1208,13 @@ class _VoiceBarWidget extends StatefulWidget {
   State<_VoiceBarWidget> createState() => _VoiceBarWidgetState();
 }
 
-class _VoiceBarWidgetState extends State<_VoiceBarWidget> with SingleTickerProviderStateMixin {
+class _VoiceBarWidgetState extends State<_VoiceBarWidget>
+    with SingleTickerProviderStateMixin {
   Ticker? _ticker;
   double _elapsedMs = 0;
   DateTime? _lastTick;
-  static const _frameIntervalMs = 33; // ~30fps instead of 60fps — enough for smooth audio viz
+  static const _frameIntervalMs =
+      33; // ~30fps instead of 60fps — enough for smooth audio viz
 
   @override
   void initState() {
@@ -1086,12 +1246,12 @@ class _VoiceBarWidgetState extends State<_VoiceBarWidget> with SingleTickerProvi
   Widget build(BuildContext context) {
     return RepaintBoundary(
       child: CustomPaint(
-      size: const Size(double.infinity, 24),
-      painter: _VoiceBarPainter(
-        bars: widget.bars,
-        amp: widget.amp,
-        isCancel: widget.isCancel,
-        isProcessing: widget.isProcessing,
+        size: const Size(double.infinity, 24),
+        painter: _VoiceBarPainter(
+          bars: widget.bars,
+          amp: widget.amp,
+          isCancel: widget.isCancel,
+          isProcessing: widget.isProcessing,
           elapsedMs: _elapsedMs,
         ),
       ),
@@ -1130,16 +1290,21 @@ class _VoiceBarPainter extends CustomPainter {
         final phase = ms / 180.0 - w * (math.pi / 2.5);
         final baseAmp = 8.0 - w * 2.0;
         final freq = 0.018 + w * 0.003;
-        
+
         final path = Path();
         bool first = true;
         for (double sx = 0; sx < size.width; sx += 5) {
           final envelope = math.sin(sx / size.width * math.pi);
-          final sy = size.height / 2 + math.sin(sx * freq + phase) * baseAmp * envelope;
-          if (first) { path.moveTo(sx, sy); first = false; }
-            path.lineTo(sx, sy);
+          final sy =
+              size.height / 2 +
+              math.sin(sx * freq + phase) * baseAmp * envelope;
+          if (first) {
+            path.moveTo(sx, sy);
+            first = false;
+          }
+          path.lineTo(sx, sy);
         }
-        
+
         final opacity = (0.8 - w * 0.25).clamp(0.0, 1.0);
         paint.shader = LinearGradient(
           colors: [
@@ -1159,16 +1324,21 @@ class _VoiceBarPainter extends CustomPainter {
         final phase = ms / 280.0 - w * (math.pi / 3.0);
         final currentAmp = dynamicAmp * (1.0 - w * 0.25);
         final freq = (0.012 + w * 0.003) * (1.0 + amp * 0.2);
-        
+
         final path = Path();
         bool first = true;
         for (double sx = 0; sx < size.width; sx += 5) {
           final envelope = math.sin(sx / size.width * math.pi);
-          final sy = size.height / 2 + math.sin(sx * freq + phase) * currentAmp * envelope;
-          if (first) { path.moveTo(sx, sy); first = false; }
-            path.lineTo(sx, sy);
+          final sy =
+              size.height / 2 +
+              math.sin(sx * freq + phase) * currentAmp * envelope;
+          if (first) {
+            path.moveTo(sx, sy);
+            first = false;
+          }
+          path.lineTo(sx, sy);
         }
-        
+
         final opacity = (0.75 - w * 0.2).clamp(0.0, 1.0);
         final List<Color> colors = isCancel
             ? [
@@ -1182,8 +1352,9 @@ class _VoiceBarPainter extends CustomPainter {
                 const Color(0xFFFF6B8A).withValues(alpha: opacity),
               ];
 
-        paint.shader = LinearGradient(colors: colors)
-            .createShader(Rect.fromLTWH(0, 0, size.width, size.height));
+        paint.shader = LinearGradient(
+          colors: colors,
+        ).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
         canvas.drawPath(path, paint);
       }
     }
@@ -1250,7 +1421,9 @@ class _RecordScreenState extends State<_RecordScreen> {
           // ── Tab content ─────────────────────────────────────────────────────
           Expanded(
             child: _selectedTab == 0
-                ? _JournalTabContent(reloadNotifier: widget.journalReloadNotifier)
+                ? _JournalTabContent(
+                    reloadNotifier: widget.journalReloadNotifier,
+                  )
                 : _ActivityTabContent(
                     reloadNotifier: widget.activityReloadNotifier,
                     onActivityChanged: widget.onActivityChanged,
@@ -1279,7 +1452,12 @@ class _RecordTabBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final isJournal = selectedTab == 0;
     return Container(
-      margin: EdgeInsets.fromLTRB(20, MediaQuery.of(context).padding.top + 8, 20, 6),
+      margin: EdgeInsets.fromLTRB(
+        20,
+        MediaQuery.of(context).padding.top + 8,
+        20,
+        6,
+      ),
       child: Row(
         children: [
           Expanded(
@@ -1337,7 +1515,9 @@ class _RecordTabBar extends StatelessWidget {
                     activityLabel,
                     style: TextStyle(
                       fontSize: 14,
-                      fontWeight: !isJournal ? FontWeight.w700 : FontWeight.w500,
+                      fontWeight: !isJournal
+                          ? FontWeight.w700
+                          : FontWeight.w500,
                       color: !isJournal ? AppColors.accent : AppColors.muted,
                     ),
                   ),
@@ -1362,7 +1542,8 @@ class _JournalTabContent extends StatefulWidget {
   State<_JournalTabContent> createState() => _JournalTabContentState();
 }
 
-class _JournalTabContentState extends State<_JournalTabContent> with WidgetsBindingObserver {
+class _JournalTabContentState extends State<_JournalTabContent>
+    with WidgetsBindingObserver {
   final _db = DatabaseService.instance;
   List<JournalModel> _journals = [];
   bool _loading = true;
@@ -1405,9 +1586,10 @@ class _JournalTabContentState extends State<_JournalTabContent> with WidgetsBind
 
       // 2. Fetch server data in background
       try {
-        final server = await CloudService.instance
-            .fetchJournals()
-            .timeout(const Duration(seconds: 8), onTimeout: () => <Map<String, dynamic>>[]);
+        final server = await CloudService.instance.fetchJournals().timeout(
+          const Duration(seconds: 8),
+          onTimeout: () => <Map<String, dynamic>>[],
+        );
         if (!mounted) return;
         final mergedFinal = _buildMergedList(local, server);
         _updateJournalsState(mergedFinal, isFirstLoad: false);
@@ -1420,7 +1602,9 @@ class _JournalTabContentState extends State<_JournalTabContent> with WidgetsBind
   }
 
   List<JournalModel> _buildMergedList(
-      List<JournalModel> local, List<Map<String, dynamic>> server) {
+    List<JournalModel> local,
+    List<Map<String, dynamic>> server,
+  ) {
     final serverMap = {for (final m in server) m['id'] as String: m};
     final localIds = local.map((j) => j.id).toSet();
     final merged = <JournalModel>[...local];
@@ -1433,7 +1617,10 @@ class _JournalTabContentState extends State<_JournalTabContent> with WidgetsBind
     return merged;
   }
 
-  void _updateJournalsState(List<JournalModel> merged, {required bool isFirstLoad}) {
+  void _updateJournalsState(
+    List<JournalModel> merged, {
+    required bool isFirstLoad,
+  }) {
     if (!mounted) return;
     setState(() {
       _journals = merged;
@@ -1451,7 +1638,11 @@ class _JournalTabContentState extends State<_JournalTabContent> with WidgetsBind
   Map<DateTime, List<JournalModel>> get _groupedByDay {
     final map = <DateTime, List<JournalModel>>{};
     for (final j in _filteredJournals) {
-      final day = DateTime(j.journalDate.year, j.journalDate.month, j.journalDate.day);
+      final day = DateTime(
+        j.journalDate.year,
+        j.journalDate.month,
+        j.journalDate.day,
+      );
       map.putIfAbsent(day, () => []).add(j);
     }
     return map;
@@ -1503,7 +1694,8 @@ class _JournalTabContentState extends State<_JournalTabContent> with WidgetsBind
     final today = DateTime(now.year, now.month, now.day);
     final dayDate = DateTime(d.year, d.month, d.day);
     if (dayDate == today) return context.l10n.today;
-    if (dayDate == today.subtract(const Duration(days: 1))) return context.l10n.yesterday;
+    if (dayDate == today.subtract(const Duration(days: 1)))
+      return context.l10n.yesterday;
     return '${d.year}/${d.month.toString().padLeft(2, '0')}/${d.day.toString().padLeft(2, '0')}';
   }
 
@@ -1519,12 +1711,14 @@ class _JournalTabContentState extends State<_JournalTabContent> with WidgetsBind
     return CustomScrollView(
       slivers: [
         // Month navigation
-        SliverToBoxAdapter(child: _MonthNavBar(
-          selectedMonth: _selectedMonth,
-          locale: locale,
-          onPrev: _previousMonth,
-          onNext: _nextMonth,
-        )),
+        SliverToBoxAdapter(
+          child: _MonthNavBar(
+            selectedMonth: _selectedMonth,
+            locale: locale,
+            onPrev: _previousMonth,
+            onNext: _nextMonth,
+          ),
+        ),
         // Journal list
         if (_filteredJournals.isEmpty)
           SliverFillRemaining(
@@ -1535,21 +1729,18 @@ class _JournalTabContentState extends State<_JournalTabContent> with WidgetsBind
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             sliver: SliverList(
-              delegate: SliverChildBuilderDelegate(
-                (ctx, i) {
-                  final days = _groupedByDay.keys.toList();
-                  final day = days[i];
-                  final dayJournals = _groupedByDay[day]!;
-                  return _JournalDaySection(
-                    day: day,
-                    journals: dayJournals,
-                    dayLabel: _dayLabel(day),
-                    onDelete: _deleteJournal,
-                    onEdit: _openEditJournal,
-                  );
-                },
-                childCount: _groupedByDay.length,
-              ),
+              delegate: SliverChildBuilderDelegate((ctx, i) {
+                final days = _groupedByDay.keys.toList();
+                final day = days[i];
+                final dayJournals = _groupedByDay[day]!;
+                return _JournalDaySection(
+                  day: day,
+                  journals: dayJournals,
+                  dayLabel: _dayLabel(day),
+                  onDelete: _deleteJournal,
+                  onEdit: _openEditJournal,
+                );
+              }, childCount: _groupedByDay.length),
             ),
           ),
         const SliverToBoxAdapter(child: SizedBox(height: 20)),
@@ -1573,18 +1764,46 @@ class _MonthNavBar extends StatelessWidget {
 
   String _monthLabel() {
     if (locale.startsWith('zh')) {
-      const months = ['一月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '十一月', '十二月'];
+      const months = [
+        '一月',
+        '二月',
+        '三月',
+        '四月',
+        '五月',
+        '六月',
+        '七月',
+        '八月',
+        '九月',
+        '十月',
+        '十一月',
+        '十二月',
+      ];
       return '${selectedMonth.year}年 ${months[selectedMonth.month - 1]}';
     }
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
     return '${months[selectedMonth.month - 1]} ${selectedMonth.year}';
   }
 
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
-    final canGoNext = DateTime(selectedMonth.year, selectedMonth.month + 1)
-        .isBefore(DateTime(now.year, now.month + 1));
+    final canGoNext = DateTime(
+      selectedMonth.year,
+      selectedMonth.month + 1,
+    ).isBefore(DateTime(now.year, now.month + 1));
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -1668,11 +1887,13 @@ class _JournalDaySection extends StatelessWidget {
             ),
           ),
         ),
-        ...journals.map((j) => _JournalCardCompact(
-          journal: j,
-          onDelete: () => onDelete(j),
-          onEdit: () => onEdit(j),
-        )),
+        ...journals.map(
+          (j) => _JournalCardCompact(
+            journal: j,
+            onDelete: () => onDelete(j),
+            onEdit: () => onEdit(j),
+          ),
+        ),
       ],
     );
   }
@@ -1683,7 +1904,11 @@ class _JournalCardCompact extends StatelessWidget {
   final VoidCallback onDelete;
   final VoidCallback onEdit;
 
-  const _JournalCardCompact({required this.journal, required this.onDelete, required this.onEdit});
+  const _JournalCardCompact({
+    required this.journal,
+    required this.onDelete,
+    required this.onEdit,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -1724,29 +1949,69 @@ class _JournalCardCompact extends StatelessWidget {
                   Expanded(
                     child: Text(
                       journal.content,
-                      style: const TextStyle(fontSize: 14, height: 1.5, color: AppColors.fg),
+                      style: const TextStyle(
+                        fontSize: 14,
+                        height: 1.5,
+                        color: AppColors.fg,
+                      ),
                       maxLines: 5,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
                   PopupMenuButton<String>(
-                    icon: Icon(Icons.more_vert, size: 20, color: AppColors.muted),
+                    icon: Icon(
+                      Icons.more_vert,
+                      size: 20,
+                      color: AppColors.muted,
+                    ),
                     padding: EdgeInsets.zero,
                     onSelected: (val) {
                       if (val == 'edit') onEdit();
                       if (val == 'delete') onDelete();
                     },
                     itemBuilder: (_) => [
-                      PopupMenuItem(value: 'edit', height: 40, child: Row(children: [
-                        Icon(Icons.edit_outlined, size: 18, color: AppColors.accentBlue),
-                        const SizedBox(width: 8),
-                        Text('Edit', style: TextStyle(fontSize: 14, color: AppColors.fg)),
-                      ])),
-                      PopupMenuItem(value: 'delete', height: 40, child: Row(children: [
-                        Icon(Icons.delete_outline, size: 18, color: AppColors.accentRed),
-                        const SizedBox(width: 8),
-                        Text('Delete', style: TextStyle(fontSize: 14, color: AppColors.accentRed)),
-                      ])),
+                      PopupMenuItem(
+                        value: 'edit',
+                        height: 40,
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.edit_outlined,
+                              size: 18,
+                              color: AppColors.accentBlue,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              'Edit',
+                              style: TextStyle(
+                                fontSize: 14,
+                                color: AppColors.fg,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      PopupMenuItem(
+                        value: 'delete',
+                        height: 40,
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.delete_outline,
+                              size: 18,
+                              color: AppColors.accentRed,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              'Delete',
+                              style: TextStyle(
+                                fontSize: 14,
+                                color: AppColors.accentRed,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
                 ],
@@ -1776,18 +2041,26 @@ class _JournalEmptyState extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 80, height: 80,
+            width: 80,
+            height: 80,
             decoration: BoxDecoration(
               color: AppColors.accent.withValues(alpha: 0.07),
               shape: BoxShape.circle,
             ),
-            child: Icon(Icons.auto_stories_rounded,
-                size: 36, color: AppColors.accent.withValues(alpha: 0.3)),
+            child: Icon(
+              Icons.auto_stories_rounded,
+              size: 36,
+              color: AppColors.accent.withValues(alpha: 0.3),
+            ),
           ),
           const SizedBox(height: 16),
           Text(
             l10n.journalEmpty,
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: AppColors.fg),
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w500,
+              color: AppColors.fg,
+            ),
           ),
           const SizedBox(height: 6),
           Text(
@@ -1838,7 +2111,9 @@ class _ActivityTabContentState extends State<_ActivityTabContent>
     _selectedDate = DateTime(now.year, now.month, now.day);
     _displayMonth = DateTime(now.year, now.month);
     _expandCtrl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 300));
+      vsync: this,
+      duration: const Duration(milliseconds: 300),
+    );
     _expandAnim = CurvedAnimation(parent: _expandCtrl, curve: Curves.easeInOut);
     _load();
     widget.reloadNotifier.addListener(_load);
@@ -1894,22 +2169,21 @@ class _ActivityTabContentState extends State<_ActivityTabContent>
       return _selectedDateTasksCache!;
     }
     final key = _dateKey(_selectedDate);
-    final list = _allTasks
-        .where((t) => _dateKey(_taskCalendarDate(t)) == key)
-        .toList()
-      ..sort((a, b) {
-        final aHasTime = a.dueDate != null;
-        final bHasTime = b.dueDate != null;
-        if (aHasTime && !bHasTime) return -1;
-        if (!aHasTime && bHasTime) return 1;
-        if (aHasTime && bHasTime) {
-          final cmp = a.dueDate!.compareTo(b.dueDate!);
-          if (cmp != 0) return cmp;
-        }
-        if (a.isDone && !b.isDone) return 1;
-        if (!a.isDone && b.isDone) return -1;
-        return 0;
-      });
+    final list =
+        _allTasks.where((t) => _dateKey(_taskCalendarDate(t)) == key).toList()
+          ..sort((a, b) {
+            final aHasTime = a.dueDate != null;
+            final bHasTime = b.dueDate != null;
+            if (aHasTime && !bHasTime) return -1;
+            if (!aHasTime && bHasTime) return 1;
+            if (aHasTime && bHasTime) {
+              final cmp = a.dueDate!.compareTo(b.dueDate!);
+              if (cmp != 0) return cmp;
+            }
+            if (a.isDone && !b.isDone) return 1;
+            if (!a.isDone && b.isDone) return -1;
+            return 0;
+          });
     _selectedDateTasksCache = list;
     _selectedDateTasksCacheDate = _selectedDate;
     return list;
@@ -1970,10 +2244,36 @@ class _ActivityTabContentState extends State<_ActivityTabContent>
 
   String _monthLabel(DateTime d, String locale) {
     if (locale.startsWith('zh')) {
-      const months = ['一月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '十一月', '十二月'];
+      const months = [
+        '一月',
+        '二月',
+        '三月',
+        '四月',
+        '五月',
+        '六月',
+        '七月',
+        '八月',
+        '九月',
+        '十月',
+        '十一月',
+        '十二月',
+      ];
       return '${d.year}年 ${months[d.month - 1]}';
     }
-    const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    const months = [
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December',
+    ];
     return '${months[d.month - 1]} ${d.year}';
   }
 
@@ -2061,13 +2361,23 @@ class _ActivityTabContentState extends State<_ActivityTabContent>
                         child: Row(
                           children: [
                             _SmallIconBtn(
-                                icon: Icons.chevron_left,
-                                onTap: () => setState(() => _displayMonth =
-                                    DateTime(_displayMonth.year, _displayMonth.month - 1))),
+                              icon: Icons.chevron_left,
+                              onTap: () => setState(
+                                () => _displayMonth = DateTime(
+                                  _displayMonth.year,
+                                  _displayMonth.month - 1,
+                                ),
+                              ),
+                            ),
                             _SmallIconBtn(
-                                icon: Icons.chevron_right,
-                                onTap: () => setState(() => _displayMonth =
-                                    DateTime(_displayMonth.year, _displayMonth.month + 1))),
+                              icon: Icons.chevron_right,
+                              onTap: () => setState(
+                                () => _displayMonth = DateTime(
+                                  _displayMonth.year,
+                                  _displayMonth.month + 1,
+                                ),
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -2083,15 +2393,22 @@ class _ActivityTabContentState extends State<_ActivityTabContent>
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 6),
                   child: Row(
-                    children: weekDayLabels.map((lbl) => Expanded(
-                      child: Center(
-                        child: Text(lbl,
-                            style: const TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w500,
-                                color: AppColors.muted)),
-                      ),
-                    )).toList(),
+                    children: weekDayLabels
+                        .map(
+                          (lbl) => Expanded(
+                            child: Center(
+                              child: Text(
+                                lbl,
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w500,
+                                  color: AppColors.muted,
+                                ),
+                              ),
+                            ),
+                          ),
+                        )
+                        .toList(),
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -2140,9 +2457,10 @@ class _ActivityTabContentState extends State<_ActivityTabContent>
                 Text(
                   '${_selectedDateTasks.where((t) => t.isDone).length}',
                   style: TextStyle(
-                      fontSize: 12,
-                      color: AppColors.accentGreen,
-                      fontWeight: FontWeight.w600),
+                    fontSize: 12,
+                    color: AppColors.accentGreen,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 const SizedBox(width: 8),
                 _LegendDot(color: AppColors.accentOrange),
@@ -2150,9 +2468,10 @@ class _ActivityTabContentState extends State<_ActivityTabContent>
                 Text(
                   '${_selectedDateTasks.where((t) => !t.isDone).length}',
                   style: TextStyle(
-                      fontSize: 12,
-                      color: AppColors.accentOrange,
-                      fontWeight: FontWeight.w600),
+                    fontSize: 12,
+                    color: AppColors.accentOrange,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ],
             ],
@@ -2163,24 +2482,24 @@ class _ActivityTabContentState extends State<_ActivityTabContent>
           child: _loading
               ? const Center(child: CircularProgressIndicator())
               : _selectedDateTasks.isEmpty
-                  ? _ActivityEmptyState(
-                      date: _selectedDate,
-                      today: today,
-                      l10n: l10n,
-                    )
-                  : ListView.builder(
-                      padding: const EdgeInsets.fromLTRB(14, 0, 14, 20),
-                      itemCount: _selectedDateTasks.length,
-                      itemBuilder: (ctx, i) {
-                        final t = _selectedDateTasks[i];
-                        return _ActivityEventCard(
-                          task: t,
-                          locale: l10n.localeName,
-                          onToggle: () => _toggleTask(t),
-                          timeStr: _timeStr,
-                        );
-                      },
-                    ),
+              ? _ActivityEmptyState(
+                  date: _selectedDate,
+                  today: today,
+                  l10n: l10n,
+                )
+              : ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 20),
+                  itemCount: _selectedDateTasks.length,
+                  itemBuilder: (ctx, i) {
+                    final t = _selectedDateTasks[i];
+                    return _ActivityEventCard(
+                      task: t,
+                      locale: l10n.localeName,
+                      onToggle: () => _toggleTask(t),
+                      timeStr: _timeStr,
+                    );
+                  },
+                ),
         ),
       ],
     );
@@ -2240,7 +2559,9 @@ class _ActivityCalendarGrid extends StatelessWidget {
 
                 return Positioned(
                   top: top,
-                  left: 6, right: 6, height: rowH,
+                  left: 6,
+                  right: 6,
+                  height: rowH,
                   child: Opacity(
                     opacity: opacity,
                     child: Row(
@@ -2264,8 +2585,10 @@ class _ActivityCalendarGrid extends StatelessWidget {
                                     color: isSelected
                                         ? AppColors.accent
                                         : isToday
-                                            ? AppColors.accent.withValues(alpha: 0.13)
-                                            : Colors.transparent,
+                                        ? AppColors.accent.withValues(
+                                            alpha: 0.13,
+                                          )
+                                        : Colors.transparent,
                                   ),
                                   alignment: Alignment.center,
                                   child: Text(
@@ -2278,10 +2601,12 @@ class _ActivityCalendarGrid extends StatelessWidget {
                                       color: isSelected
                                           ? Colors.white
                                           : isToday
-                                              ? AppColors.accent
-                                              : isCurrent
-                                                  ? AppColors.fg
-                                                  : AppColors.muted.withValues(alpha: 0.35),
+                                          ? AppColors.accent
+                                          : isCurrent
+                                          ? AppColors.fg
+                                          : AppColors.muted.withValues(
+                                              alpha: 0.35,
+                                            ),
                                     ),
                                   ),
                                 ),
@@ -2292,14 +2617,29 @@ class _ActivityCalendarGrid extends StatelessWidget {
                                       ? null
                                       : Row(
                                           mainAxisSize: MainAxisSize.min,
-                                          mainAxisAlignment: MainAxisAlignment.center,
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
                                           children: [
-                                            if (status == _DotStatus.done || status == _DotStatus.both)
-                                              _Dot(color: isSelected ? Colors.white.withValues(alpha: 0.8) : AppColors.accentGreen),
+                                            if (status == _DotStatus.done ||
+                                                status == _DotStatus.both)
+                                              _Dot(
+                                                color: isSelected
+                                                    ? Colors.white.withValues(
+                                                        alpha: 0.8,
+                                                      )
+                                                    : AppColors.accentGreen,
+                                              ),
                                             if (status == _DotStatus.both)
                                               const SizedBox(width: 2),
-                                            if (status == _DotStatus.pending || status == _DotStatus.both)
-                                              _Dot(color: isSelected ? Colors.white.withValues(alpha: 0.6) : AppColors.accentOrange),
+                                            if (status == _DotStatus.pending ||
+                                                status == _DotStatus.both)
+                                              _Dot(
+                                                color: isSelected
+                                                    ? Colors.white.withValues(
+                                                        alpha: 0.6,
+                                                      )
+                                                    : AppColors.accentOrange,
+                                              ),
                                           ],
                                         ),
                                 ),
@@ -2327,12 +2667,12 @@ class _SmallIconBtn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => GestureDetector(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(7),
-          child: Icon(icon, size: 22, color: AppColors.muted),
-        ),
-      );
+    onTap: onTap,
+    child: Padding(
+      padding: const EdgeInsets.all(7),
+      child: Icon(icon, size: 22, color: AppColors.muted),
+    ),
+  );
 }
 
 class _LegendDot extends StatelessWidget {
@@ -2341,9 +2681,10 @@ class _LegendDot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        width: 7, height: 7,
-        decoration: BoxDecoration(shape: BoxShape.circle, color: color),
-      );
+    width: 7,
+    height: 7,
+    decoration: BoxDecoration(shape: BoxShape.circle, color: color),
+  );
 }
 
 class _Dot extends StatelessWidget {
@@ -2352,9 +2693,10 @@ class _Dot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        width: 5, height: 5,
-        decoration: BoxDecoration(shape: BoxShape.circle, color: color),
-      );
+    width: 5,
+    height: 5,
+    decoration: BoxDecoration(shape: BoxShape.circle, color: color),
+  );
 }
 
 class _ActivityEventCard extends StatelessWidget {
@@ -2373,8 +2715,12 @@ class _ActivityEventCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDone = task.isDone;
-    final groupColor = task.groupName != null ? task.groupColor : AppColors.accent;
-    final timeLabel = task.dueDate != null ? timeStr(task.dueDate!, locale) : null;
+    final groupColor = task.groupName != null
+        ? task.groupColor
+        : AppColors.accent;
+    final timeLabel = task.dueDate != null
+        ? timeStr(task.dueDate!, locale)
+        : null;
 
     return GestureDetector(
       onTap: onToggle,
@@ -2411,7 +2757,9 @@ class _ActivityEventCard extends StatelessWidget {
                     timeLabel,
                     style: TextStyle(
                       fontSize: 12,
-                      color: isDone ? AppColors.muted.withValues(alpha: 0.6) : AppColors.muted,
+                      color: isDone
+                          ? AppColors.muted.withValues(alpha: 0.6)
+                          : AppColors.muted,
                       fontWeight: FontWeight.w500,
                       height: 1.2,
                     ),
@@ -2436,8 +2784,12 @@ class _ActivityEventCard extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 14.5,
                         fontWeight: FontWeight.w500,
-                        color: isDone ? AppColors.muted.withValues(alpha: 0.7) : AppColors.fg,
-                        decoration: isDone ? TextDecoration.lineThrough : TextDecoration.none,
+                        color: isDone
+                            ? AppColors.muted.withValues(alpha: 0.7)
+                            : AppColors.fg,
+                        decoration: isDone
+                            ? TextDecoration.lineThrough
+                            : TextDecoration.none,
                         decorationColor: AppColors.muted,
                         letterSpacing: -0.1,
                       ),
@@ -2447,7 +2799,10 @@ class _ActivityEventCard extends StatelessWidget {
                       Row(
                         children: [
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
                             decoration: BoxDecoration(
                               color: groupColor.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(5),
@@ -2456,7 +2811,9 @@ class _ActivityEventCard extends StatelessWidget {
                               task.groupName!,
                               style: TextStyle(
                                 fontSize: 11,
-                                color: isDone ? groupColor.withValues(alpha: 0.5) : groupColor,
+                                color: isDone
+                                    ? groupColor.withValues(alpha: 0.5)
+                                    : groupColor,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
@@ -2512,7 +2869,10 @@ class _ActivityEmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isToday = date.year == today.year && date.month == today.month && date.day == today.day;
+    final isToday =
+        date.year == today.year &&
+        date.month == today.month &&
+        date.day == today.day;
     final locale = LocaleService.instance.localeCode;
 
     return Center(
@@ -2520,18 +2880,24 @@ class _ActivityEmptyState extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 80, height: 80,
+            width: 80,
+            height: 80,
             decoration: BoxDecoration(
               color: AppColors.accent.withValues(alpha: 0.07),
               shape: BoxShape.circle,
             ),
-            child: Icon(Icons.calendar_today_rounded,
-                size: 36, color: AppColors.accent.withValues(alpha: 0.3)),
+            child: Icon(
+              Icons.calendar_today_rounded,
+              size: 36,
+              color: AppColors.accent.withValues(alpha: 0.3),
+            ),
           ),
           const SizedBox(height: 16),
           Text(
             isToday
-                ? (locale.startsWith('zh') ? '今天没有安排' : 'Nothing scheduled today')
+                ? (locale.startsWith('zh')
+                      ? '今天没有安排'
+                      : 'Nothing scheduled today')
                 : l10n.noTasksFor(TaskFormat.dateLabel(l10n, date, today)),
             style: const TextStyle(
               fontSize: 16,
@@ -2615,7 +2981,9 @@ class _ShellEditJournalSheetState extends State<_ShellEditJournalSheet> {
   Widget build(BuildContext context) {
     return Container(
       padding: EdgeInsets.only(
-        left: 20, right: 20, top: 14,
+        left: 20,
+        right: 20,
+        top: 14,
         bottom: MediaQuery.of(context).viewInsets.bottom + 20,
       ),
       decoration: const BoxDecoration(
@@ -2627,19 +2995,34 @@ class _ShellEditJournalSheetState extends State<_ShellEditJournalSheet> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Center(
-            child: Container(width: 40, height: 4,
-              decoration: BoxDecoration(color: AppColors.border, borderRadius: BorderRadius.circular(2)),
+            child: Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: AppColors.border,
+                borderRadius: BorderRadius.circular(2),
+              ),
             ),
           ),
           const SizedBox(height: 14),
-          const Text('Edit Journal',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.fg)),
+          const Text(
+            'Edit Journal',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              color: AppColors.fg,
+            ),
+          ),
           const SizedBox(height: 16),
           TextField(
             controller: _contentCtrl,
             maxLines: 6,
             autofocus: false,
-            style: const TextStyle(fontSize: 15, height: 1.6, color: AppColors.fg),
+            style: const TextStyle(
+              fontSize: 15,
+              height: 1.6,
+              color: AppColors.fg,
+            ),
             decoration: InputDecoration(
               hintText: 'Write your thoughts...',
               hintStyle: TextStyle(color: AppColors.muted),
@@ -2666,10 +3049,18 @@ class _ShellEditJournalSheetState extends State<_ShellEditJournalSheet> {
               style: FilledButton.styleFrom(
                 backgroundColor: AppColors.accent,
                 padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
               ),
-              child: const Text('Save Changes',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white)),
+              child: const Text(
+                'Save Changes',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                ),
+              ),
             ),
           ),
         ],
