@@ -28,6 +28,7 @@ import '../widgets/journal_confirm_sheet.dart';
 import '../widgets/paywall_dialog.dart';
 import '../widgets/guide_overlay.dart';
 import '../widgets/glass_container.dart';
+import '../widgets/liquid_glass_navigation_bar.dart';
 import 'home/home_screen.dart';
 import 'habits/habit_stats_screen.dart';
 import 'profile/profile_screen.dart';
@@ -635,60 +636,36 @@ class _MainShellState extends State<MainShell> with TickerProviderStateMixin, Wi
   Widget _buildFloatingNav(
       BuildContext context, AppLocalizations l10n, double bottomInset) {
     return Positioned(
+      // Other Stack children (the add/mic FABs) appear conditionally. Keep the
+      // navigation element stable when those siblings are inserted or removed,
+      // otherwise Flutter recreates it and discards the lens animation state.
+      key: const ValueKey('main-liquid-glass-navigation'),
       bottom: bottomInset + 10,
       left: 16,
       right: 16,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(26),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
-          child: Container(
-            height: 62,
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.76),
-              borderRadius: BorderRadius.circular(26),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: 0.60),
-                width: 1.0,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.10),
-                  blurRadius: 20,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: Row(
-              children: [
-                _NavItem(
-                  icon: Icons.access_time_rounded,
-                  label: l10n.navToday,
-                  isActive: _index == 0,
-                  onTap: () => _onNavTap(0),
-                ),
-                _NavItem(
-                  icon: Icons.bar_chart_rounded,
-                  label: l10n.navStats,
-                  isActive: _index == 1,
-                  onTap: () => _onNavTap(1),
-                ),
-                _NavItem(
-                  icon: Icons.auto_stories_rounded,
-                  label: l10n.navJournal,
-                  isActive: _index == 2,
-                  onTap: () => _onNavTap(2),
-                ),
-                _NavItem(
-                  icon: Icons.person_outline_rounded,
-                  label: l10n.navProfile,
-                  isActive: _index == 3,
-                  onTap: () => _onNavTap(3),
-                ),
-              ],
-            ),
+      child: LiquidGlassNavigationBar(
+        currentIndex: _index,
+        selectedColor: AppColors.accent,
+        onTap: _onNavTap,
+        items: [
+          LiquidGlassNavigationItem(
+            icon: Icons.access_time_rounded,
+            label: l10n.navToday,
           ),
-        ),
+          LiquidGlassNavigationItem(
+            icon: Icons.bar_chart_rounded,
+            label: l10n.navStats,
+          ),
+          LiquidGlassNavigationItem(
+            icon: Icons.auto_stories_rounded,
+            label: l10n.navJournal,
+          ),
+          LiquidGlassNavigationItem(
+            icon: Icons.person_outline_rounded,
+            selectedIcon: Icons.person_rounded,
+            label: l10n.navProfile,
+          ),
+        ],
       ),
     );
   }
@@ -1011,58 +988,6 @@ class _MicFabState extends State<_MicFab> with SingleTickerProviderStateMixin {
               child: const Icon(Icons.mic_rounded, color: Colors.white, size: 26),
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-// ─── Nav Item ──────────────────────────────────────────────
-
-class _NavItem extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final bool isActive;
-  final VoidCallback onTap;
-
-  const _NavItem({
-    required this.icon, required this.label,
-    required this.isActive, required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Stack(
-              clipBehavior: Clip.none,
-              children: [
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    color: isActive
-                        ? AppColors.accent.withValues(alpha: 0.1)
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(icon, size: 22,
-                      color: isActive ? AppColors.accent : AppColors.muted),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 2),
-            Text(label,
-                style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
-                    color: isActive ? AppColors.accent : AppColors.muted)),
-          ],
         ),
       ),
     );

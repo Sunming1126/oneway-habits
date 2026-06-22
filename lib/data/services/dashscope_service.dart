@@ -252,7 +252,7 @@ You are an intelligent expense tracker. Extract expense info and return JSON.
 }
 判断标准：
 - 记账意图：提到金额（数字、"块"、"元"、"花了"、"买了"、"支出"、"消费"、"工资"、"收入"、"赚了"等）→ expense
-- 日记意图：分享感悟、记录心情、记录灵感、写日记、写日志、记录想法、随笔等，不涉及金额和待办事项 → journal
+- 日记意图：分享已经发生的经历、回忆、感悟、记录心情、记录灵感、写日记、写日志、记录想法、随笔等，不涉及金额和待办事项 → journal
 - 备忘意图：安排事项、提醒、计划、约会、会议、任务等，不涉及金额 → memo
 - 模糊时：同时涉及金额和待办，以金额为主（expense）；涉及日记/感悟/灵感时优先 journal
 ''';
@@ -260,6 +260,41 @@ You are an intelligent expense tracker. Extract expense info and return JSON.
     return '''
 Classify intent as "memo", "expense", or "journal". Return JSON: {"intent": "memo|expense|journal", "reason": "..."}
 Expense if amount/money mentioned. Journal if sharing thoughts/feelings/inspiration/diary. Memo if tasks/reminders without money.
+''';
+  }
+
+  String _buildJournalPrompt(String locale) {
+    final today = DateTime.now().toIso8601String().substring(0, 10);
+    if (locale == 'zh') {
+      return '''
+你是一个日记助手。用户会用口语描述一段经历、心情或想法，请提取日记内容和发生日期，并返回严格 JSON。
+返回格式：
+{
+  "content": "只删除日期提示词后的原始正文，不要扩写、不要润色、不要补充情绪或原因",
+  "journalDate": "ISO8601 日期，如 2026-06-17"
+}
+今天是 $today。
+日期规则：
+- 用户说今天/刚刚/现在，journalDate 用今天。
+- 用户说昨天，journalDate 用今天减 1 天。
+- 用户说前天，journalDate 用今天减 2 天。
+- 用户说大前天，journalDate 用今天减 3 天。
+- 用户说上周、上个月、具体日期时，按真实语义解析。
+- 用户没有提到日期时，journalDate 用今天。
+- content 必须忠实保留用户原话含义，只允许删除“前天/昨天/今天”等日期词以及“我去/我去了”等口语前缀。
+- 严禁添加用户没说过的内容，例如“感觉很开心”“很有意义”“心情很好”等。
+只返回 JSON，不要 markdown。
+''';
+    }
+    return '''
+You are a journal assistant. Extract journal content and the date the event happened. Return strict JSON:
+{
+  "content": "original content after removing date words only; do not expand, polish, infer emotions, or add details",
+  "journalDate": "ISO8601 date, e.g. 2026-06-17"
+}
+Today is $today.
+Rules: today/now means today; yesterday means today minus 1 day; the day before yesterday means today minus 2 days; if no date is mentioned, use today. Content must only remove date words. Never add details or emotions the user did not say.
+Return JSON only, no markdown.
 ''';
   }
 
@@ -409,6 +444,7 @@ Expense if amount/money mentioned. Journal if sharing thoughts/feelings/inspirat
       final journalKeywords = [
         '日记', '日志', '感悟', '心情', '灵感', '随笔', '随想',
         '今天感觉', '记录一下', '写下来', '感想', '思考',
+        '我去了', '我去', '去了', '看电影', '看了电影',
         'journal', 'diary', 'feel', 'inspire', 'thought',
       ];
       final expenseKeywords = [
@@ -431,7 +467,7 @@ Expense if amount/money mentioned. Journal if sharing thoughts/feelings/inspirat
       final expense = await parseExpense(transcript, locale: locale);
       return VoiceIntentResult.expense(expense);
     } else if (intent == IntentType.journal) {
-      final parsed = _parseJournal(transcript);
+      final parsed = await _parseJournal(transcript, locale: locale);
       return VoiceIntentResult.journal(parsed);
     } else {
       final memo = await parseMemo(transcript, groups: groups);
@@ -439,7 +475,128 @@ Expense if amount/money mentioned. Journal if sharing thoughts/feelings/inspirat
     }
   }
 
-  ParsedJournal _parseJournal(String transcript) {
-    return ParsedJournal(content: transcript, journalDate: DateTime.now());
+  Future<ParsedJournal> _parseJournal(
+    String transcript, {
+    String locale = 'zh',
+  }) async {
+    final result = await _callLlm(_buildJournalPrompt(locale), transcript);
+    if (result != null) {
+      final content = (result['content'] as String?)?.trim();
+      final rawDate = result['journalDate'];
+      final parsedDate = rawDate is String ? DateTime.tryParse(rawDate) : null;
+      if (parsedDate != null) {
+        final fallbackContent = _cleanJournalContent(transcript, locale: locale);
+        final cleanContent = _chooseJournalContent(
+          transcript: transcript,
+          parsedContent: content,
+          fallbackContent: fallbackContent,
+        );
+        return ParsedJournal(
+          content: cleanContent,
+          journalDate: DateTime(parsedDate.year, parsedDate.month, parsedDate.day),
+        );
+      }
+    }
+
+    return ParsedJournal(
+      content: _cleanJournalContent(transcript, locale: locale),
+      journalDate: _parseJournalDateFallback(transcript, locale: locale),
+    );
+  }
+
+  String _cleanJournalContent(String transcript, {String locale = 'zh'}) {
+    var text = transcript.trim();
+    if (locale == 'zh' || RegExp(r'[\u4e00-\u9fff]').hasMatch(text)) {
+      text = text.replaceFirst(
+        RegExp(r'^(大前天|前天|昨天|昨日|今天|刚刚|现在)[，,。.\s]*'),
+        '',
+      );
+      text = text.replaceFirst(RegExp(r'^(我)(去|去了|看了|做了|吃了|买了|到了|在)'), r'$2');
+      text = text.replaceFirst(RegExp(r'^(去了|去)(?=\S)'), '');
+      text = text.trim();
+      return text.isEmpty ? transcript.trim() : text;
+    }
+
+    text = text.replaceFirst(
+      RegExp(
+        r'^(the day before yesterday|yesterday|today|now|anteayer|ayer|hoy)[,.\s]+',
+        caseSensitive: false,
+      ),
+      '',
+    );
+    return text.trim().isEmpty ? transcript.trim() : text.trim();
+  }
+
+  String _chooseJournalContent({
+    required String transcript,
+    required String? parsedContent,
+    required String fallbackContent,
+  }) {
+    final parsed = parsedContent?.trim();
+    if (parsed == null || parsed.isEmpty) return fallbackContent;
+    final original = transcript.trim();
+
+    if (parsed.length > original.length + 2) return fallbackContent;
+
+    final suspiciousAdditions = [
+      '感觉',
+      '心情',
+      '开心',
+      '很有意义',
+      '难忘',
+      '不错',
+      '挺好',
+      'happy',
+      'felt',
+      'meaningful',
+    ];
+    final lowerParsed = parsed.toLowerCase();
+    final lowerOriginal = original.toLowerCase();
+    final addedSuspicious = suspiciousAdditions.any(
+      (word) => lowerParsed.contains(word.toLowerCase()) &&
+          !lowerOriginal.contains(word.toLowerCase()),
+    );
+    if (addedSuspicious) return fallbackContent;
+
+    return parsed;
+  }
+
+  DateTime _parseJournalDateFallback(String transcript, {String locale = 'zh'}) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final text = transcript.toLowerCase();
+
+    if (locale == 'zh' || RegExp(r'[\u4e00-\u9fff]').hasMatch(transcript)) {
+      if (transcript.contains('大前天')) {
+        return today.subtract(const Duration(days: 3));
+      }
+      if (transcript.contains('前天')) {
+        return today.subtract(const Duration(days: 2));
+      }
+      if (transcript.contains('昨天') || transcript.contains('昨日')) {
+        return today.subtract(const Duration(days: 1));
+      }
+      return today;
+    }
+
+    if (text.contains('day before yesterday')) {
+      return today.subtract(const Duration(days: 2));
+    }
+    if (text.contains('yesterday')) {
+      return today.subtract(const Duration(days: 1));
+    }
+    if (text.contains('anteayer')) {
+      return today.subtract(const Duration(days: 2));
+    }
+    if (text.contains('ayer')) {
+      return today.subtract(const Duration(days: 1));
+    }
+    if (transcript.contains('一昨日')) {
+      return today.subtract(const Duration(days: 2));
+    }
+    if (transcript.contains('昨日')) {
+      return today.subtract(const Duration(days: 1));
+    }
+    return today;
   }
 }
