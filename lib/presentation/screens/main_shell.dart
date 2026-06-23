@@ -24,6 +24,7 @@ import '../../data/services/subscription_manager.dart';
 import '../../data/services/theme_service.dart';
 import '../widgets/memo_confirm_sheet.dart';
 import '../widgets/add_task_sheet.dart';
+import '../widgets/expense_confirm_sheet.dart';
 import '../widgets/journal_confirm_sheet.dart';
 import '../widgets/paywall_dialog.dart';
 import '../widgets/guide_overlay.dart';
@@ -474,6 +475,25 @@ class _MainShellState extends State<MainShell>
           await QuotaService.instance.recordUsage();
           _journalReloadNotifier.value++;
         }
+      } else if (result.intent == IntentType.expense) {
+        // ── Route to expense confirm ──
+        final saved = await ExpenseConfirmSheet.show(
+          context,
+          amount: result.expense.amount,
+          currency: result.expense.currency ?? _defaultExpenseCurrency(),
+          category: result.expense.category,
+          description: result.expense.description,
+          expenseDate: result.expense.expenseDate,
+          isAsset: result.expense.isAsset,
+          assetName: result.expense.assetName,
+          assetValue: result.expense.assetValue,
+          notes: result.expense.notes,
+        );
+        if (saved == true && mounted) {
+          await QuotaService.instance.recordUsage();
+          _expenseReloadNotifier.value++;
+          setState(() => _index = 1);
+        }
       } else {
         // ── Route to memo confirm ──
         final saved = await MemoConfirmSheet.show(
@@ -541,6 +561,13 @@ class _MainShellState extends State<MainShell>
         );
       }
     }
+  }
+
+  String _defaultExpenseCurrency() {
+    final locale = LocaleService.instance.localeCode;
+    if (locale == 'zh') return 'CNY';
+    if (locale == 'ja') return 'JPY';
+    return 'USD';
   }
 
   Future<void> _cancelRecording() async {

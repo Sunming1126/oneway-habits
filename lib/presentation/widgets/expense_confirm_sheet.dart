@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
 import '../../core/constants/app_colors.dart';
 import '../../data/models/expense_model.dart';
 import '../../data/services/cloud_service.dart';
@@ -142,7 +141,7 @@ class _ExpenseConfirmSheetState extends State<ExpenseConfirmSheet> {
       isAsset: _isAsset,
       assetName: _assetName,
       assetValue: _assetValue,
-      notes: '',
+      notes: widget.notes,
       tags: [],
     );
 
