@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -27,7 +28,9 @@ void main() async {
     DeviceOrientation.portraitDown,
   ]);
   CloudService.instance.configure(
-    baseUrl: 'http://43.173.103.77/chatbill',
+    baseUrl: defaultTargetPlatform == TargetPlatform.iOS
+        ? 'http://150.158.58.93/chatbill'
+        : 'http://43.173.103.77/chatbill',
     apiKey: '',
   );
   await LocaleService.instance.init();

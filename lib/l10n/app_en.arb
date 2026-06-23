@@ -209,7 +209,7 @@
   "guideStep2Desc": "This is the 'Notes' page. Press and hold the microphone for real-time speech-to-text, or tap the '+' button to write manual notes. Our smart cloud pipeline securely parses and saves your thoughts.",
   "guideStep3Title": "⚙️ Settings & Gradient Themes",
   "guideStep3Desc": "This is the 'Profile' page. Customize your username and avatar color, toggle lock screen widgets, or choose from a selection of stunning glassmorphic background gradient themes.",
-  "speakTooShort": "Speak duration too short",
+  "speakTooShort": "Press and hold to enter voice",
   "networkWeakManual": "Weak connection. Directing to manual task input...",
   "tapAnywhereComplete": "Tap anywhere to complete AirMemo",
   "chooseLangAndTheme": "Select Language & Theme Color",

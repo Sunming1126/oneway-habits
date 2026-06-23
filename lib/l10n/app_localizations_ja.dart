@@ -715,7 +715,7 @@ class AppLocalizationsJa extends AppLocalizations {
       'こちらは「マイ」ページです。ユーザー名やアイコンカラーのカスタマイズ、ロック画面ウィジェットの切り替え、お好みの美しいグラデーションテーマの設定ができます。';
 
   @override
-  String get speakTooShort => '録音時間が短すぎます';
+  String get speakTooShort => '長押しして音声入力';
 
   @override
   String get networkWeakManual => 'ネットワークが弱いため、手動作成モードを開始しました';

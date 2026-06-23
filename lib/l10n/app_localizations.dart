@@ -1359,7 +1359,7 @@ abstract class AppLocalizations {
   /// No description provided for @speakTooShort.
   ///
   /// In en, this message translates to:
-  /// **'Speak duration too short'**
+  /// **'Press and hold to enter voice'**
   String get speakTooShort;
 
   /// No description provided for @networkWeakManual.

@@ -209,7 +209,7 @@
   "guideStep2Desc": "Esta es la página de 'Notas'. Mantén presionado el micrófono para transcripción de voz en tiempo real, o toca el botón '+' para escribir notas manuales. Nuestra nube inteligente analiza y guarda todo de forma segura.",
   "guideStep3Title": "⚙️ Ajustes y Temas de Degradado",
   "guideStep3Desc": "Esta es la página de 'Perfil'. Personaliza tu nombre de usuario, color de avatar, activa widgets de pantalla de bloqueo o elige entre una variedad de espectaculares temas de degradado.",
-  "speakTooShort": "Grabación demasiado corta",
+  "speakTooShort": "Mantén pulsado para dictar",
   "networkWeakManual": "Conexión débil. Pasando al modo de entrada manual...",
   "tapAnywhereComplete": "Toca en cualquier lugar para completar AirMemo",
   "chooseLangAndTheme": "Seleccionar idioma y tema de color",

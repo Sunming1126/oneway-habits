@@ -24,6 +24,7 @@ import '../../data/services/subscription_manager.dart';
 import '../../data/services/theme_service.dart';
 import '../widgets/memo_confirm_sheet.dart';
 import '../widgets/add_task_sheet.dart';
+import '../widgets/add_habit_sheet.dart';
 import '../widgets/journal_confirm_sheet.dart';
 import '../widgets/paywall_dialog.dart';
 import '../widgets/guide_overlay.dart';
@@ -335,12 +336,72 @@ class _MainShellState extends State<MainShell>
         final l10n = AppLocalizations.of(context);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(l10n.speakTooShort),
-            duration: const Duration(milliseconds: 1500),
             behavior: SnackBarBehavior.floating,
-            margin: const EdgeInsets.fromLTRB(60, 0, 60, 92),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
+            backgroundColor: Colors.transparent,
+            elevation: 0,
+            padding: EdgeInsets.zero,
+            margin: EdgeInsets.fromLTRB(
+              22,
+              0,
+              22,
+              MediaQuery.of(context).padding.bottom + 96,
+            ),
+            duration: const Duration(milliseconds: 1700),
+            content: ClipRRect(
+              borderRadius: BorderRadius.circular(22),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 13,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.92),
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(
+                      color: AppColors.accent.withValues(alpha: 0.20),
+                      width: 1.2,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.accent.withValues(alpha: 0.12),
+                        blurRadius: 24,
+                        offset: const Offset(0, 10),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: AppColors.accent.withValues(alpha: 0.12),
+                        ),
+                        child: Icon(
+                          Icons.touch_app_rounded,
+                          color: AppColors.accent,
+                          size: 19,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          l10n.speakTooShort,
+                          style: const TextStyle(
+                            color: AppColors.fg,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            height: 1.25,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
           ),
         );
@@ -466,6 +527,59 @@ class _MainShellState extends State<MainShell>
   }
 
   void _dismissError() => _resetRecording();
+
+  Future<void> _showAddHabitDialog() async {
+    HapticFeedback.mediumImpact();
+    final habit = await AddHabitSheet.show(context);
+    if (habit == null || !mounted) return;
+    try {
+      await _db.insertHabit(habit);
+      _homeReloadNotifier.value++;
+      _habitStatsReloadNotifier.value++;
+    } catch (e) {
+      debugPrint('[MainShell] insertHabit error: $e');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('创建失败: $e'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
+  void _showAddTaskDialog() {
+    HapticFeedback.mediumImpact();
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      barrierColor: Colors.black.withValues(alpha: 0.22),
+      builder: (_) => AddTaskSheet(
+        groups: const [],
+        onAdd: (title, priority, groupId, dueDate) async {
+          final task = TaskModel(
+            id: const Uuid().v4(),
+            title: title,
+            priority: priority,
+            dueDate: dueDate,
+            createdBy: SessionService.instance.currentUserId,
+            createdAt: DateTime.now(),
+          );
+          await _db.insertTask(task);
+          if (task.dueDate != null) {
+            NotificationService.instance.scheduleTaskReminder(
+              taskId: task.id,
+              taskTitle: task.title,
+              dueDate: task.dueDate!,
+            );
+          }
+          _homeReloadNotifier.value++;
+          _loadUnread();
+        },
+      ),
+    );
+  }
 
   void _showManualInputDialog() {
     final controller = TextEditingController();
@@ -695,13 +809,15 @@ class _MainShellState extends State<MainShell>
                 ),
               ),
             ),
-          // 今日待办页面：右下角单独的“+”添加按钮（无麦克风）
-          if (_index == 0 && _homeTabIsTasks && !_recording && !_processing)
+          // 今日页面：右下角单独的“+”添加按钮（习惯/待办复用同一位置）
+          if (_index == 0 && !_recording && !_processing)
             Positioned(
               bottom: bottom + 88,
               right: 16,
               child: GestureDetector(
-                onTap: _showManualInputDialog,
+                onTap: _homeTabIsTasks
+                    ? _showAddTaskDialog
+                    : _showAddHabitDialog,
                 child: Container(
                   width: 56,
                   height: 56,

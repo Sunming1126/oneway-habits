@@ -722,7 +722,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'This is the \'Profile\' page. Customize your username and avatar color, toggle lock screen widgets, or choose from a selection of stunning glassmorphic background gradient themes.';
 
   @override
-  String get speakTooShort => 'Speak duration too short';
+  String get speakTooShort => 'Press and hold to enter voice';
 
   @override
   String get networkWeakManual =>

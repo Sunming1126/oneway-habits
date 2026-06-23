@@ -714,7 +714,7 @@ class AppLocalizationsZh extends AppLocalizations {
       '这里是【我的】页面。你可以自定义昵称与头像颜色，还可以开启锁屏小组件，或者挑选一款你最心仪的梦幻毛玻璃渐变背景配色方案，打造专属的主题风格。';
 
   @override
-  String get speakTooShort => '说话时间太短';
+  String get speakTooShort => '长按输入语音';
 
   @override
   String get networkWeakManual => '网络较弱，已为您开启手动创建模式';

@@ -21,3 +21,10 @@ samples, guidance on mobile development, and a full API reference.
 - macOS 10.15
 - tvOS 15
 - watchOS 7
+  
+# ios端启动步骤
+- flutter pub get
+- cd ios
+- pod install
+- cd ..
+- flutter run -d "模拟器型号"

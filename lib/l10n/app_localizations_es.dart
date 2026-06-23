@@ -727,7 +727,7 @@ class AppLocalizationsEs extends AppLocalizations {
       'Esta es la página de \'Perfil\'. Personaliza tu nombre de usuario, color de avatar, activa widgets de pantalla de bloqueo o elige entre una variedad de espectaculares temas de degradado.';
 
   @override
-  String get speakTooShort => 'Grabación demasiado corta';
+  String get speakTooShort => 'Mantén pulsado para dictar';
 
   @override
   String get networkWeakManual =>

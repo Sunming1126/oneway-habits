@@ -209,7 +209,7 @@
   "guideStep2Desc": "这里是【记事】页面。长按住右下角的麦克风进行流式语音转写，或者点击 “+” 按钮直接手动输入。智能云端实时解析，为你的生活点滴保驾护航。",
   "guideStep3Title": "⚙️ 个人中心与渐变背景",
   "guideStep3Desc": "这里是【我的】页面。你可以自定义昵称与头像颜色，还可以开启锁屏小组件，或者挑选一款你最心仪的梦幻毛玻璃渐变背景配色方案，打造专属的主题风格。",
-  "speakTooShort": "说话时间太短",
+  "speakTooShort": "长按输入语音",
   "networkWeakManual": "网络较弱，已为您开启手动创建模式",
   "tapAnywhereComplete": "轻点任意空白处完成智能整理",
   "chooseLangAndTheme": "选择语言与最喜爱的配色",
