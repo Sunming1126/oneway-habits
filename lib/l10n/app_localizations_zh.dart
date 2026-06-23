@@ -12,10 +12,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appTitle => 'ChatBill';
 
   @override
-  String get navToday => '今日';
+  String get navToday => '待办';
 
   @override
-  String get navStats => '统计';
+  String get navStats => '记账';
 
   @override
   String get navGroups => '群组';
@@ -686,18 +686,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get guideStart => '开始体验';
 
   @override
-  String get guideStep0Title => '� 今日待办与打卡';
+  String get guideStep0Title => '待办与日程';
 
   @override
   String get guideStep0Desc =>
-      '这里是【今日】页面。集中展示你当天的所有待办事项、语音备忘以及需要打卡的习惯。通过顶部的滑动周历，轻松点按即可实现极速习惯打卡！';
+      '这里是【待办】页面。集中展示选中日期的待办事项，你可以通过顶部的滑动周历快速切换日期，也可以切换列表与日程视图。';
 
   @override
-  String get guideStep1Title => '� 习惯分析与统计';
+  String get guideStep1Title => 'AI 语音记账';
 
   @override
   String get guideStep1Desc =>
-      '这里是【统计】页面。为你深度呈现已打卡习惯的宏观分析。包括习惯完成率热力图、今日习惯卡片以及连续打卡天数（Streak），督促你每日进步。';
+      '这里是【记账】页面。当前先接入记账记录与月历视图，后续会加入语音记账，让你用一句话快速记录支出和收入。';
 
   @override
   String get guideStep2Title => '✍️ 随心语音与手动记事';
@@ -792,10 +792,10 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get journalTab => '记事';
+  String get journalTab => '全部';
 
   @override
-  String get activityTab => '动态';
+  String get activityTab => '日期';
 
   @override
   String get journalEmpty => '暂无记事';

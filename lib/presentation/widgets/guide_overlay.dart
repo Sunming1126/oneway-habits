@@ -55,8 +55,8 @@ class _GuideWidgetState extends State<_GuideWidget> {
 
     // 确定当前高亮镂空区域和气泡文本
     // 步骤说明：
-    // 0: 今日 (Today)
-    // 1: 习惯 (Habits)
+    // 0: 待办 (Tasks)
+    // 1: 记账 (Expenses)
     // 2: 记事 (Notes)
     // 3: 我的 (Profile)
 
@@ -74,7 +74,7 @@ class _GuideWidgetState extends State<_GuideWidget> {
     final itemWidth = navWidth / 4; // 均分4个Tab
 
     if (_step == 0) {
-      // 步骤 0：今日
+      // 步骤 0：待办
       title = l10n.guideStep0Title;
       description = l10n.guideStep0Desc;
       holeRect = Rect.fromLTWH(
@@ -85,7 +85,7 @@ class _GuideWidgetState extends State<_GuideWidget> {
       );
       bubbleAlignment = Alignment.topCenter;
     } else if (_step == 1) {
-      // 步骤 1：习惯/统计
+      // 步骤 1：记账
       title = l10n.guideStep1Title;
       description = l10n.guideStep1Desc;
       holeRect = Rect.fromLTWH(
@@ -338,9 +338,9 @@ class _GuideWidgetState extends State<_GuideWidget> {
   IconData get _stepIcon {
     switch (_step) {
       case 0:
-        return Icons.access_time_rounded;
+        return Icons.check_circle_outline_rounded;
       case 1:
-        return Icons.bar_chart_rounded;
+        return Icons.receipt_long_rounded;
       case 2:
         return Icons.auto_stories_rounded;
       case 3:
@@ -353,7 +353,7 @@ class _GuideWidgetState extends State<_GuideWidget> {
   String _cleanTitle(String title) {
     return title
         .replaceAll('�', '')
-        .replaceAll(RegExp(r'^[\s📅📈✍️⚙️]+'), '')
+        .replaceAll(RegExp(r'^[\s📅📈💸✍️⚙️]+'), '')
         .trim();
   }
 }
@@ -379,17 +379,26 @@ class _HolePainter extends CustomPainter {
     }
 
     // 通过 Path combine 来挖出高亮孔洞
-    final backgroundPath = Path()..addRect(Rect.fromLTWH(0, 0, size.width, size.height));
+    final backgroundPath = Path()
+      ..addRect(Rect.fromLTWH(0, 0, size.width, size.height));
     final holePath = Path();
 
     if (isCircle) {
       final radius = holeRect!.width / 2;
-      holePath.addOval(Rect.fromCircle(center: holeRect!.center, radius: radius));
+      holePath.addOval(
+        Rect.fromCircle(center: holeRect!.center, radius: radius),
+      );
     } else {
-      holePath.addRRect(RRect.fromRectAndRadius(holeRect!, const Radius.circular(16)));
+      holePath.addRRect(
+        RRect.fromRectAndRadius(holeRect!, const Radius.circular(16)),
+      );
     }
 
-    final finalPath = Path.combine(PathOperation.difference, backgroundPath, holePath);
+    final finalPath = Path.combine(
+      PathOperation.difference,
+      backgroundPath,
+      holePath,
+    );
     canvas.drawPath(finalPath, paint);
   }
 

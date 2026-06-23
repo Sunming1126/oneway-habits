@@ -258,24 +258,24 @@ class _LiquidGlassNavigationBarState extends State<LiquidGlassNavigationBar>
                             colors: isDark
                                 ? [
                                     Colors.white.withValues(
-                                      alpha: highContrast ? 0.28 : 0.21,
+                                      alpha: highContrast ? 0.34 : 0.28,
                                     ),
                                     Colors.white.withValues(
-                                      alpha: highContrast ? 0.20 : 0.13,
+                                      alpha: highContrast ? 0.28 : 0.22,
                                     ),
                                     Colors.black.withValues(
-                                      alpha: highContrast ? 0.28 : 0.18,
+                                      alpha: highContrast ? 0.18 : 0.10,
                                     ),
                                   ]
                                 : [
                                     Colors.white.withValues(
-                                      alpha: highContrast ? 0.86 : 0.66,
+                                      alpha: highContrast ? 0.98 : 0.90,
                                     ),
                                     Colors.white.withValues(
-                                      alpha: highContrast ? 0.72 : 0.48,
+                                      alpha: highContrast ? 0.94 : 0.86,
                                     ),
                                     Colors.white.withValues(
-                                      alpha: highContrast ? 0.68 : 0.40,
+                                      alpha: highContrast ? 0.92 : 0.80,
                                     ),
                                   ],
                           ),
@@ -430,9 +430,9 @@ class _SelectionLens extends StatelessWidget {
             offset: Offset(0, 4 + interaction * 3),
           ),
           BoxShadow(
-            color: selectedColor.withValues(alpha: isDark ? 0.08 : 0.045),
-            blurRadius: 14,
-            spreadRadius: -6,
+            color: Colors.white.withValues(alpha: isDark ? 0.04 : 0.08),
+            blurRadius: 10,
+            spreadRadius: -7,
           ),
         ],
       ),
@@ -466,14 +466,10 @@ class _SelectionLens extends StatelessWidget {
                         ]
                       : [
                           Colors.white.withValues(
-                            alpha: highContrast
-                                ? 0.98
-                                : 0.82 + interaction * 0.10,
+                            alpha: highContrast ? 1.0 : 0.96,
                           ),
                           Colors.white.withValues(
-                            alpha:
-                                (highContrast ? 0.82 : 0.56) +
-                                interaction * 0.08,
+                            alpha: highContrast ? 0.94 : 0.88,
                           ),
                         ],
                 ),
@@ -663,8 +659,8 @@ class _LensEdgePainter extends CustomPainter {
             const Color(0x0000DFFF),
             const Color(0xFF00DFFF).withValues(alpha: interaction * 0.42),
             Colors.white.withValues(alpha: interaction * 0.68),
-            const Color(0xFFFF4F9A).withValues(alpha: interaction * 0.34),
-            const Color(0x00FF4F9A),
+            Colors.white.withValues(alpha: interaction * 0.18),
+            const Color(0x00FFFFFF),
           ],
         ).createShader(rect);
       canvas.drawRRect(rrect.deflate(0.9), spectralPaint);
@@ -685,8 +681,8 @@ class _LensEdgePainter extends CustomPainter {
               const Color(0x0000E5FF),
               const Color(0xFF00E5FF).withValues(alpha: interaction * 0.35),
               Colors.white.withValues(alpha: interaction * 0.62),
-              const Color(0xFFFF3D81).withValues(alpha: interaction * 0.28),
-              const Color(0x00FF3D81),
+              Colors.white.withValues(alpha: interaction * 0.16),
+              const Color(0x00FFFFFF),
             ],
           ).createShader(causticRect),
       );
@@ -704,8 +700,8 @@ class _LensEdgePainter extends CustomPainter {
           ..strokeWidth = 1.1
           ..shader = LinearGradient(
             colors: [
-              const Color(0x00FF3D81),
-              const Color(0xFFFF3D81).withValues(alpha: interaction * 0.26),
+              const Color(0x00FFFFFF),
+              Colors.white.withValues(alpha: interaction * 0.14),
               Colors.white.withValues(alpha: interaction * 0.48),
               const Color(0xFF00E5FF).withValues(alpha: interaction * 0.32),
               const Color(0x0000E5FF),

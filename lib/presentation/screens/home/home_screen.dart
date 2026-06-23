@@ -12,7 +12,6 @@ import '../../../data/models/habit_model.dart';
 import '../../../data/services/database_service.dart';
 import '../../../data/services/notification_service.dart';
 import '../../../data/services/session_service.dart';
-import '../../../data/services/theme_service.dart';
 import '../../widgets/task_card.dart';
 import '../../widgets/task_detail_sheet.dart';
 import '../../widgets/add_task_sheet.dart';
@@ -51,7 +50,9 @@ class _HomeScreenState extends State<HomeScreen> {
   Map<String, List<HabitCheckIn>> _weekCheckIns = {};
   bool _habitsLoading = true;
 
-  _HomeTab _currentTab = _HomeTab.habits;
+  _HomeTab _currentTab = _HomeTab.tasks;
+
+  bool get _habitEntryEnabled => false;
 
   static const _prefKeyViewMode = 'home_view_mode';
   static const _prefKeyTab = 'home_tab_v1';
@@ -62,8 +63,10 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     _loadPrefs();
     _load();
-    _loadHabits();
-    _loadWeekCheckIns();
+    if (_habitEntryEnabled) {
+      _loadHabits();
+      _loadWeekCheckIns();
+    }
     widget.reloadTrigger?.addListener(_onReload);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await NotificationService.instance.requestPermissionsIfNeeded();
@@ -106,15 +109,14 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _loadPrefs() async {
     final prefs = await SharedPreferences.getInstance();
     final savedMode = prefs.getString(_prefKeyViewMode);
-    final savedTab = prefs.getString(_prefKeyTab);
     final savedOrder = prefs.getStringList(_prefKeyHabitOrder);
     if (mounted) {
       setState(() {
         if (savedMode == 'schedule') _viewMode = _ViewMode.schedule;
-        if (savedTab == 'tasks') _currentTab = _HomeTab.tasks;
+        _currentTab = _HomeTab.tasks;
         if (savedOrder != null) _habitOrder = savedOrder;
       });
-      widget.onSubTabChanged?.call(_currentTab == _HomeTab.tasks);
+      widget.onSubTabChanged?.call(true);
     }
   }
 
@@ -146,7 +148,9 @@ class _HomeScreenState extends State<HomeScreen> {
       if (s == slot) {
         newOrder.addAll(groupHabits.map((h) => h.id));
       } else {
-        newOrder.addAll(_sortedHabits.where((h) => h.timeSlot == s).map((h) => h.id));
+        newOrder.addAll(
+          _sortedHabits.where((h) => h.timeSlot == s).map((h) => h.id),
+        );
       }
     }
     for (final h in _sortedHabits) {
@@ -164,19 +168,25 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _saveViewPreference(_ViewMode mode) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(
-        _prefKeyViewMode, mode == _ViewMode.schedule ? 'schedule' : 'list');
+      _prefKeyViewMode,
+      mode == _ViewMode.schedule ? 'schedule' : 'list',
+    );
   }
 
   Future<void> _saveTabPreference(_HomeTab tab) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(
-        _prefKeyTab, tab == _HomeTab.tasks ? 'tasks' : 'habits');
+      _prefKeyTab,
+      tab == _HomeTab.tasks ? 'tasks' : 'habits',
+    );
   }
 
   void _onReload() {
     _load();
-    _loadHabits();
-    _loadWeekCheckIns();
+    if (_habitEntryEnabled) {
+      _loadHabits();
+      _loadWeekCheckIns();
+    }
   }
 
   Future<void> _load() async {
@@ -295,13 +305,16 @@ class _HomeScreenState extends State<HomeScreen> {
         expand: false,
         builder: (_, ctrl) => StatefulBuilder(
           builder: (ctx, setSheetState) {
-            final current =
-                _tasks.firstWhere((t) => t.id == taskId, orElse: () => task);
+            final current = _tasks.firstWhere(
+              (t) => t.id == taskId,
+              orElse: () => task,
+            );
             return TaskDetailSheet(
               task: current,
               onToggle: () async {
-                final newStatus =
-                    current.isDone ? TaskStatus.pending : TaskStatus.done;
+                final newStatus = current.isDone
+                    ? TaskStatus.pending
+                    : TaskStatus.done;
                 await _db.updateTaskStatus(taskId, newStatus);
                 setSheetState(() {});
                 setState(() {
@@ -360,7 +373,10 @@ class _HomeScreenState extends State<HomeScreen> {
       debugPrint('[HomeScreen] insertHabit error: $e');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('创建失败: $e'), behavior: SnackBarBehavior.floating),
+          SnackBar(
+            content: Text('创建失败: $e'),
+            behavior: SnackBarBehavior.floating,
+          ),
         );
       }
       return;
@@ -435,25 +451,13 @@ class _HomeScreenState extends State<HomeScreen> {
     );
     if (picked != null) {
       setState(() => _selectedDate = picked);
-      await _reloadCheckIns();
+      if (_habitEntryEnabled) await _reloadCheckIns();
     }
   }
 
   void _goToToday() async {
     setState(() => _selectedDate = DateTime.now());
-    await _reloadCheckIns();
-  }
-
-  void _goPrevDay() async {
-    setState(() => _selectedDate =
-        _selectedDate.subtract(const Duration(days: 1)));
-    await _reloadCheckIns();
-  }
-
-  void _goNextDay() async {
-    setState(() =>
-        _selectedDate = _selectedDate.add(const Duration(days: 1)));
-    await _reloadCheckIns();
+    if (_habitEntryEnabled) await _reloadCheckIns();
   }
 
   String _dateLabel(BuildContext context, DateTime d) {
@@ -473,16 +477,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   selectedDate: _selectedDate,
                   onDateSelected: (day) async {
                     setState(() => _selectedDate = day);
-                    await _reloadCheckIns();
+                    if (_habitEntryEnabled) await _reloadCheckIns();
                   },
-                  habits: _habits,
-                  weekCheckIns: _weekCheckIns,
-                  streak: _streaks.values.fold(0, (max, val) => val > max ? val : max),
-                  dateLabel: _dateLabel(context, _selectedDate),
+                  tasks: _tasks,
                   isToday: _isSameDay(_selectedDate, DateTime.now()),
                   onPickDate: _pickDate,
-                  onPrevDay: _goPrevDay,
-                  onNextDay: _goNextDay,
                   onGoToday: _goToToday,
                   doneCount: _doneCount,
                   totalCount: _totalCount,
@@ -495,20 +494,20 @@ class _HomeScreenState extends State<HomeScreen> {
                     _saveViewPreference(next);
                   },
                   currentTab: _currentTab,
-                  showViewToggle: _currentTab == _HomeTab.tasks,
+                  showViewToggle: true,
                 ),
-                // Sub-tab switcher
-                _TabBar(
-                  currentTab: _currentTab,
-                  onTabChanged: (tab) {
-                    setState(() => _currentTab = tab);
-                    _saveTabPreference(tab);
-                    widget.onSubTabChanged?.call(tab == _HomeTab.tasks);
-                  },
-                ),
-                // Content
+                if (_habitEntryEnabled)
+                  _TabBar(
+                    currentTab: _currentTab,
+                    onTabChanged: (tab) {
+                      setState(() => _currentTab = tab);
+                      _saveTabPreference(tab);
+                      widget.onSubTabChanged?.call(tab == _HomeTab.tasks);
+                    },
+                  ),
+                // Tasks only
                 Expanded(
-                  child: _currentTab == _HomeTab.habits
+                  child: _habitEntryEnabled && _currentTab == _HomeTab.habits
                       ? _HabitsView(
                           habits: _sortedHabits,
                           checkInsMap: _checkInsMap,
@@ -606,8 +605,11 @@ class _TabItem extends StatelessWidget {
   final bool isActive;
   final VoidCallback onTap;
 
-  const _TabItem(
-      {required this.label, required this.isActive, required this.onTap});
+  const _TabItem({
+    required this.label,
+    required this.isActive,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -718,11 +720,14 @@ class _HabitsView extends StatelessWidget {
         for (final entry in grouped.entries) ...[
           Padding(
             padding: const EdgeInsets.only(top: 6, bottom: 2, left: 4),
-            child: Text(_slotLabel(entry.key),
-                style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.muted)),
+            child: Text(
+              _slotLabel(entry.key),
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.muted,
+              ),
+            ),
           ),
           GlassContainer(
             padding: EdgeInsets.zero,
@@ -735,10 +740,8 @@ class _HabitsView extends StatelessWidget {
                 if (newIdx > oldIdx) newIdx -= 1;
                 onReorderGroup(entry.key, oldIdx, newIdx);
               },
-              proxyDecorator: (child, index, animation) => Material(
-                color: Colors.transparent,
-                child: child,
-              ),
+              proxyDecorator: (child, index, animation) =>
+                  Material(color: Colors.transparent, child: child),
               children: [
                 for (int i = 0; i < entry.value.length; i++)
                   ReorderableDelayedDragStartListener(
@@ -800,9 +803,7 @@ class _HabitRowState extends State<_HabitRow> {
   @override
   void initState() {
     super.initState();
-    _confetti = ConfettiController(
-      duration: const Duration(milliseconds: 900),
-    );
+    _confetti = ConfettiController(duration: const Duration(milliseconds: 900));
   }
 
   @override
@@ -810,7 +811,10 @@ class _HabitRowState extends State<_HabitRow> {
     super.didUpdateWidget(oldWidget);
     final wasNotDone = oldWidget.checkIn?.isCompleted != true;
     final isDoneNow = widget.checkIn?.isCompleted == true;
-    final isSameDate = DateUtils.isSameDay(oldWidget.selectedDate, widget.selectedDate);
+    final isSameDate = DateUtils.isSameDay(
+      oldWidget.selectedDate,
+      widget.selectedDate,
+    );
     if (isSameDate && wasNotDone && isDoneNow) {
       _confetti.play();
     }
@@ -846,7 +850,8 @@ class _HabitRowState extends State<_HabitRow> {
             children: [
               const SizedBox(height: 12),
               Container(
-                width: 36, height: 4,
+                width: 36,
+                height: 4,
                 decoration: BoxDecoration(
                   color: AppColors.muted.withValues(alpha: 0.25),
                   borderRadius: BorderRadius.circular(2),
@@ -856,57 +861,110 @@ class _HabitRowState extends State<_HabitRow> {
                 padding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
                 child: Row(
                   children: [
-                    Text(widget.habit.emoji, style: const TextStyle(fontSize: 22)),
+                    Text(
+                      widget.habit.emoji,
+                      style: const TextStyle(fontSize: 22),
+                    ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
                         widget.habit.title,
-                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 16,
+                        ),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
                   ],
                 ),
               ),
-              Divider(height: 1, color: AppColors.border.withValues(alpha: 0.5), indent: 16, endIndent: 16),
+              Divider(
+                height: 1,
+                color: AppColors.border.withValues(alpha: 0.5),
+                indent: 16,
+                endIndent: 16,
+              ),
               InkWell(
-                onTap: () { Navigator.pop(ctx); widget.onEdit(); },
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(0)),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  widget.onEdit();
+                },
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(0),
+                ),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 14,
+                  ),
                   child: Row(
                     children: [
                       Container(
-                        width: 36, height: 36,
+                        width: 36,
+                        height: 36,
                         decoration: BoxDecoration(
                           color: AppColors.accentBlue.withValues(alpha: 0.10),
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(Icons.edit_outlined, color: AppColors.accentBlue, size: 18),
+                        child: const Icon(
+                          Icons.edit_outlined,
+                          color: AppColors.accentBlue,
+                          size: 18,
+                        ),
                       ),
                       const SizedBox(width: 14),
-                      const Text('编辑', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
+                      const Text(
+                        '编辑',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
                     ],
                   ),
                 ),
               ),
-              Divider(height: 1, color: AppColors.border.withValues(alpha: 0.3), indent: 16, endIndent: 16),
+              Divider(
+                height: 1,
+                color: AppColors.border.withValues(alpha: 0.3),
+                indent: 16,
+                endIndent: 16,
+              ),
               InkWell(
-                onTap: () { Navigator.pop(ctx); widget.onDelete(); },
+                onTap: () {
+                  Navigator.pop(ctx);
+                  widget.onDelete();
+                },
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 14,
+                  ),
                   child: Row(
                     children: [
                       Container(
-                        width: 36, height: 36,
+                        width: 36,
+                        height: 36,
                         decoration: BoxDecoration(
                           color: AppColors.accentRed.withValues(alpha: 0.10),
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(Icons.delete_outline, color: AppColors.accentRed, size: 18),
+                        child: const Icon(
+                          Icons.delete_outline,
+                          color: AppColors.accentRed,
+                          size: 18,
+                        ),
                       ),
                       const SizedBox(width: 14),
-                      Text('删除', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: AppColors.accentRed)),
+                      Text(
+                        '删除',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.accentRed,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -957,13 +1015,17 @@ class _HabitRowState extends State<_HabitRow> {
             const SizedBox(width: 8),
             // Emoji in colored circle
             Container(
-              width: 32, height: 32,
+              width: 32,
+              height: 32,
               decoration: BoxDecoration(
                 color: color.withValues(alpha: isDone ? 0.2 : 0.1),
                 shape: BoxShape.circle,
               ),
               child: Center(
-                child: Text(widget.habit.emoji, style: const TextStyle(fontSize: 16)),
+                child: Text(
+                  widget.habit.emoji,
+                  style: const TextStyle(fontSize: 16),
+                ),
               ),
             ),
             const SizedBox(width: 10),
@@ -989,7 +1051,11 @@ class _HabitRowState extends State<_HabitRow> {
                     const SizedBox(height: 1),
                     Text(
                       '${widget.checkIn!.quantity!.toStringAsFixed(widget.checkIn!.quantity! % 1 == 0 ? 0 : 1)} ${widget.habit.unit ?? ''}',
-                      style: TextStyle(fontSize: 11, color: color, fontWeight: FontWeight.w600),
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: color,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ],
                 ],
@@ -1023,7 +1089,8 @@ class _HabitRowState extends State<_HabitRow> {
                   onTap: widget.onTap,
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 200),
-                    width: 32, height: 32,
+                    width: 32,
+                    height: 32,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: isDone ? color : color.withValues(alpha: 0.10),
@@ -1071,8 +1138,11 @@ class _HabitRowState extends State<_HabitRow> {
               behavior: HitTestBehavior.opaque,
               child: Padding(
                 padding: const EdgeInsets.all(4),
-                child: Icon(Icons.more_vert,
-                    size: 18, color: AppColors.muted.withValues(alpha: 0.5)),
+                child: Icon(
+                  Icons.more_vert,
+                  size: 18,
+                  color: AppColors.muted.withValues(alpha: 0.5),
+                ),
               ),
             ),
           ],
@@ -1112,7 +1182,8 @@ class _HabitsEmpty extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 80, height: 80,
+            width: 80,
+            height: 80,
             decoration: BoxDecoration(
               color: AppColors.accent.withValues(alpha: 0.07),
               shape: BoxShape.circle,
@@ -1122,29 +1193,36 @@ class _HabitsEmpty extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 16),
-          Text(emptyTitle,
-              style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.fg)),
+          Text(
+            emptyTitle,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: AppColors.fg,
+            ),
+          ),
           const SizedBox(height: 6),
-          Text(emptySub,
-              style: TextStyle(fontSize: 13, color: AppColors.muted)),
+          Text(
+            emptySub,
+            style: TextStyle(fontSize: 13, color: AppColors.muted),
+          ),
           const SizedBox(height: 20),
           GestureDetector(
             onTap: onAdd,
             child: Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
               decoration: BoxDecoration(
                 color: AppColors.accent,
                 borderRadius: BorderRadius.circular(14),
               ),
-              child: Text(btnText,
-                  style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700)),
+              child: Text(
+                btnText,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ),
           ),
         ],
@@ -1222,15 +1300,9 @@ class _TasksView extends StatelessWidget {
 class _AppBar extends StatefulWidget {
   final DateTime selectedDate;
   final void Function(DateTime) onDateSelected;
-  final List<HabitModel> habits;
-  final Map<String, List<HabitCheckIn>> weekCheckIns;
-  final int streak;
-
-  final String dateLabel;
+  final List<TaskModel> tasks;
   final bool isToday;
   final VoidCallback onPickDate;
-  final VoidCallback onPrevDay;
-  final VoidCallback onNextDay;
   final VoidCallback onGoToday;
   final int doneCount;
   final int totalCount;
@@ -1242,14 +1314,9 @@ class _AppBar extends StatefulWidget {
   const _AppBar({
     required this.selectedDate,
     required this.onDateSelected,
-    required this.habits,
-    required this.weekCheckIns,
-    required this.streak,
-    required this.dateLabel,
+    required this.tasks,
     required this.isToday,
     required this.onPickDate,
-    required this.onPrevDay,
-    required this.onNextDay,
     required this.onGoToday,
     required this.doneCount,
     required this.totalCount,
@@ -1263,57 +1330,91 @@ class _AppBar extends StatefulWidget {
   State<_AppBar> createState() => _AppBarState();
 }
 
-class _AppBarState extends State<_AppBar> {
-  static final DateTime _anchorSunday = DateTime(2026, 1, 4); // 2026年第一个周日作为基准锚点
-  late PageController _pageController;
-  bool _isUserScrolling = false;
+class _AppBarState extends State<_AppBar> with SingleTickerProviderStateMixin {
+  late DateTime _displayMonth;
+  bool _monthMode = false;
+  late AnimationController _expandCtrl;
+  late Animation<double> _expandAnim;
+  double _dragAccum = 0;
 
   bool _isSameDay(DateTime a, DateTime b) =>
       a.year == b.year && a.month == b.month && a.day == b.day;
 
-  DateTime _getSunday(DateTime d) {
-    return d.subtract(Duration(days: d.weekday % 7));
-  }
-
-  int _getPageIndex(DateTime d) {
-    final sun = _getSunday(d);
-    final diffDays = sun.difference(_anchorSunday).inDays;
-    return 10000 + (diffDays / 7).round();
-  }
-
-  DateTime _getSundayFromPage(int p) {
-    final weekDiff = p - 10000;
-    return _anchorSunday.add(Duration(days: weekDiff * 7));
-  }
-
   @override
   void initState() {
     super.initState();
-    _pageController = PageController(initialPage: _getPageIndex(widget.selectedDate));
+    _displayMonth = DateTime(
+      widget.selectedDate.year,
+      widget.selectedDate.month,
+    );
+    _expandCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 300),
+    );
+    _expandAnim = CurvedAnimation(parent: _expandCtrl, curve: Curves.easeInOut);
   }
 
   @override
   void didUpdateWidget(_AppBar oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final targetPage = _getPageIndex(widget.selectedDate);
-    if (targetPage != _getPageIndex(oldWidget.selectedDate)) {
-      if (_pageController.hasClients && _pageController.page?.round() != targetPage) {
-        _pageController.jumpToPage(targetPage);
-      }
+    if (!_isSameDay(oldWidget.selectedDate, widget.selectedDate)) {
+      _displayMonth = DateTime(
+        widget.selectedDate.year,
+        widget.selectedDate.month,
+      );
     }
   }
 
   @override
   void dispose() {
-    _pageController.dispose();
+    _expandCtrl.dispose();
     super.dispose();
   }
 
   String _formatYearMonth(DateTime date) {
     final lang = LocaleService.instance.localeCode;
-    final monthsEn = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    final monthsEs = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
-    final monthsJa = ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'];
+    final monthsEn = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    final monthsEs = [
+      'Ene',
+      'Feb',
+      'Mar',
+      'Abr',
+      'May',
+      'Jun',
+      'Jul',
+      'Ago',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dic',
+    ];
+    final monthsJa = [
+      '1月',
+      '2月',
+      '3月',
+      '4月',
+      '5月',
+      '6月',
+      '7月',
+      '8月',
+      '9月',
+      '10月',
+      '11月',
+      '12月',
+    ];
     final monthIdx = (date.month - 1).clamp(0, 11);
     if (lang == 'en') {
       return '${monthsEn[monthIdx]} ${date.year}';
@@ -1326,304 +1427,418 @@ class _AppBarState extends State<_AppBar> {
     }
   }
 
+  DateTime _dayOnly(DateTime date) => DateTime(date.year, date.month, date.day);
+
+  String _dateKey(DateTime d) =>
+      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  List<List<DateTime>> _calendarRows(DateTime month) {
+    final first = DateTime(month.year, month.month, 1);
+    final last = DateTime(month.year, month.month + 1, 0);
+    final start = first.subtract(Duration(days: first.weekday - 1));
+    final end = last.add(Duration(days: 7 - last.weekday));
+    final dates = <DateTime>[];
+    for (var d = start; !d.isAfter(end); d = d.add(const Duration(days: 1))) {
+      dates.add(d);
+    }
+    final rows = <List<DateTime>>[];
+    for (var i = 0; i < dates.length; i += 7) {
+      rows.add(dates.skip(i).take(7).toList());
+    }
+    return rows;
+  }
+
+  int _weekRowIndex(List<List<DateTime>> rows, DateTime date) {
+    for (var i = 0; i < rows.length; i++) {
+      if (rows[i].any((d) => _isSameDay(d, date))) return i;
+    }
+    return 0;
+  }
+
+  _TaskDayStatus _mergeStatus(
+    _TaskDayStatus? oldStatus,
+    _TaskDayStatus newStatus,
+  ) {
+    if (oldStatus == null || oldStatus == newStatus) return newStatus;
+    return _TaskDayStatus.both;
+  }
+
+  Map<String, _TaskDayStatus> get _taskStatusByDate {
+    final map = <String, _TaskDayStatus>{};
+    for (final task in widget.tasks) {
+      final day = _dayOnly(task.dueDate ?? task.createdAt);
+      final status = task.isDone ? _TaskDayStatus.done : _TaskDayStatus.pending;
+      final key = _dateKey(day);
+      map[key] = _mergeStatus(map[key], status);
+    }
+    return map;
+  }
+
+  void _toggleCalendarMode() {
+    if (_monthMode) {
+      setState(() {
+        _monthMode = false;
+        _displayMonth = DateTime(
+          widget.selectedDate.year,
+          widget.selectedDate.month,
+        );
+      });
+      _expandCtrl.reverse();
+    } else {
+      setState(() => _monthMode = true);
+      _expandCtrl.forward();
+    }
+  }
+
+  void _shiftMonth(int offset) {
+    setState(() {
+      _displayMonth = DateTime(
+        _displayMonth.year,
+        _displayMonth.month + offset,
+      );
+    });
+  }
+
+  void _onDragUpdate(DragUpdateDetails details) {
+    _dragAccum += details.delta.dy;
+    if (_dragAccum > 14 && !_monthMode) {
+      setState(() => _monthMode = true);
+      _expandCtrl.forward();
+    }
+    if (_dragAccum < -14 && _monthMode) {
+      setState(() {
+        _monthMode = false;
+        _displayMonth = DateTime(
+          widget.selectedDate.year,
+          widget.selectedDate.month,
+        );
+      });
+      _expandCtrl.reverse();
+    }
+  }
+
+  void _onDragEnd(DragEndDetails _) => _dragAccum = 0;
+
   @override
   Widget build(BuildContext context) {
-    final isDark = ThemeService.instance.isDarkBackground;
-    final textFg = isDark ? const Color(0xFFF3F4F6) : AppColors.fg;
-    final textMuted = isDark ? const Color(0xFF9CA3AF) : AppColors.muted;
-    final viewToggleBg = isDark ? Colors.black.withValues(alpha: 0.3) : Colors.white.withValues(alpha: 0.5);
+    final l10n = context.l10n;
+    final selectedDate = _dayOnly(widget.selectedDate);
+    final today = _dayOnly(DateTime.now());
+    final rows = _calendarRows(_displayMonth);
+    final weekRowIndex = _weekRowIndex(rows, selectedDate);
 
-    return Container(
-      color: Colors.transparent,
+    return Padding(
       padding: EdgeInsets.fromLTRB(
-          16, MediaQuery.of(context).padding.top + 4, 16, 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // 顶部：[2026年5月 v]                     [🔥1]  [视图切换]  [+]
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              GestureDetector(
-                onTap: widget.onPickDate,
-                behavior: HitTestBehavior.opaque,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      _formatYearMonth(widget.selectedDate),
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.fg,
-                      ),
-                    ),
-                    const SizedBox(width: 3),
-                    const Icon(Icons.keyboard_arrow_down_rounded,
-                        size: 18, color: AppColors.fg),
-                  ],
-                ),
+        14,
+        MediaQuery.of(context).padding.top + 4,
+        14,
+        8,
+      ),
+      child: GestureDetector(
+        onVerticalDragUpdate: _onDragUpdate,
+        onVerticalDragEnd: _onDragEnd,
+        child: Container(
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.93),
+            borderRadius: BorderRadius.circular(22),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.07),
+                blurRadius: 18,
+                offset: const Offset(0, 4),
               ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (widget.streak > 0) ...[
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: Colors.orange.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
+            ],
+          ),
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 8, 4),
+                child: Row(
+                  children: [
+                    GestureDetector(
+                      onTap: widget.onPickDate,
+                      behavior: HitTestBehavior.opaque,
                       child: Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Text('🔥', style: TextStyle(fontSize: 12)),
-                          const SizedBox(width: 3),
                           Text(
-                            '${widget.streak}',
+                            _formatYearMonth(_displayMonth),
                             style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.orange,
+                              fontSize: 17,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.fg,
                             ),
+                          ),
+                          const SizedBox(width: 3),
+                          const Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            size: 18,
+                            color: AppColors.muted,
                           ),
                         ],
                       ),
                     ),
-                    const SizedBox(width: 8),
-                  ],
-                  if (widget.showViewToggle) ...[
-                    GestureDetector(
-                      onTap: widget.onToggleView,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    const Spacer(),
+                    if (widget.showViewToggle &&
+                        widget.viewMode == _ViewMode.list &&
+                        widget.totalCount > 0) ...[
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
                         decoration: BoxDecoration(
-                          color: widget.viewMode == _ViewMode.schedule
-                              ? AppColors.accent.withValues(alpha: 0.15)
-                              : Colors.white.withValues(alpha: 0.5),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                            color: widget.viewMode == _ViewMode.schedule
-                                ? AppColors.accent
-                                : AppColors.muted.withValues(alpha: 0.2),
-                            width: 1.0,
+                          color: AppColors.accent.withValues(alpha: 0.09),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          l10n.doneProgress(
+                            widget.doneCount,
+                            widget.totalCount,
+                          ),
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.accent.withValues(alpha: 0.85),
                           ),
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              widget.viewMode == _ViewMode.schedule
-                                  ? Icons.view_list_rounded
-                                  : Icons.calendar_view_week_rounded,
-                              color: widget.viewMode == _ViewMode.schedule
-                                  ? AppColors.accent
-                                  : AppColors.fg,
-                              size: 14,
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              '视图',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: widget.viewMode == _ViewMode.schedule
-                                    ? AppColors.accent
-                                    : AppColors.fg,
+                      ),
+                      const SizedBox(width: 2),
+                    ],
+                    if (!widget.isToday)
+                      _CalendarTextButton(
+                        label: l10n.today,
+                        onTap: widget.onGoToday,
+                      ),
+                    if (widget.showViewToggle)
+                      _CalendarIconButton(
+                        icon: widget.viewMode == _ViewMode.schedule
+                            ? Icons.view_list_rounded
+                            : Icons.calendar_view_week_rounded,
+                        color: widget.viewMode == _ViewMode.schedule
+                            ? AppColors.accent
+                            : AppColors.muted,
+                        onTap: widget.onToggleView,
+                      ),
+                    if (_monthMode)
+                      Row(
+                        children: [
+                          _CalendarIconButton(
+                            icon: Icons.chevron_left_rounded,
+                            onTap: () => _shiftMonth(-1),
+                          ),
+                          _CalendarIconButton(
+                            icon: Icons.chevron_right_rounded,
+                            onTap: () => _shiftMonth(1),
+                          ),
+                        ],
+                      ),
+                    _CalendarIconButton(
+                      icon: _monthMode
+                          ? Icons.keyboard_arrow_up_rounded
+                          : Icons.keyboard_arrow_down_rounded,
+                      onTap: _toggleCalendarMode,
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: Row(
+                  children: TaskFormat.weekdayShort(l10n)
+                      .map(
+                        (label) => Expanded(
+                          child: Center(
+                            child: Text(
+                              label,
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w500,
+                                color: AppColors.muted,
                               ),
                             ),
-                          ],
+                          ),
                         ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                  ],
-                  // Inline progress badge (tasks tab, list view only)
-                  if (widget.showViewToggle &&
-                      widget.viewMode == _ViewMode.list &&
-                      widget.totalCount > 0) ...[
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: AppColors.accent.withValues(alpha: 0.09),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        context.l10n.doneProgress(widget.doneCount, widget.totalCount),
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.accent.withValues(alpha: 0.85),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                  ],
-                ],
+                      )
+                      .toList(),
+                ),
               ),
+              const SizedBox(height: 2),
+              _TaskCalendarGrid(
+                expandAnim: _expandAnim,
+                displayMonth: _displayMonth,
+                selectedDate: selectedDate,
+                today: today,
+                statusMap: _taskStatusByDate,
+                rows: rows,
+                weekRowIndex: weekRowIndex,
+                onSelectDate: (date) {
+                  setState(() {
+                    _displayMonth = DateTime(date.year, date.month);
+                  });
+                  widget.onDateSelected(date);
+                },
+              ),
+              const SizedBox(height: 6),
             ],
           ),
-          const SizedBox(height: 6),
-          // 第二行：具有物理滑动动效的 PageView.builder 横向周历
-          NotificationListener<ScrollNotification>(
-            onNotification: (scrollNotification) {
-              if (scrollNotification is ScrollStartNotification) {
-                _isUserScrolling = true;
-              } else if (scrollNotification is ScrollEndNotification) {
-                _isUserScrolling = false;
-              }
-              return false;
-            },
-            child: SizedBox(
-              height: 64, // 更宽裕的高度，确保圆环不被底部裁剪
-              child: PageView.builder(
-                controller: _pageController,
-                onPageChanged: (pageIndex) {
-                  if (!_isUserScrolling) return; // 只响应用户物理滑动引发的切页
-                  final pageSunday = _getSundayFromPage(pageIndex);
-                  
-                  // 保持原来的星期偏移量（比如周四 -> 切页后还是周四）
-                  final weekdayOffset = widget.selectedDate.difference(_getSunday(widget.selectedDate)).inDays;
-                  final newDate = pageSunday.add(Duration(days: weekdayOffset));
-                  
-                  if (!_isSameDay(newDate, widget.selectedDate)) {
-                    widget.onDateSelected(newDate);
-                  }
-                },
-                itemBuilder: (context, pageIndex) {
-                  final pageSunday = _getSundayFromPage(pageIndex);
-                  final days = List.generate(7, (i) => pageSunday.add(Duration(days: i)));
-                  
-                  return Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: days.map((day) {
-                      final isSelected = _isSameDay(day, widget.selectedDate);
-                      final isToday = _isSameDay(day, DateTime.now());
-                      final lang = LocaleService.instance.localeCode;
-                      List<String> labels = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
-                      if (lang == 'en') {
-                        labels = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-                      } else if (lang == 'es') {
-                        labels = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
-                      } else if (lang == 'ja') {
-                        labels = ['日', '月', '火', '水', '木', '金', '土'];
-                      }
-                      final dayOfWeekLabel = labels[day.weekday % 7];
-
-                      final activeHabits =
-                          widget.habits.where((h) => h.isActiveOnDate(day)).toList();
-                      final dayKey = '${day.year}-${day.month}-${day.day}';
-                      final checkedInCount = widget.weekCheckIns[dayKey]?.length ?? 0;
-                      final progress = activeHabits.isEmpty
-                          ? 0.0
-                          : (checkedInCount / activeHabits.length).clamp(0.0, 1.0);
-
-                      final dayBgColor = isSelected
-                          ? (isDark ? Colors.white.withValues(alpha: 0.16) : Colors.white.withValues(alpha: 0.5))
-                          : Colors.transparent;
-
-                      return Expanded(
-                        child: GestureDetector(
-                          onTap: () {
-                            if (!_isSameDay(day, widget.selectedDate)) {
-                              widget.onDateSelected(day);
-                            }
-                          },
-                          behavior: HitTestBehavior.opaque,
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 180),
-                            padding: const EdgeInsets.symmetric(vertical: 6),
-                            margin: const EdgeInsets.symmetric(horizontal: 2),
-                            decoration: BoxDecoration(
-                              color: dayBgColor,
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(
-                                color: isSelected
-                                    ? (isDark ? Colors.white.withValues(alpha: 0.25) : Colors.white.withValues(alpha: 0.7))
-                                    : Colors.transparent,
-                                width: 1.0,
-                              ),
-                            ),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  dayOfWeekLabel,
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                                    color: isSelected
-                                        ? textFg
-                                        : textMuted.withValues(alpha: 0.7),
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                _buildDayCircle(progress, '${day.day}', isSelected, isToday, activeHabits.isNotEmpty, isDark),
-                              ],
-                            ),
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                  );
-                },
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
+}
 
-  Widget _buildDayCircle(
-      double progress, String dayStr, bool isSelected, bool isToday, bool hasHabits, bool isDark) {
-    final Color activeColor = progress >= 0.999
-        ? const Color(0xFF10B981) // 100% 满额用漂亮的翡翠绿
-        : const Color(0xFFFBBF24); // 部分完成用金橙黄色
+enum _TaskDayStatus { done, pending, both }
 
-    final Color bgColor = isSelected
-        ? (isDark ? Colors.white.withValues(alpha: 0.12) : Colors.black.withValues(alpha: 0.12))
-        : (isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.05));
+class _TaskCalendarGrid extends StatelessWidget {
+  final Animation<double> expandAnim;
+  final DateTime displayMonth;
+  final DateTime selectedDate;
+  final DateTime today;
+  final Map<String, _TaskDayStatus> statusMap;
+  final List<List<DateTime>> rows;
+  final int weekRowIndex;
+  final void Function(DateTime) onSelectDate;
 
-    final textFg = isDark ? const Color(0xFFF3F4F6) : AppColors.fg;
-    final textMuted = isDark ? const Color(0xFF9CA3AF) : AppColors.muted;
+  const _TaskCalendarGrid({
+    required this.expandAnim,
+    required this.displayMonth,
+    required this.selectedDate,
+    required this.today,
+    required this.statusMap,
+    required this.rows,
+    required this.weekRowIndex,
+    required this.onSelectDate,
+  });
 
-    return TweenAnimationBuilder<double>(
-      tween: Tween<double>(begin: 0.0, end: progress),
-      duration: const Duration(milliseconds: 350),
-      curve: Curves.easeOut,
-      builder: (context, value, _) {
-        final showFullSolid = value >= 0.999 && hasHabits;
-        return CustomPaint(
-          painter: _ProgressCirclePainter(
-            progress: hasHabits ? value : 0.0,
-            activeColor: activeColor,
-            backgroundColor: bgColor,
-            isFull: showFullSolid,
-          ),
-          child: Container(
-            width: 32,
-            height: 32,
-            alignment: Alignment.center,
-            decoration: isToday && !showFullSolid
-                ? BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: AppColors.accent.withValues(alpha: 0.5),
-                      width: 1.2,
+  String _dateKey(DateTime d) =>
+      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  bool _sameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+
+  @override
+  Widget build(BuildContext context) {
+    const rowHeight = 44.0;
+    final rowCount = rows.length;
+
+    return AnimatedBuilder(
+      animation: expandAnim,
+      builder: (_, __) {
+        final t = expandAnim.value;
+        final height = rowHeight + t * ((rowCount - 1) * rowHeight);
+
+        return ClipRect(
+          child: SizedBox(
+            height: height,
+            child: Stack(
+              children: List.generate(rowCount, (rowIndex) {
+                final row = rows[rowIndex];
+                final naturalTop = rowIndex * rowHeight;
+                final weekTop = (rowIndex - weekRowIndex) * rowHeight;
+                final top = weekTop + t * (naturalTop - weekTop);
+                final opacity = rowIndex == weekRowIndex
+                    ? 1.0
+                    : t.clamp(0.0, 1.0);
+
+                return Positioned(
+                  top: top,
+                  left: 6,
+                  right: 6,
+                  height: rowHeight,
+                  child: Opacity(
+                    opacity: opacity,
+                    child: Row(
+                      children: row.map((date) {
+                        final isSelected = _sameDay(date, selectedDate);
+                        final isToday = _sameDay(date, today);
+                        final isCurrent = date.month == displayMonth.month;
+                        final status = statusMap[_dateKey(date)];
+
+                        return Expanded(
+                          child: GestureDetector(
+                            onTap: () => onSelectDate(date),
+                            behavior: HitTestBehavior.opaque,
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                AnimatedContainer(
+                                  duration: const Duration(milliseconds: 160),
+                                  width: 32,
+                                  height: 32,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: isSelected
+                                        ? AppColors.accent
+                                        : isToday
+                                        ? AppColors.accent.withValues(
+                                            alpha: 0.13,
+                                          )
+                                        : Colors.transparent,
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Text(
+                                    '${date.day}',
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: isSelected || isToday
+                                          ? FontWeight.w700
+                                          : FontWeight.w400,
+                                      color: isSelected
+                                          ? Colors.white
+                                          : isToday
+                                          ? AppColors.accent
+                                          : isCurrent
+                                          ? AppColors.fg
+                                          : AppColors.muted.withValues(
+                                              alpha: 0.35,
+                                            ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                SizedBox(
+                                  height: 6,
+                                  child: status == null
+                                      ? null
+                                      : Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
+                                          children: [
+                                            if (status == _TaskDayStatus.done ||
+                                                status == _TaskDayStatus.both)
+                                              _CalendarDot(
+                                                color: isSelected
+                                                    ? Colors.white.withValues(
+                                                        alpha: 0.82,
+                                                      )
+                                                    : AppColors.accentGreen,
+                                              ),
+                                            if (status == _TaskDayStatus.both)
+                                              const SizedBox(width: 2),
+                                            if (status ==
+                                                    _TaskDayStatus.pending ||
+                                                status == _TaskDayStatus.both)
+                                              _CalendarDot(
+                                                color: isSelected
+                                                    ? Colors.white.withValues(
+                                                        alpha: 0.62,
+                                                      )
+                                                    : AppColors.accentOrange,
+                                              ),
+                                          ],
+                                        ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      }).toList(),
                     ),
-                  )
-                : null,
-            child: Text(
-              dayStr,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: showFullSolid
-                    ? Colors.white
-                    : (isSelected ? AppColors.fg : AppColors.muted),
-              ),
+                  ),
+                );
+              }),
             ),
           ),
         );
@@ -1632,62 +1847,73 @@ class _AppBarState extends State<_AppBar> {
   }
 }
 
-// ─── Progress Circle Painter ──────────────────────────────────────────────────
+class _CalendarIconButton extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final VoidCallback onTap;
 
-class _ProgressCirclePainter extends CustomPainter {
-  final double progress;
-  final Color activeColor;
-  final Color backgroundColor;
-  final bool isFull;
-
-  _ProgressCirclePainter({
-    required this.progress,
-    required this.activeColor,
-    required this.backgroundColor,
-    required this.isFull,
+  const _CalendarIconButton({
+    required this.icon,
+    this.color = AppColors.muted,
+    required this.onTap,
   });
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final radius = size.width / 2;
-
-    // Background circle
-    final bgPaint = Paint()
-      ..color = backgroundColor
-      ..style = PaintingStyle.fill;
-    canvas.drawCircle(center, radius, bgPaint);
-
-    if (progress > 0) {
-      if (isFull) {
-        // Fully complete: Solid active color
-        final fullPaint = Paint()
-          ..color = activeColor
-          ..style = PaintingStyle.fill;
-        canvas.drawCircle(center, radius, fullPaint);
-      } else {
-        // Partial: Draw a sector (pie segment) starting from top (-90 degrees)
-        final arcPaint = Paint()
-          ..color = activeColor
-          ..style = PaintingStyle.fill;
-
-        final rect = Rect.fromCircle(center: center, radius: radius);
-        canvas.drawArc(
-          rect,
-          -3.1415926 / 2, // Start from top (-90 degrees)
-          2 * 3.1415926 * progress, // Sweep angle
-          true, // Draw sector (pie slice)
-          arcPaint,
-        );
-      }
-    }
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Padding(
+        padding: const EdgeInsets.all(7),
+        child: Icon(icon, size: 22, color: color),
+      ),
+    );
   }
+}
+
+class _CalendarTextButton extends StatelessWidget {
+  final String label;
+  final VoidCallback onTap;
+
+  const _CalendarTextButton({required this.label, required this.onTap});
 
   @override
-  bool shouldRepaint(covariant _ProgressCirclePainter oldDelegate) {
-    return oldDelegate.progress != progress ||
-        oldDelegate.activeColor != activeColor ||
-        oldDelegate.isFull != isFull;
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        margin: const EdgeInsets.only(left: 2),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(
+          color: AppColors.accent.withValues(alpha: 0.09),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            color: AppColors.accent.withValues(alpha: 0.85),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CalendarDot extends StatelessWidget {
+  final Color color;
+
+  const _CalendarDot({required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 5,
+      height: 5,
+      decoration: BoxDecoration(shape: BoxShape.circle, color: color),
+    );
   }
 }
 
@@ -1711,46 +1937,46 @@ class _TaskList extends StatelessWidget {
     return SliverPadding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       sliver: SliverList(
-        delegate: SliverChildBuilderDelegate(
-          (ctx, i) {
-            final t = tasks[i];
-            return Dismissible(
-              key: Key(t.id),
-              direction: DismissDirection.endToStart,
-              confirmDismiss: (_) async => true,
-              onDismissed: (_) => onDelete(t),
-              background: Container(
-                margin: const EdgeInsets.only(bottom: 10),
-                decoration: BoxDecoration(
-                  color: AppColors.accentRed,
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                alignment: Alignment.centerRight,
-                padding: const EdgeInsets.only(right: 22),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(Icons.delete_outline,
-                        color: Colors.white, size: 22),
-                    const SizedBox(height: 2),
-                    Text(context.l10n.delete,
-                        style: const TextStyle(
-                            color: Colors.white, fontSize: 10)),
-                  ],
-                ),
+        delegate: SliverChildBuilderDelegate((ctx, i) {
+          final t = tasks[i];
+          return Dismissible(
+            key: Key(t.id),
+            direction: DismissDirection.endToStart,
+            confirmDismiss: (_) async => true,
+            onDismissed: (_) => onDelete(t),
+            background: Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              decoration: BoxDecoration(
+                color: AppColors.accentRed,
+                borderRadius: BorderRadius.circular(18),
               ),
-              child: TaskCard(
-                key: ValueKey(t.id),
-                task: t,
-                onTap: () => onTap(t),
-                onToggle: () => onToggle(t),
+              alignment: Alignment.centerRight,
+              padding: const EdgeInsets.only(right: 22),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(
+                    Icons.delete_outline,
+                    color: Colors.white,
+                    size: 22,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    context.l10n.delete,
+                    style: const TextStyle(color: Colors.white, fontSize: 10),
+                  ),
+                ],
               ),
-            );
-          },
-          childCount: tasks.length,
-        ),
+            ),
+            child: TaskCard(
+              key: ValueKey(t.id),
+              task: t,
+              onTap: () => onTap(t),
+              onToggle: () => onToggle(t),
+            ),
+          );
+        }, childCount: tasks.length),
       ),
     );
   }
 }
-

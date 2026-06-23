@@ -24,14 +24,13 @@ import '../../data/services/subscription_manager.dart';
 import '../../data/services/theme_service.dart';
 import '../widgets/memo_confirm_sheet.dart';
 import '../widgets/add_task_sheet.dart';
-import '../widgets/add_habit_sheet.dart';
 import '../widgets/journal_confirm_sheet.dart';
 import '../widgets/paywall_dialog.dart';
 import '../widgets/guide_overlay.dart';
 import '../widgets/glass_container.dart';
 import '../widgets/liquid_glass_navigation_bar.dart';
 import 'home/home_screen.dart';
-import 'habits/habit_stats_screen.dart';
+import 'expense/expense_screen.dart';
 import 'profile/profile_screen.dart';
 
 class MainShell extends StatefulWidget {
@@ -45,19 +44,18 @@ class _MainShellState extends State<MainShell>
     with TickerProviderStateMixin, WidgetsBindingObserver {
   final _db = DatabaseService.instance;
   final _homeReloadNotifier = ValueNotifier<int>(0);
-  final _activityReloadNotifier = ValueNotifier<int>(0);
   final _journalReloadNotifier = ValueNotifier<int>(0);
-  final _habitStatsReloadNotifier = ValueNotifier<int>(0);
+  final _expenseReloadNotifier = ValueNotifier<int>(0);
   int _index = 0;
   int _unreadCount = 0;
   int _recordTabIndex = 0;
-  bool _homeTabIsTasks = false;
 
   // Voice recording state
   bool _recording = false;
   bool _startingRecording = false;
   bool _finishRequested = false;
   bool _cancelRequested = false;
+  bool _stoppingRecording = false;
   bool _isCancelZone = false;
   bool _processing = false;
   double _amp = 0.2;
@@ -70,6 +68,8 @@ class _MainShellState extends State<MainShell>
   StreamSubscription<double>? _ampSub;
   StreamSubscription<String>? _textSub;
   Timer? _countdownTimer;
+  Timer? _recordingStartupTimer;
+  int _recordingToken = 0;
   // 音量条动画数据
   final List<_VoiceBar> _bars = List.generate(21, (i) {
     const ratios = [
@@ -151,10 +151,10 @@ class _MainShellState extends State<MainShell>
     WidgetsBinding.instance.removeObserver(this);
     NotificationService.instance.stopReminderPolling();
     _homeReloadNotifier.dispose();
-    _activityReloadNotifier.dispose();
     _journalReloadNotifier.dispose();
-    _habitStatsReloadNotifier.dispose();
+    _expenseReloadNotifier.dispose();
     _countdownTimer?.cancel();
+    _recordingStartupTimer?.cancel();
     _ampSub?.cancel();
     _textSub?.cancel();
     _session?.cancel();
@@ -176,20 +176,14 @@ class _MainShellState extends State<MainShell>
     final isLoggedIn = SessionService.instance.isLoggedIn;
     final userKey = ValueKey(user?.id ?? 'anonymous');
     return [
-      HomeScreen(
-        key: userKey,
-        reloadTrigger: _homeReloadNotifier,
-        onSubTabChanged: (isTasks) => setState(() => _homeTabIsTasks = isTasks),
-      ),
-      HabitStatsScreen(reloadTrigger: _habitStatsReloadNotifier),
+      HomeScreen(key: userKey, reloadTrigger: _homeReloadNotifier),
+      ExpenseScreen(reloadTrigger: _expenseReloadNotifier),
       _RecordScreen(
         initialTab: _recordTabIndex,
         onTabChanged: (tab) {
           setState(() => _recordTabIndex = tab);
         },
-        activityReloadNotifier: _activityReloadNotifier,
         journalReloadNotifier: _journalReloadNotifier,
-        onActivityChanged: _loadUnread,
       ),
       ProfileScreen(
         user: user,
@@ -221,7 +215,6 @@ class _MainShellState extends State<MainShell>
     }).length;
     if (!mounted) return;
     setState(() => _unreadCount = count);
-    _activityReloadNotifier.value++;
   }
 
   // ─── Voice Recording ──────────────────────────────────────
@@ -240,13 +233,31 @@ class _MainShellState extends State<MainShell>
     _recordingEndedAt = null;
     _finishRequested = false;
     _cancelRequested = false;
+    _stoppingRecording = false;
     _startingRecording = true;
+    final token = ++_recordingToken;
     setState(() => _recording = true);
+    _recordingStartupTimer?.cancel();
+    _recordingStartupTimer = Timer(const Duration(seconds: 12), () {
+      if (!mounted || token != _recordingToken || !_startingRecording) return;
+      debugPrint('[Voice] STT startup timed out.');
+      _cancelRequested = true;
+      _startingRecording = false;
+      _resetRecording();
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(context.l10n.recognitionFailed)));
+    });
 
     final locale = LocaleService.instance.localeCode;
     try {
       final s = await DefaultSttService.instance.start(locale);
+      _recordingStartupTimer?.cancel();
       if (!mounted) {
+        await s.cancel();
+        return;
+      }
+      if (token != _recordingToken || _cancelRequested || !_recording) {
         await s.cancel();
         return;
       }
@@ -297,6 +308,8 @@ class _MainShellState extends State<MainShell>
       }
     } catch (e) {
       debugPrint('[Voice] STT start error: $e');
+      _recordingStartupTimer?.cancel();
+      if (token != _recordingToken) return;
       final wasCancelled = _cancelRequested;
       _startingRecording = false;
       if (!mounted) return;
@@ -319,14 +332,19 @@ class _MainShellState extends State<MainShell>
       _recordingEndedAt ??= DateTime.now();
       return;
     }
-    if (_session == null || _processing) return;
+    if (_session == null) {
+      _resetRecording();
+      return;
+    }
+    if (_stoppingRecording) return;
+    _stoppingRecording = true;
     _countdownTimer?.cancel();
 
     // 校验按压时长防止误触 (低于 600 毫秒判定为说话时间太短)
     final endedAt = _recordingEndedAt ?? DateTime.now();
     final durationMs = endedAt.difference(_recStartTime).inMilliseconds;
     if (durationMs < 600) {
-      await _session!.cancel();
+      await _safeCancelSession();
       await _ampSub?.cancel();
       await _textSub?.cancel();
       HapticFeedback.lightImpact(); // 轻微物理震动反馈
@@ -411,7 +429,12 @@ class _MainShellState extends State<MainShell>
 
     setState(() => _processing = true);
     try {
-      final transcript = await _session!.stop();
+      final transcript = await _session!.stop().timeout(
+        const Duration(seconds: 12),
+        onTimeout: () {
+          throw TimeoutException('Speech recognition stop timed out');
+        },
+      );
       await _ampSub?.cancel();
       await _textSub?.cancel();
       // 清理设备 STT 可能产生的 [processing] 标记
@@ -465,6 +488,7 @@ class _MainShellState extends State<MainShell>
       }
     } catch (e) {
       debugPrint('[Voice] Error: $e');
+      await _safeCancelSession();
       _resetRecording();
 
       // 离线弱网无感平滑降级（KISS / 离线优先最佳实践）
@@ -517,36 +541,28 @@ class _MainShellState extends State<MainShell>
   Future<void> _cancelRecording() async {
     if (_startingRecording) {
       _cancelRequested = true;
+      _recordingEndedAt ??= DateTime.now();
+      _resetRecording();
       return;
     }
-    await _session?.cancel();
+    await _safeCancelSession();
     await _ampSub?.cancel();
     await _textSub?.cancel();
     _countdownTimer?.cancel();
     _resetRecording();
   }
 
-  void _dismissError() => _resetRecording();
-
-  Future<void> _showAddHabitDialog() async {
-    HapticFeedback.mediumImpact();
-    final habit = await AddHabitSheet.show(context);
-    if (habit == null || !mounted) return;
+  Future<void> _safeCancelSession() async {
+    final session = _session;
+    if (session == null) return;
     try {
-      await _db.insertHabit(habit);
-      _homeReloadNotifier.value++;
-      _habitStatsReloadNotifier.value++;
+      await session.cancel().timeout(const Duration(seconds: 3));
     } catch (e) {
-      debugPrint('[MainShell] insertHabit error: $e');
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('创建失败: $e'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      debugPrint('[Voice] Cancel session ignored after timeout/error: $e');
     }
   }
+
+  void _dismissError() => _resetRecording();
 
   void _showAddTaskDialog() {
     HapticFeedback.mediumImpact();
@@ -743,11 +759,14 @@ class _MainShellState extends State<MainShell>
 
   void _resetRecording() {
     _countdownTimer?.cancel();
+    _recordingStartupTimer?.cancel();
+    _recordingToken++;
     setState(() {
       _recording = false;
       _startingRecording = false;
       _finishRequested = false;
       _cancelRequested = false;
+      _stoppingRecording = false;
       _isCancelZone = false;
       _processing = false;
       _amp = 0.2;
@@ -764,13 +783,11 @@ class _MainShellState extends State<MainShell>
 
   void _onNavTap(int i) {
     if (i == 0 && _index != 0) _homeReloadNotifier.value++;
-    if (i == 1 && _index != 1) _habitStatsReloadNotifier.value++;
+    if (i == 1 && _index != 1) _expenseReloadNotifier.value++;
     setState(() => _index = i);
   }
 
   bool get _showMicFab => _index == 2;
-
-  bool get _showAddFab => (_index == 0 && _homeTabIsTasks) || _index == 2;
 
   @override
   Widget build(BuildContext context) {
@@ -809,15 +826,13 @@ class _MainShellState extends State<MainShell>
                 ),
               ),
             ),
-          // 今日页面：右下角单独的“+”添加按钮（习惯/待办复用同一位置）
+          // 待办页面：右下角“+”添加待办
           if (_index == 0 && !_recording && !_processing)
             Positioned(
               bottom: bottom + 88,
               right: 16,
               child: GestureDetector(
-                onTap: _homeTabIsTasks
-                    ? _showAddTaskDialog
-                    : _showAddHabitDialog,
+                onTap: _showAddTaskDialog,
                 child: Container(
                   width: 56,
                   height: 56,
@@ -846,11 +861,13 @@ class _MainShellState extends State<MainShell>
                 onMicStart: _startRecording,
                 onMicDrag: _onMicDrag,
                 onMicEnd: () {
-                  if (_isCancelZone)
+                  if (_isCancelZone) {
                     _cancelRecording();
-                  else
+                  } else {
                     _finishRecording();
+                  }
                 },
+                onMicCancel: _cancelRecording,
               ),
             ),
           // 悬浮毛玻璃导航栏
@@ -879,11 +896,12 @@ class _MainShellState extends State<MainShell>
         onTap: _onNavTap,
         items: [
           LiquidGlassNavigationItem(
-            icon: Icons.access_time_rounded,
+            icon: Icons.check_circle_outline_rounded,
+            selectedIcon: Icons.check_circle_rounded,
             label: l10n.navToday,
           ),
           LiquidGlassNavigationItem(
-            icon: Icons.bar_chart_rounded,
+            icon: Icons.receipt_long_rounded,
             label: l10n.navStats,
           ),
           LiquidGlassNavigationItem(
@@ -1176,12 +1194,14 @@ class _MicFab extends StatefulWidget {
   final VoidCallback onMicStart;
   final void Function(double verticalRatio) onMicDrag;
   final VoidCallback onMicEnd;
+  final VoidCallback onMicCancel;
 
   const _MicFab({
     required this.visible,
     required this.onMicStart,
     required this.onMicDrag,
     required this.onMicEnd,
+    required this.onMicCancel,
   });
 
   @override
@@ -1231,6 +1251,7 @@ class _MicFabState extends State<_MicFab> with SingleTickerProviderStateMixin {
           onLongPressCancel: () {
             _scale.forward();
             setState(() => _pressing = false);
+            widget.onMicCancel();
           },
           child: ScaleTransition(
             scale: _scale,
@@ -1485,22 +1506,18 @@ class _VoiceBarPainter extends CustomPainter {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// RecordScreen — merged Journal + Activity with sub-tab navigation
+// RecordScreen — merged all journals + date view with sub-tab navigation
 // ─────────────────────────────────────────────────────────────────────────────
 
 class _RecordScreen extends StatefulWidget {
   final int initialTab;
   final void Function(int) onTabChanged;
-  final ValueNotifier<int> activityReloadNotifier;
   final ValueNotifier<int> journalReloadNotifier;
-  final VoidCallback onActivityChanged;
 
   const _RecordScreen({
     required this.initialTab,
     required this.onTabChanged,
-    required this.activityReloadNotifier,
     required this.journalReloadNotifier,
-    required this.onActivityChanged,
   });
 
   @override
@@ -1540,9 +1557,8 @@ class _RecordScreenState extends State<_RecordScreen> {
                 ? _JournalTabContent(
                     reloadNotifier: widget.journalReloadNotifier,
                   )
-                : _ActivityTabContent(
-                    reloadNotifier: widget.activityReloadNotifier,
-                    onActivityChanged: widget.onActivityChanged,
+                : _JournalDateTabContent(
+                    reloadNotifier: widget.journalReloadNotifier,
                   ),
           ),
         ],
@@ -1664,7 +1680,6 @@ class _JournalTabContentState extends State<_JournalTabContent>
   List<JournalModel> _journals = [];
   bool _loading = true;
   bool _isLoading = false; // Guard against concurrent calls
-  DateTime _selectedMonth = DateTime.now();
 
   @override
   void initState() {
@@ -1745,10 +1760,7 @@ class _JournalTabContentState extends State<_JournalTabContent>
   }
 
   List<JournalModel> get _filteredJournals {
-    return _journals.where((j) {
-      return j.journalDate.year == _selectedMonth.year &&
-          j.journalDate.month == _selectedMonth.month;
-    }).toList();
+    return _journals;
   }
 
   Map<DateTime, List<JournalModel>> get _groupedByDay {
@@ -1762,20 +1774,6 @@ class _JournalTabContentState extends State<_JournalTabContent>
       map.putIfAbsent(day, () => []).add(j);
     }
     return map;
-  }
-
-  void _previousMonth() {
-    setState(() {
-      _selectedMonth = DateTime(_selectedMonth.year, _selectedMonth.month - 1);
-    });
-  }
-
-  void _nextMonth() {
-    final now = DateTime.now();
-    final next = DateTime(_selectedMonth.year, _selectedMonth.month + 1);
-    if (next.isBefore(DateTime(now.year, now.month + 1))) {
-      setState(() => _selectedMonth = next);
-    }
   }
 
   Future<void> _deleteJournal(JournalModel journal) async {
@@ -1810,15 +1808,15 @@ class _JournalTabContentState extends State<_JournalTabContent>
     final today = DateTime(now.year, now.month, now.day);
     final dayDate = DateTime(d.year, d.month, d.day);
     if (dayDate == today) return context.l10n.today;
-    if (dayDate == today.subtract(const Duration(days: 1)))
+    if (dayDate == today.subtract(const Duration(days: 1))) {
       return context.l10n.yesterday;
+    }
     return '${d.year}/${d.month.toString().padLeft(2, '0')}/${d.day.toString().padLeft(2, '0')}';
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final locale = LocaleService.instance.localeCode;
 
     if (_loading) {
       return const Center(child: CircularProgressIndicator());
@@ -1826,16 +1824,8 @@ class _JournalTabContentState extends State<_JournalTabContent>
 
     return CustomScrollView(
       slivers: [
-        // Month navigation
-        SliverToBoxAdapter(
-          child: _MonthNavBar(
-            selectedMonth: _selectedMonth,
-            locale: locale,
-            onPrev: _previousMonth,
-            onNext: _nextMonth,
-          ),
-        ),
-        // Journal list
+        const SliverToBoxAdapter(child: SizedBox(height: 6)),
+        // All journal list
         if (_filteredJournals.isEmpty)
           SliverFillRemaining(
             hasScrollBody: false,
@@ -1861,113 +1851,6 @@ class _JournalTabContentState extends State<_JournalTabContent>
           ),
         const SliverToBoxAdapter(child: SizedBox(height: 20)),
       ],
-    );
-  }
-}
-
-class _MonthNavBar extends StatelessWidget {
-  final DateTime selectedMonth;
-  final String locale;
-  final VoidCallback onPrev;
-  final VoidCallback onNext;
-
-  const _MonthNavBar({
-    required this.selectedMonth,
-    required this.locale,
-    required this.onPrev,
-    required this.onNext,
-  });
-
-  String _monthLabel() {
-    if (locale.startsWith('zh')) {
-      const months = [
-        '一月',
-        '二月',
-        '三月',
-        '四月',
-        '五月',
-        '六月',
-        '七月',
-        '八月',
-        '九月',
-        '十月',
-        '十一月',
-        '十二月',
-      ];
-      return '${selectedMonth.year}年 ${months[selectedMonth.month - 1]}';
-    }
-    const months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec',
-    ];
-    return '${months[selectedMonth.month - 1]} ${selectedMonth.year}';
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final now = DateTime.now();
-    final canGoNext = DateTime(
-      selectedMonth.year,
-      selectedMonth.month + 1,
-    ).isBefore(DateTime(now.year, now.month + 1));
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Row(
-        children: [
-          _IconBtn(icon: Icons.chevron_left, onTap: onPrev),
-          Expanded(
-            child: Center(
-              child: Text(
-                _monthLabel(),
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.accent,
-                ),
-              ),
-            ),
-          ),
-          _IconBtn(
-            icon: Icons.chevron_right,
-            onTap: canGoNext ? onNext : null,
-            dimmed: !canGoNext,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _IconBtn extends StatelessWidget {
-  final IconData icon;
-  final VoidCallback? onTap;
-  final bool dimmed;
-
-  const _IconBtn({required this.icon, this.onTap, this.dimmed = false});
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.all(8),
-        child: Icon(
-          icon,
-          size: 20,
-          color: dimmed ? AppColors.muted.withValues(alpha: 0.3) : AppColors.fg,
-        ),
-      ),
     );
   }
 }
@@ -2189,26 +2072,23 @@ class _JournalEmptyState extends StatelessWidget {
   }
 }
 
-// ── Activity tab content ─────────────────────────────────────────────────────
+// ── Journal date tab content ─────────────────────────────────────────────────
 
-class _ActivityTabContent extends StatefulWidget {
+class _JournalDateTabContent extends StatefulWidget {
   final ValueNotifier<int> reloadNotifier;
-  final VoidCallback onActivityChanged;
 
-  const _ActivityTabContent({
-    required this.reloadNotifier,
-    required this.onActivityChanged,
-  });
+  const _JournalDateTabContent({required this.reloadNotifier});
 
   @override
-  State<_ActivityTabContent> createState() => _ActivityTabContentState();
+  State<_JournalDateTabContent> createState() => _JournalDateTabContentState();
 }
 
-class _ActivityTabContentState extends State<_ActivityTabContent>
+class _JournalDateTabContentState extends State<_JournalDateTabContent>
     with SingleTickerProviderStateMixin {
   final _db = DatabaseService.instance;
-  List<TaskModel> _allTasks = [];
+  List<JournalModel> _journals = [];
   bool _loading = true;
+  bool _isLoading = false;
   DateTime _selectedDate = DateTime.now();
   DateTime _displayMonth = DateTime.now();
   bool _monthMode = false;
@@ -2217,8 +2097,8 @@ class _ActivityTabContentState extends State<_ActivityTabContent>
   double _dragAccum = 0;
 
   Map<String, _DotStatus>? _dotStatusCache;
-  List<TaskModel>? _selectedDateTasksCache;
-  DateTime? _selectedDateTasksCacheDate;
+  List<JournalModel>? _selectedDateJournalsCache;
+  DateTime? _selectedDateJournalsCacheDate;
 
   @override
   void initState() {
@@ -2243,13 +2123,53 @@ class _ActivityTabContentState extends State<_ActivityTabContent>
   }
 
   Future<void> _load() async {
-    final tasks = await _db.getTasks();
-    if (!mounted) return;
+    if (_isLoading) return;
+    _isLoading = true;
+    try {
+      final local = await _db.getJournals();
+      if (!mounted) return;
+      _updateJournals(_buildMergedList(local, []), isFirstLoad: _loading);
+
+      try {
+        final server = await CloudService.instance.fetchJournals().timeout(
+          const Duration(seconds: 8),
+          onTimeout: () => <Map<String, dynamic>>[],
+        );
+        if (!mounted) return;
+        _updateJournals(_buildMergedList(local, server), isFirstLoad: false);
+      } catch (_) {
+        // Local journal entries are already visible.
+      }
+    } finally {
+      _isLoading = false;
+    }
+  }
+
+  List<JournalModel> _buildMergedList(
+    List<JournalModel> local,
+    List<Map<String, dynamic>> server,
+  ) {
+    final serverMap = {for (final m in server) m['id'] as String: m};
+    final localIds = local.map((j) => j.id).toSet();
+    final merged = <JournalModel>[...local];
+    for (final entry in serverMap.entries) {
+      if (!localIds.contains(entry.key)) {
+        merged.add(JournalModel.fromMap(entry.value));
+      }
+    }
+    merged.sort((a, b) => b.journalDate.compareTo(a.journalDate));
+    return merged;
+  }
+
+  void _updateJournals(
+    List<JournalModel> journals, {
+    required bool isFirstLoad,
+  }) {
     _dotStatusCache = null;
-    _selectedDateTasksCache = null;
+    _selectedDateJournalsCache = null;
     setState(() {
-      _allTasks = tasks;
-      _loading = false;
+      _journals = journals;
+      if (isFirstLoad) _loading = false;
     });
   }
 
@@ -2259,49 +2179,32 @@ class _ActivityTabContentState extends State<_ActivityTabContent>
   bool _sameDay(DateTime a, DateTime b) =>
       a.year == b.year && a.month == b.month && a.day == b.day;
 
-  DateTime _taskCalendarDate(TaskModel t) => t.dueDate ?? t.createdAt;
+  DateTime _journalCalendarDate(JournalModel j) => j.journalDate;
 
   Map<String, _DotStatus> get _dotStatusByDate {
     if (_dotStatusCache != null) return _dotStatusCache!;
     final map = <String, _DotStatus>{};
-    for (final t in _allTasks) {
-      final k = _dateKey(_taskCalendarDate(t));
-      final prev = map[k];
-      if (prev == null) {
-        map[k] = t.isDone ? _DotStatus.done : _DotStatus.pending;
-      } else if (prev == _DotStatus.done && !t.isDone) {
-        map[k] = _DotStatus.both;
-      } else if (prev == _DotStatus.pending && t.isDone) {
-        map[k] = _DotStatus.both;
-      }
+    for (final j in _journals) {
+      final k = _dateKey(_journalCalendarDate(j));
+      map[k] = _DotStatus.pending;
     }
     _dotStatusCache = map;
     return map;
   }
 
-  List<TaskModel> get _selectedDateTasks {
-    if (_selectedDateTasksCacheDate == _selectedDate &&
-        _selectedDateTasksCache != null) {
-      return _selectedDateTasksCache!;
+  List<JournalModel> get _selectedDateJournals {
+    if (_selectedDateJournalsCacheDate == _selectedDate &&
+        _selectedDateJournalsCache != null) {
+      return _selectedDateJournalsCache!;
     }
     final key = _dateKey(_selectedDate);
     final list =
-        _allTasks.where((t) => _dateKey(_taskCalendarDate(t)) == key).toList()
-          ..sort((a, b) {
-            final aHasTime = a.dueDate != null;
-            final bHasTime = b.dueDate != null;
-            if (aHasTime && !bHasTime) return -1;
-            if (!aHasTime && bHasTime) return 1;
-            if (aHasTime && bHasTime) {
-              final cmp = a.dueDate!.compareTo(b.dueDate!);
-              if (cmp != 0) return cmp;
-            }
-            if (a.isDone && !b.isDone) return 1;
-            if (!a.isDone && b.isDone) return -1;
-            return 0;
-          });
-    _selectedDateTasksCache = list;
-    _selectedDateTasksCacheDate = _selectedDate;
+        _journals
+            .where((j) => _dateKey(_journalCalendarDate(j)) == key)
+            .toList()
+          ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    _selectedDateJournalsCache = list;
+    _selectedDateJournalsCacheDate = _selectedDate;
     return list;
   }
 
@@ -2393,37 +2296,42 @@ class _ActivityTabContentState extends State<_ActivityTabContent>
     return '${months[d.month - 1]} ${d.year}';
   }
 
-  Future<void> _toggleTask(TaskModel task) async {
-    final newStatus = task.isDone ? TaskStatus.pending : TaskStatus.done;
-    await _db.updateTaskStatus(task.id, newStatus);
-    if (newStatus == TaskStatus.done) {
-      NotificationService.instance.cancelTaskReminder(task.id);
-    } else if (task.dueDate != null) {
-      NotificationService.instance.scheduleTaskReminder(
-        taskId: task.id,
-        taskTitle: task.title,
-        dueDate: task.dueDate!,
-      );
-    }
-    await _load();
-    widget.onActivityChanged.call();
+  Future<void> _deleteJournal(JournalModel journal) async {
+    await _db.deleteJournal(journal.id);
+    CloudService.instance.deleteJournal(journal.id);
+    _dotStatusCache = null;
+    _selectedDateJournalsCache = null;
+    setState(() => _journals.removeWhere((j) => j.id == journal.id));
   }
 
-  String _timeStr(DateTime dt, String locale) {
-    if (locale.startsWith('zh')) {
-      final h = dt.hour;
-      final m = dt.minute.toString().padLeft(2, '0');
-      if (h < 6) return '凌晨 $h:$m';
-      if (h < 12) return '上午 $h:$m';
-      if (h == 12) return '中午 12:$m';
-      if (h < 18) return '下午 ${h - 12}:$m';
-      return '晚上 ${h - 12}:$m';
-    }
-    final h = dt.hour;
-    final m = dt.minute.toString().padLeft(2, '0');
-    final period = h >= 12 ? 'PM' : 'AM';
-    final hour = h > 12 ? h - 12 : (h == 0 ? 12 : h);
-    return '$hour:$m $period';
+  void _openEditJournal(JournalModel j) {
+    HapticFeedback.mediumImpact();
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      barrierColor: Colors.black.withValues(alpha: 0.22),
+      builder: (_) => _ShellEditJournalSheet(
+        journal: j,
+        onSave: (updated) async {
+          await _db.updateJournal(updated);
+          CloudService.instance.updateJournal(updated.id, updated.toMap());
+          _dotStatusCache = null;
+          _selectedDateJournalsCache = null;
+          setState(() {
+            final idx = _journals.indexWhere((x) => x.id == updated.id);
+            if (idx >= 0) _journals[idx] = updated;
+          });
+        },
+      ),
+    );
+  }
+
+  String _countLabel(String locale, int count) {
+    if (locale.startsWith('zh')) return '$count 条记事';
+    if (locale.startsWith('ja')) return '$count 件';
+    if (locale.startsWith('es')) return '$count notas';
+    return count == 1 ? '1 note' : '$count notes';
   }
 
   @override
@@ -2435,6 +2343,7 @@ class _ActivityTabContentState extends State<_ActivityTabContent>
     final rows = _calendarRows(_displayMonth);
     final weekRowIdx = _weekRowIndex(rows, _selectedDate);
     final weekDayLabels = TaskFormat.weekdayShort(l10n);
+    final selectedJournals = _selectedDateJournals;
 
     return Column(
       children: [
@@ -2538,7 +2447,7 @@ class _ActivityTabContentState extends State<_ActivityTabContent>
                   weekRowIndex: weekRowIdx,
                   onSelectDate: (date) {
                     if (_selectedDate != date) {
-                      _selectedDateTasksCache = null;
+                      _selectedDateJournalsCache = null;
                     }
                     setState(() {
                       _selectedDate = date;
@@ -2553,7 +2462,7 @@ class _ActivityTabContentState extends State<_ActivityTabContent>
             ),
           ),
         ),
-        // Date label + legend
+        // Date label + count
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 6, 20, 6),
           child: Row(
@@ -2567,22 +2476,11 @@ class _ActivityTabContentState extends State<_ActivityTabContent>
                 ),
               ),
               const SizedBox(width: 8),
-              if (_selectedDateTasks.isNotEmpty) ...[
-                _LegendDot(color: AppColors.accentGreen),
-                const SizedBox(width: 3),
-                Text(
-                  '${_selectedDateTasks.where((t) => t.isDone).length}',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: AppColors.accentGreen,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(width: 8),
+              if (selectedJournals.isNotEmpty) ...[
                 _LegendDot(color: AppColors.accentOrange),
                 const SizedBox(width: 3),
                 Text(
-                  '${_selectedDateTasks.where((t) => !t.isDone).length}',
+                  _countLabel(l10n.localeName, selectedJournals.length),
                   style: TextStyle(
                     fontSize: 12,
                     color: AppColors.accentOrange,
@@ -2593,26 +2491,25 @@ class _ActivityTabContentState extends State<_ActivityTabContent>
             ],
           ),
         ),
-        // Task list
+        // Journal list for selected date
         Expanded(
           child: _loading
               ? const Center(child: CircularProgressIndicator())
-              : _selectedDateTasks.isEmpty
-              ? _ActivityEmptyState(
+              : selectedJournals.isEmpty
+              ? _JournalDateEmptyState(
                   date: _selectedDate,
                   today: today,
                   l10n: l10n,
                 )
               : ListView.builder(
                   padding: const EdgeInsets.fromLTRB(14, 0, 14, 20),
-                  itemCount: _selectedDateTasks.length,
+                  itemCount: selectedJournals.length,
                   itemBuilder: (ctx, i) {
-                    final t = _selectedDateTasks[i];
-                    return _ActivityEventCard(
-                      task: t,
-                      locale: l10n.localeName,
-                      onToggle: () => _toggleTask(t),
-                      timeStr: _timeStr,
+                    final journal = selectedJournals[i];
+                    return _JournalCardCompact(
+                      journal: journal,
+                      onDelete: () => _deleteJournal(journal),
+                      onEdit: () => _openEditJournal(journal),
                     );
                   },
                 ),
@@ -2815,169 +2712,12 @@ class _Dot extends StatelessWidget {
   );
 }
 
-class _ActivityEventCard extends StatelessWidget {
-  final TaskModel task;
-  final String locale;
-  final VoidCallback onToggle;
-  final String Function(DateTime, String) timeStr;
-
-  const _ActivityEventCard({
-    required this.task,
-    required this.locale,
-    required this.onToggle,
-    required this.timeStr,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final isDone = task.isDone;
-    final groupColor = task.groupName != null
-        ? task.groupColor
-        : AppColors.accent;
-    final timeLabel = task.dueDate != null
-        ? timeStr(task.dueDate!, locale)
-        : null;
-
-    return GestureDetector(
-      onTap: onToggle,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 9),
-        decoration: BoxDecoration(
-          color: isDone ? const Color(0xFFF7F7F7) : Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          border: Border(
-            left: BorderSide(
-              color: isDone ? groupColor.withValues(alpha: 0.3) : groupColor,
-              width: 3.5,
-            ),
-          ),
-          boxShadow: isDone
-              ? null
-              : [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.055),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
-        ),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 11, 12, 11),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              if (timeLabel != null)
-                SizedBox(
-                  width: 68,
-                  child: Text(
-                    timeLabel,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: isDone
-                          ? AppColors.muted.withValues(alpha: 0.6)
-                          : AppColors.muted,
-                      fontWeight: FontWeight.w500,
-                      height: 1.2,
-                    ),
-                  ),
-                )
-              else
-                const SizedBox(width: 68),
-              Container(
-                width: 1,
-                height: 32,
-                color: AppColors.border.withValues(alpha: 0.25),
-                margin: const EdgeInsets.only(right: 12),
-              ),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      task.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w500,
-                        color: isDone
-                            ? AppColors.muted.withValues(alpha: 0.7)
-                            : AppColors.fg,
-                        decoration: isDone
-                            ? TextDecoration.lineThrough
-                            : TextDecoration.none,
-                        decorationColor: AppColors.muted,
-                        letterSpacing: -0.1,
-                      ),
-                    ),
-                    if (task.groupName != null) ...[
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: groupColor.withValues(alpha: 0.1),
-                              borderRadius: BorderRadius.circular(5),
-                            ),
-                            child: Text(
-                              task.groupName!,
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: isDone
-                                    ? groupColor.withValues(alpha: 0.5)
-                                    : groupColor,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              GestureDetector(
-                onTap: onToggle,
-                behavior: HitTestBehavior.opaque,
-                child: Padding(
-                  padding: const EdgeInsets.all(6),
-                  child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 250),
-                    child: isDone
-                        ? const Icon(
-                            Icons.check_circle_rounded,
-                            key: ValueKey('done'),
-                            size: 24,
-                            color: AppColors.accentGreen,
-                          )
-                        : Icon(
-                            Icons.radio_button_unchecked_rounded,
-                            key: const ValueKey('pending'),
-                            size: 24,
-                            color: AppColors.muted.withValues(alpha: 0.45),
-                          ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ActivityEmptyState extends StatelessWidget {
+class _JournalDateEmptyState extends StatelessWidget {
   final DateTime date;
   final DateTime today;
   final dynamic l10n;
 
-  const _ActivityEmptyState({
+  const _JournalDateEmptyState({
     required this.date,
     required this.today,
     required this.l10n,
@@ -3011,19 +2751,22 @@ class _ActivityEmptyState extends StatelessWidget {
           const SizedBox(height: 16),
           Text(
             isToday
-                ? (locale.startsWith('zh')
-                      ? '今天没有安排'
-                      : 'Nothing scheduled today')
-                : l10n.noTasksFor(TaskFormat.dateLabel(l10n, date, today)),
+                ? (locale.startsWith('zh') ? '今天暂无记事' : 'No notes today')
+                : (locale.startsWith('zh')
+                      ? '${TaskFormat.dateLabel(l10n, date, today)} 暂无记事'
+                      : 'No notes for ${TaskFormat.dateLabel(l10n, date, today)}'),
             style: const TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w500,
               color: AppColors.fg,
             ),
+            textAlign: TextAlign.center,
           ),
           const SizedBox(height: 6),
           Text(
-            locale.startsWith('zh') ? '放松一下吧 ✨' : 'Enjoy your free time ✨',
+            locale.startsWith('zh')
+                ? '这天还没有留下记录'
+                : 'No notes were recorded on this day',
             style: TextStyle(fontSize: 13, color: AppColors.muted),
           ),
         ],

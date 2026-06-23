@@ -12,10 +12,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appTitle => 'ChatBill';
 
   @override
-  String get navToday => 'Today';
+  String get navToday => 'Tasks';
 
   @override
-  String get navStats => 'Stats';
+  String get navStats => 'Expenses';
 
   @override
   String get navGroups => 'Groups';
@@ -694,18 +694,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get guideStart => 'Get Started';
 
   @override
-  String get guideStep0Title => '📅 Today\'s Tasks & Check-ins';
+  String get guideStep0Title => 'Tasks & Schedule';
 
   @override
   String get guideStep0Desc =>
-      'This is the \'Today\' page. It displays your daily tasks, voice memos, and habits due for check-in. Tap the weekly calendar at the top to quickly track and complete them!';
+      'This is the \'Tasks\' page. It focuses on tasks for the selected date. Use the weekly calendar to switch days, and toggle between list and schedule views.';
 
   @override
-  String get guideStep1Title => '📈 Habit Tracker & Stats';
+  String get guideStep1Title => 'AI Voice Expenses';
 
   @override
   String get guideStep1Desc =>
-      'This is the \'Stats\' page. It provides deep macro analytics of your habit progress, including a completion rate heatmap, today\'s habit card list, and streak tracking to keep you motivated.';
+      'This is the \'Expenses\' page. It currently connects to expense records and the monthly calendar view. Voice expense tracking will be added later so you can log income and spending in one sentence.';
 
   @override
   String get guideStep2Title => '✍️ Voice & Manual Notes';
@@ -801,10 +801,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get journalTab => 'Notes';
+  String get journalTab => 'All';
 
   @override
-  String get activityTab => 'Activity';
+  String get activityTab => 'Date';
 
   @override
   String get journalEmpty => 'No journal entries';

@@ -111,13 +111,13 @@ abstract class AppLocalizations {
   /// No description provided for @navToday.
   ///
   /// In en, this message translates to:
-  /// **'Today'**
+  /// **'Tasks'**
   String get navToday;
 
   /// No description provided for @navStats.
   ///
   /// In en, this message translates to:
-  /// **'Stats'**
+  /// **'Expenses'**
   String get navStats;
 
   /// No description provided for @navGroups.
@@ -1311,25 +1311,25 @@ abstract class AppLocalizations {
   /// No description provided for @guideStep0Title.
   ///
   /// In en, this message translates to:
-  /// **'📅 Today\'s Tasks & Check-ins'**
+  /// **'Tasks & Schedule'**
   String get guideStep0Title;
 
   /// No description provided for @guideStep0Desc.
   ///
   /// In en, this message translates to:
-  /// **'This is the \'Today\' page. It displays your daily tasks, voice memos, and habits due for check-in. Tap the weekly calendar at the top to quickly track and complete them!'**
+  /// **'This is the \'Tasks\' page. It focuses on tasks for the selected date. Use the weekly calendar to switch days, and toggle between list and schedule views.'**
   String get guideStep0Desc;
 
   /// No description provided for @guideStep1Title.
   ///
   /// In en, this message translates to:
-  /// **'📈 Habit Tracker & Stats'**
+  /// **'AI Voice Expenses'**
   String get guideStep1Title;
 
   /// No description provided for @guideStep1Desc.
   ///
   /// In en, this message translates to:
-  /// **'This is the \'Stats\' page. It provides deep macro analytics of your habit progress, including a completion rate heatmap, today\'s habit card list, and streak tracking to keep you motivated.'**
+  /// **'This is the \'Expenses\' page. It currently connects to expense records and the monthly calendar view. Voice expense tracking will be added later so you can log income and spending in one sentence.'**
   String get guideStep1Desc;
 
   /// No description provided for @guideStep2Title.
@@ -1503,13 +1503,13 @@ abstract class AppLocalizations {
   /// No description provided for @journalTab.
   ///
   /// In en, this message translates to:
-  /// **'Notes'**
+  /// **'All'**
   String get journalTab;
 
   /// No description provided for @activityTab.
   ///
   /// In en, this message translates to:
-  /// **'Activity'**
+  /// **'Date'**
   String get activityTab;
 
   /// No description provided for @journalEmpty.

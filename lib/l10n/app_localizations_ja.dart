@@ -12,10 +12,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get appTitle => 'ChatBill';
 
   @override
-  String get navToday => '今日';
+  String get navToday => 'タスク';
 
   @override
-  String get navStats => '統計';
+  String get navStats => '記帳';
 
   @override
   String get navGroups => 'グループ';
@@ -687,18 +687,18 @@ class AppLocalizationsJa extends AppLocalizations {
   String get guideStart => '体験を開始';
 
   @override
-  String get guideStep0Title => '� 今日のタスクと習慣';
+  String get guideStep0Title => 'タスクと予定';
 
   @override
   String get guideStep0Desc =>
-      'こちらは「今日」ページです。毎日のToDo、音声メモ、そして記録が必要な習慣が表示されます。上部の週カレンダーをタップして、素早く習慣を記録しましょう！';
+      'こちらは「タスク」ページです。選択した日付のタスクだけを表示します。上部の週間カレンダーで日付を切り替え、リスト表示と予定表示を切り替えられます。';
 
   @override
-  String get guideStep1Title => '� 習慣の分析と統計';
+  String get guideStep1Title => 'AI 音声記帳';
 
   @override
   String get guideStep1Desc =>
-      'こちらは「統計」ページです。完了率ヒートマップ、今日の習慣リスト、継続日数（Streak）など、あなたの習慣進捗を視覚的に深く分析・表示します。';
+      'こちらは「記帳」ページです。現在は記帳記録と月間カレンダー表示を接続しています。今後、音声で支出や収入を一文で記録できる機能を追加します。';
 
   @override
   String get guideStep2Title => '✍️ 音声メモと手動ノート';
@@ -793,10 +793,10 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get journalTab => 'ノート';
+  String get journalTab => 'すべて';
 
   @override
-  String get activityTab => 'アクティビティ';
+  String get activityTab => '日付';
 
   @override
   String get journalEmpty => 'ノートがありません';

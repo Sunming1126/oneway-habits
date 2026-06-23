@@ -126,7 +126,7 @@ class _RecordSttSession implements SttSession {
       debugPrint('[WS-STT] Connecting to DashScope WebSocket...');
       _channel = IOWebSocketChannel.connect(
         Uri.parse(url),
-        headers: {'Authorization': 'bearer $apiKey'},
+        headers: {'Authorization': 'Bearer $apiKey'},
       );
 
       // 4. 监听云端 ASR 事件回报
@@ -225,7 +225,14 @@ class _RecordSttSession implements SttSession {
         numChannels: 1,
       );
       debugPrint('[WS-STT] Opening raw mic stream via startStream()...');
-      final stream = await _recorder.startStream(config);
+      final stream = await _recorder
+          .startStream(config)
+          .timeout(
+            const Duration(seconds: 6),
+            onTimeout: () {
+              throw TimeoutException('Microphone stream start timed out');
+            },
+          );
 
       _micSub = stream.listen((bytes) {
         if (_closed) return;
@@ -263,7 +270,7 @@ class _RecordSttSession implements SttSession {
     try {
       // Stop producing audio before asking the server to finalize the sentence.
       await _micSub?.cancel();
-      await _recorder.stop();
+      await _stopRecorderWithTimeout('stop');
 
       if (_wsHandshakeCompleted && _channel != null) {
         final finishTaskMessage = {
@@ -322,11 +329,7 @@ class _RecordSttSession implements SttSession {
     if (_closed) return;
     _closed = true;
     await _micSub?.cancel();
-    try {
-      await _recorder.stop();
-    } catch (_) {
-      // The recorder may not have started when handshake/init fails.
-    }
+    await _stopRecorderWithTimeout('dispose');
     await _wsSub?.cancel();
     await _channel?.sink.close();
     if (!_ampCtrl.isClosed) {
@@ -335,5 +338,15 @@ class _RecordSttSession implements SttSession {
     }
     if (!_textCtrl.isClosed) await _textCtrl.close();
     await _recorder.dispose();
+  }
+
+  Future<void> _stopRecorderWithTimeout(String reason) async {
+    try {
+      await _recorder.stop().timeout(const Duration(seconds: 3));
+    } on TimeoutException {
+      debugPrint('[WS-STT] Recorder stop timed out during $reason.');
+    } catch (e) {
+      debugPrint('[WS-STT] Recorder stop ignored during $reason: $e');
+    }
   }
 }

@@ -12,10 +12,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get appTitle => 'ChatBill';
 
   @override
-  String get navToday => 'Hoy';
+  String get navToday => 'Tareas';
 
   @override
-  String get navStats => 'Estadísticas';
+  String get navStats => 'Gastos';
 
   @override
   String get navGroups => 'Grupos';
@@ -699,18 +699,18 @@ class AppLocalizationsEs extends AppLocalizations {
   String get guideStart => 'Empezar';
 
   @override
-  String get guideStep0Title => '� Tareas y Hábitos de Hoy';
+  String get guideStep0Title => 'Tareas y agenda';
 
   @override
   String get guideStep0Desc =>
-      'Esta es la página de \'Hoy\'. Muestra tus tareas diarias, notas de voz y hábitos para registrar. ¡Toca el calendario semanal en la parte superior para registrar y completar tus hábitos rápidamente!';
+      'Esta es la página de \'Tareas\'. Se centra en las tareas de la fecha seleccionada. Usa el calendario semanal para cambiar de día y alterna entre la vista de lista y agenda.';
 
   @override
-  String get guideStep1Title => '� Estadísticas de Hábitos';
+  String get guideStep1Title => 'Gastos por voz con IA';
 
   @override
   String get guideStep1Desc =>
-      'Esta es la página de \'Estadísticas\'. Te ofrece un análisis profundo de tu progreso, incluyendo un mapa de calor de finalización, la lista de hábitos de hoy y el seguimiento de rachas (Streak).';
+      'Esta es la página de \'Gastos\'. Por ahora conecta los registros de gastos y la vista de calendario mensual. Más adelante se añadirá registro por voz para guardar ingresos y gastos con una frase.';
 
   @override
   String get guideStep2Title => '✍️ Notas de Voz y Manuales';
@@ -808,10 +808,10 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String get journalTab => 'Notas';
+  String get journalTab => 'Todo';
 
   @override
-  String get activityTab => 'Actividad';
+  String get activityTab => 'Fecha';
 
   @override
   String get journalEmpty => 'Sin entradas de diario';
