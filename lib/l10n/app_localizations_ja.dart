@@ -793,6 +793,119 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get expenseTitle => '記帳';
+
+  @override
+  String get expenseMonthExpense => '今月の支出';
+
+  @override
+  String get expenseMonthIncome => '今月の収入';
+
+  @override
+  String get expenseDayExpense => '当日の支出';
+
+  @override
+  String get expenseDayIncome => '当日の収入';
+
+  @override
+  String get expenseNoRecordsDay => 'この日の記録はありません';
+
+  @override
+  String get expenseNoRecordsMonth => '今月の記録はありません';
+
+  @override
+  String get expenseAddRecord => '記録を追加';
+
+  @override
+  String get expenseEditRecord => '記録を編集';
+
+  @override
+  String get expenseRecordSaved => '記録を保存しました';
+
+  @override
+  String get expenseRecordUpdated => '記録を更新しました';
+
+  @override
+  String get expenseTypeExpense => '支出';
+
+  @override
+  String get expenseTypeIncome => '収入';
+
+  @override
+  String get expenseAmount => '金額';
+
+  @override
+  String get expenseDescription => '説明';
+
+  @override
+  String get expenseDescriptionHint => '例：昼食、タクシー代、給料';
+
+  @override
+  String get expenseNotes => 'メモ';
+
+  @override
+  String get expenseNotesHint => '任意の補足';
+
+  @override
+  String get expenseCategory => 'カテゴリ';
+
+  @override
+  String get expenseDate => '日付';
+
+  @override
+  String get expenseSaveRecord => '保存';
+
+  @override
+  String get expenseSaveChanges => '変更を保存';
+
+  @override
+  String get expenseSelectCategory => 'カテゴリを選択';
+
+  @override
+  String expenseRecordsCount(Object count) {
+    return '$count 件の記録';
+  }
+
+  @override
+  String get expenseInvalidAmount => '有効な金額を入力してください';
+
+  @override
+  String get expenseCategoryFood => '食事';
+
+  @override
+  String get expenseCategoryTransport => '交通';
+
+  @override
+  String get expenseCategoryShopping => '買い物';
+
+  @override
+  String get expenseCategoryHousing => '住居';
+
+  @override
+  String get expenseCategoryEntertainment => '娯楽';
+
+  @override
+  String get expenseCategoryHealth => '医療';
+
+  @override
+  String get expenseCategoryEducation => '教育';
+
+  @override
+  String get expenseCategoryTravel => '旅行';
+
+  @override
+  String get expenseCategoryUtilities => '公共料金';
+
+  @override
+  String get expenseCategorySalary => '給料';
+
+  @override
+  String get expenseCategoryInvestment => '投資';
+
+  @override
+  String get expenseCategoryOther => 'その他';
+
+  @override
   String get journalTab => 'すべて';
 
   @override

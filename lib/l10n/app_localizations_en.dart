@@ -801,6 +801,119 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get expenseTitle => 'Expenses';
+
+  @override
+  String get expenseMonthExpense => 'Month Expense';
+
+  @override
+  String get expenseMonthIncome => 'Month Income';
+
+  @override
+  String get expenseDayExpense => 'Day Expense';
+
+  @override
+  String get expenseDayIncome => 'Day Income';
+
+  @override
+  String get expenseNoRecordsDay => 'No records this day';
+
+  @override
+  String get expenseNoRecordsMonth => 'No records this month';
+
+  @override
+  String get expenseAddRecord => 'Add Record';
+
+  @override
+  String get expenseEditRecord => 'Edit Record';
+
+  @override
+  String get expenseRecordSaved => 'Record saved';
+
+  @override
+  String get expenseRecordUpdated => 'Record updated';
+
+  @override
+  String get expenseTypeExpense => 'Expense';
+
+  @override
+  String get expenseTypeIncome => 'Income';
+
+  @override
+  String get expenseAmount => 'Amount';
+
+  @override
+  String get expenseDescription => 'Description';
+
+  @override
+  String get expenseDescriptionHint => 'Lunch, taxi, salary...';
+
+  @override
+  String get expenseNotes => 'Notes';
+
+  @override
+  String get expenseNotesHint => 'Optional details';
+
+  @override
+  String get expenseCategory => 'Category';
+
+  @override
+  String get expenseDate => 'Date';
+
+  @override
+  String get expenseSaveRecord => 'Save Record';
+
+  @override
+  String get expenseSaveChanges => 'Save Changes';
+
+  @override
+  String get expenseSelectCategory => 'Select Category';
+
+  @override
+  String expenseRecordsCount(Object count) {
+    return '$count records';
+  }
+
+  @override
+  String get expenseInvalidAmount => 'Enter a valid amount';
+
+  @override
+  String get expenseCategoryFood => 'Food';
+
+  @override
+  String get expenseCategoryTransport => 'Transport';
+
+  @override
+  String get expenseCategoryShopping => 'Shopping';
+
+  @override
+  String get expenseCategoryHousing => 'Housing';
+
+  @override
+  String get expenseCategoryEntertainment => 'Entertainment';
+
+  @override
+  String get expenseCategoryHealth => 'Health';
+
+  @override
+  String get expenseCategoryEducation => 'Education';
+
+  @override
+  String get expenseCategoryTravel => 'Travel';
+
+  @override
+  String get expenseCategoryUtilities => 'Utilities';
+
+  @override
+  String get expenseCategorySalary => 'Salary';
+
+  @override
+  String get expenseCategoryInvestment => 'Investment';
+
+  @override
+  String get expenseCategoryOther => 'Other';
+
+  @override
   String get journalTab => 'All';
 
   @override

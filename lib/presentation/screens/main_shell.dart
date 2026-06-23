@@ -46,6 +46,7 @@ class _MainShellState extends State<MainShell>
   final _homeReloadNotifier = ValueNotifier<int>(0);
   final _journalReloadNotifier = ValueNotifier<int>(0);
   final _expenseReloadNotifier = ValueNotifier<int>(0);
+  final _expenseAddNotifier = ValueNotifier<int>(0);
   int _index = 0;
   int _unreadCount = 0;
   int _recordTabIndex = 0;
@@ -153,6 +154,7 @@ class _MainShellState extends State<MainShell>
     _homeReloadNotifier.dispose();
     _journalReloadNotifier.dispose();
     _expenseReloadNotifier.dispose();
+    _expenseAddNotifier.dispose();
     _countdownTimer?.cancel();
     _recordingStartupTimer?.cancel();
     _ampSub?.cancel();
@@ -177,7 +179,10 @@ class _MainShellState extends State<MainShell>
     final userKey = ValueKey(user?.id ?? 'anonymous');
     return [
       HomeScreen(key: userKey, reloadTrigger: _homeReloadNotifier),
-      ExpenseScreen(reloadTrigger: _expenseReloadNotifier),
+      ExpenseScreen(
+        reloadTrigger: _expenseReloadNotifier,
+        addTrigger: _expenseAddNotifier,
+      ),
       _RecordScreen(
         initialTab: _recordTabIndex,
         onTabChanged: (tab) {
@@ -833,6 +838,31 @@ class _MainShellState extends State<MainShell>
               right: 16,
               child: GestureDetector(
                 onTap: _showAddTaskDialog,
+                child: Container(
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: AppColors.accent,
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.accent.withValues(alpha: 0.35),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: const Icon(Icons.add, color: Colors.white, size: 30),
+                ),
+              ),
+            ),
+          // 记账页面：右下角“+”添加收支记录
+          if (_index == 1 && !_recording && !_processing)
+            Positioned(
+              bottom: bottom + 88,
+              right: 16,
+              child: GestureDetector(
+                onTap: () => _expenseAddNotifier.value++,
                 child: Container(
                   width: 56,
                   height: 56,

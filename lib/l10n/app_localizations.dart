@@ -1500,6 +1500,228 @@ abstract class AppLocalizations {
   /// **'Expires {date}'**
   String subscriptionExpiry(Object date);
 
+  /// No description provided for @expenseTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Expenses'**
+  String get expenseTitle;
+
+  /// No description provided for @expenseMonthExpense.
+  ///
+  /// In en, this message translates to:
+  /// **'Month Expense'**
+  String get expenseMonthExpense;
+
+  /// No description provided for @expenseMonthIncome.
+  ///
+  /// In en, this message translates to:
+  /// **'Month Income'**
+  String get expenseMonthIncome;
+
+  /// No description provided for @expenseDayExpense.
+  ///
+  /// In en, this message translates to:
+  /// **'Day Expense'**
+  String get expenseDayExpense;
+
+  /// No description provided for @expenseDayIncome.
+  ///
+  /// In en, this message translates to:
+  /// **'Day Income'**
+  String get expenseDayIncome;
+
+  /// No description provided for @expenseNoRecordsDay.
+  ///
+  /// In en, this message translates to:
+  /// **'No records this day'**
+  String get expenseNoRecordsDay;
+
+  /// No description provided for @expenseNoRecordsMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'No records this month'**
+  String get expenseNoRecordsMonth;
+
+  /// No description provided for @expenseAddRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Record'**
+  String get expenseAddRecord;
+
+  /// No description provided for @expenseEditRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Record'**
+  String get expenseEditRecord;
+
+  /// No description provided for @expenseRecordSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Record saved'**
+  String get expenseRecordSaved;
+
+  /// No description provided for @expenseRecordUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Record updated'**
+  String get expenseRecordUpdated;
+
+  /// No description provided for @expenseTypeExpense.
+  ///
+  /// In en, this message translates to:
+  /// **'Expense'**
+  String get expenseTypeExpense;
+
+  /// No description provided for @expenseTypeIncome.
+  ///
+  /// In en, this message translates to:
+  /// **'Income'**
+  String get expenseTypeIncome;
+
+  /// No description provided for @expenseAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount'**
+  String get expenseAmount;
+
+  /// No description provided for @expenseDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Description'**
+  String get expenseDescription;
+
+  /// No description provided for @expenseDescriptionHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Lunch, taxi, salary...'**
+  String get expenseDescriptionHint;
+
+  /// No description provided for @expenseNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes'**
+  String get expenseNotes;
+
+  /// No description provided for @expenseNotesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional details'**
+  String get expenseNotesHint;
+
+  /// No description provided for @expenseCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Category'**
+  String get expenseCategory;
+
+  /// No description provided for @expenseDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Date'**
+  String get expenseDate;
+
+  /// No description provided for @expenseSaveRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Record'**
+  String get expenseSaveRecord;
+
+  /// No description provided for @expenseSaveChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Changes'**
+  String get expenseSaveChanges;
+
+  /// No description provided for @expenseSelectCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Select Category'**
+  String get expenseSelectCategory;
+
+  /// No description provided for @expenseRecordsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} records'**
+  String expenseRecordsCount(Object count);
+
+  /// No description provided for @expenseInvalidAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid amount'**
+  String get expenseInvalidAmount;
+
+  /// No description provided for @expenseCategoryFood.
+  ///
+  /// In en, this message translates to:
+  /// **'Food'**
+  String get expenseCategoryFood;
+
+  /// No description provided for @expenseCategoryTransport.
+  ///
+  /// In en, this message translates to:
+  /// **'Transport'**
+  String get expenseCategoryTransport;
+
+  /// No description provided for @expenseCategoryShopping.
+  ///
+  /// In en, this message translates to:
+  /// **'Shopping'**
+  String get expenseCategoryShopping;
+
+  /// No description provided for @expenseCategoryHousing.
+  ///
+  /// In en, this message translates to:
+  /// **'Housing'**
+  String get expenseCategoryHousing;
+
+  /// No description provided for @expenseCategoryEntertainment.
+  ///
+  /// In en, this message translates to:
+  /// **'Entertainment'**
+  String get expenseCategoryEntertainment;
+
+  /// No description provided for @expenseCategoryHealth.
+  ///
+  /// In en, this message translates to:
+  /// **'Health'**
+  String get expenseCategoryHealth;
+
+  /// No description provided for @expenseCategoryEducation.
+  ///
+  /// In en, this message translates to:
+  /// **'Education'**
+  String get expenseCategoryEducation;
+
+  /// No description provided for @expenseCategoryTravel.
+  ///
+  /// In en, this message translates to:
+  /// **'Travel'**
+  String get expenseCategoryTravel;
+
+  /// No description provided for @expenseCategoryUtilities.
+  ///
+  /// In en, this message translates to:
+  /// **'Utilities'**
+  String get expenseCategoryUtilities;
+
+  /// No description provided for @expenseCategorySalary.
+  ///
+  /// In en, this message translates to:
+  /// **'Salary'**
+  String get expenseCategorySalary;
+
+  /// No description provided for @expenseCategoryInvestment.
+  ///
+  /// In en, this message translates to:
+  /// **'Investment'**
+  String get expenseCategoryInvestment;
+
+  /// No description provided for @expenseCategoryOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get expenseCategoryOther;
+
   /// No description provided for @journalTab.
   ///
   /// In en, this message translates to:

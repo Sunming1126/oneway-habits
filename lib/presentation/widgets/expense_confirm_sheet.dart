@@ -47,25 +47,26 @@ class ExpenseConfirmSheet extends StatefulWidget {
     VoidCallback? onSaved,
   }) async {
     return await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      barrierColor: Colors.black.withValues(alpha: 0.22),
-      isDismissible: false,
-      enableDrag: false,
-      builder: (_) => ExpenseConfirmSheet(
-        amount: amount,
-        currency: currency,
-        category: category,
-        description: description,
-        expenseDate: expenseDate,
-        isAsset: isAsset,
-        assetName: assetName,
-        assetValue: assetValue,
-        notes: notes,
-        onSaved: onSaved,
-      ),
-    ) ?? false;
+          context: context,
+          isScrollControlled: true,
+          backgroundColor: Colors.transparent,
+          barrierColor: Colors.black.withValues(alpha: 0.22),
+          isDismissible: false,
+          enableDrag: false,
+          builder: (_) => ExpenseConfirmSheet(
+            amount: amount,
+            currency: currency,
+            category: category,
+            description: description,
+            expenseDate: expenseDate,
+            isAsset: isAsset,
+            assetName: assetName,
+            assetValue: assetValue,
+            notes: notes,
+            onSaved: onSaved,
+          ),
+        ) ??
+        false;
   }
 
   @override
@@ -145,7 +146,9 @@ class _ExpenseConfirmSheetState extends State<ExpenseConfirmSheet> {
       tags: [],
     );
 
-    debugPrint('[ExpenseConfirmSheet] _save called, userId=$userId, amount=$_amount, category=$_category');
+    debugPrint(
+      '[ExpenseConfirmSheet] _save called, userId=$userId, amount=$_amount, category=$_category',
+    );
 
     // Save to local DB first
     debugPrint('[ExpenseConfirmSheet] Saving to local DB...');
@@ -189,7 +192,12 @@ class _ExpenseConfirmSheetState extends State<ExpenseConfirmSheet> {
   void _showCategoryPicker() {
     final categories = [
       ('food', 'Food & Dining', Icons.restaurant, const Color(0xFFFF9500)),
-      ('transport', 'Transportation', Icons.directions_car, const Color(0xFF007AFF)),
+      (
+        'transport',
+        'Transportation',
+        Icons.directions_car,
+        const Color(0xFF007AFF),
+      ),
       ('shopping', 'Shopping', Icons.shopping_bag, const Color(0xFFFF2D55)),
       ('housing', 'Housing', Icons.home, const Color(0xFF34C759)),
       ('entertain', 'Entertainment', Icons.movie, const Color(0xFFAF52DE)),
@@ -197,7 +205,12 @@ class _ExpenseConfirmSheetState extends State<ExpenseConfirmSheet> {
       ('education', 'Education', Icons.school, const Color(0xFF5856D6)),
       ('travel', 'Travel', Icons.flight, const Color(0xFF00C7BE)),
       ('utilities', 'Utilities', Icons.bolt, const Color(0xFFFFCC00)),
-      ('salary', 'Salary/Income', Icons.account_balance_wallet, const Color(0xFF30D158)),
+      (
+        'salary',
+        'Salary/Income',
+        Icons.account_balance_wallet,
+        const Color(0xFF30D158),
+      ),
       ('investment', 'Investment', Icons.trending_up, const Color(0xFF0A84FF)),
       ('other', 'Other', Icons.more_horiz, const Color(0xFF8E8E93)),
     ];
@@ -211,17 +224,25 @@ class _ExpenseConfirmSheetState extends State<ExpenseConfirmSheet> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-              child: Text('Select Category',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.fg)),
+              child: Text(
+                'Select Category',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.fg,
+                ),
+              ),
             ),
-            ...categories.map((c) => ListTile(
-                  leading: Icon(c.$3, color: c.$4),
-                  title: Text(c.$2),
-                  onTap: () {
-                    setState(() => _category = c.$1);
-                    Navigator.pop(ctx);
-                  },
-                )),
+            ...categories.map(
+              (c) => ListTile(
+                leading: Icon(c.$3, color: c.$4),
+                title: Text(c.$2),
+                onTap: () {
+                  setState(() => _category = c.$1);
+                  Navigator.pop(ctx);
+                },
+              ),
+            ),
             const SizedBox(height: 8),
           ],
         ),
@@ -250,7 +271,8 @@ class _ExpenseConfirmSheetState extends State<ExpenseConfirmSheet> {
           children: [
             Center(
               child: Container(
-                width: 40, height: 4,
+                width: 40,
+                height: 4,
                 decoration: BoxDecoration(
                   color: AppColors.border,
                   borderRadius: BorderRadius.circular(2),
@@ -260,18 +282,31 @@ class _ExpenseConfirmSheetState extends State<ExpenseConfirmSheet> {
             const SizedBox(height: 14),
             Row(
               children: [
-                Icon(Icons.receipt_long, size: 18, color: isIncome ? AppColors.accentGreen : AppColors.accentOrange),
+                Icon(
+                  Icons.receipt_long,
+                  size: 18,
+                  color: isIncome
+                      ? AppColors.accentGreen
+                      : AppColors.accentOrange,
+                ),
                 const SizedBox(width: 6),
                 Text(
                   isIncome ? 'Income Recorded' : 'Expense Recorded',
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.fg),
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.fg,
+                  ),
                 ),
                 const Spacer(),
                 Text(
                   '${_remaining}s',
                   style: TextStyle(
-                    fontSize: 12, fontWeight: FontWeight.w600,
-                    color: _remaining <= 10 ? AppColors.accentRed : AppColors.muted,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: _remaining <= 10
+                        ? AppColors.accentRed
+                        : AppColors.muted,
                   ),
                 ),
               ],
@@ -294,10 +329,16 @@ class _ExpenseConfirmSheetState extends State<ExpenseConfirmSheet> {
               width: double.infinity,
               padding: const EdgeInsets.symmetric(vertical: 16),
               decoration: BoxDecoration(
-                color: (isIncome ? AppColors.accentGreen : AppColors.accentOrange).withValues(alpha: 0.08),
+                color:
+                    (isIncome ? AppColors.accentGreen : AppColors.accentOrange)
+                        .withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                  color: (isIncome ? AppColors.accentGreen : AppColors.accentOrange).withValues(alpha: 0.2),
+                  color:
+                      (isIncome
+                              ? AppColors.accentGreen
+                              : AppColors.accentOrange)
+                          .withValues(alpha: 0.2),
                 ),
               ),
               child: Column(
@@ -307,7 +348,9 @@ class _ExpenseConfirmSheetState extends State<ExpenseConfirmSheet> {
                     style: TextStyle(
                       fontSize: 36,
                       fontWeight: FontWeight.w800,
-                      color: isIncome ? AppColors.accentGreen : AppColors.accentOrange,
+                      color: isIncome
+                          ? AppColors.accentGreen
+                          : AppColors.accentOrange,
                       letterSpacing: -1,
                     ),
                   ),
@@ -330,22 +373,36 @@ class _ExpenseConfirmSheetState extends State<ExpenseConfirmSheet> {
             GestureDetector(
               onTap: _showCategoryPicker,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 12,
+                ),
                 decoration: BoxDecoration(
                   color: AppColors.surface,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Row(
                   children: [
-                    Icon(Icons.category_outlined, size: 18, color: AppColors.muted),
+                    Icon(
+                      Icons.category_outlined,
+                      size: 18,
+                      color: AppColors.muted,
+                    ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
                         _getCategoryName(_category),
-                        style: const TextStyle(fontSize: 14, color: AppColors.fg),
+                        style: const TextStyle(
+                          fontSize: 14,
+                          color: AppColors.fg,
+                        ),
                       ),
                     ),
-                    const Icon(Icons.chevron_right, size: 18, color: AppColors.muted),
+                    const Icon(
+                      Icons.chevron_right,
+                      size: 18,
+                      color: AppColors.muted,
+                    ),
                   ],
                 ),
               ),
@@ -355,22 +412,36 @@ class _ExpenseConfirmSheetState extends State<ExpenseConfirmSheet> {
             GestureDetector(
               onTap: _pickDate,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 12,
+                ),
                 decoration: BoxDecoration(
                   color: AppColors.surface,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Row(
                   children: [
-                    Icon(Icons.calendar_today, size: 18, color: AppColors.muted),
+                    Icon(
+                      Icons.calendar_today,
+                      size: 18,
+                      color: AppColors.muted,
+                    ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
                         '${_expenseDate.year}-${_expenseDate.month.toString().padLeft(2, '0')}-${_expenseDate.day.toString().padLeft(2, '0')}',
-                        style: const TextStyle(fontSize: 14, color: AppColors.fg),
+                        style: const TextStyle(
+                          fontSize: 14,
+                          color: AppColors.fg,
+                        ),
                       ),
                     ),
-                    const Icon(Icons.chevron_right, size: 18, color: AppColors.muted),
+                    const Icon(
+                      Icons.chevron_right,
+                      size: 18,
+                      color: AppColors.muted,
+                    ),
                   ],
                 ),
               ),
@@ -392,7 +463,9 @@ class _ExpenseConfirmSheetState extends State<ExpenseConfirmSheet> {
                       _description.isNotEmpty ? _description : 'No description',
                       style: TextStyle(
                         fontSize: 14,
-                        color: _description.isNotEmpty ? AppColors.fg : AppColors.muted,
+                        color: _description.isNotEmpty
+                            ? AppColors.fg
+                            : AppColors.muted,
                       ),
                     ),
                   ),
@@ -412,9 +485,14 @@ class _ExpenseConfirmSheetState extends State<ExpenseConfirmSheet> {
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       side: const BorderSide(color: AppColors.border),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
                     ),
-                    child: const Text('Discard', style: TextStyle(color: AppColors.fg)),
+                    child: const Text(
+                      'Discard',
+                      style: TextStyle(color: AppColors.fg),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -423,12 +501,19 @@ class _ExpenseConfirmSheetState extends State<ExpenseConfirmSheet> {
                   child: ElevatedButton(
                     onPressed: _save,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: isIncome ? AppColors.accentGreen : AppColors.accentOrange,
+                      backgroundColor: isIncome
+                          ? AppColors.accentGreen
+                          : AppColors.accentOrange,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
                     ),
-                    child: const Text('Save', style: TextStyle(fontWeight: FontWeight.w700)),
+                    child: const Text(
+                      'Save',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
                   ),
                 ),
               ],
@@ -454,7 +539,10 @@ class _ExpenseConfirmSheetState extends State<ExpenseConfirmSheet> {
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
           FilledButton(
             onPressed: () {
               final v = double.tryParse(ctrl.text);

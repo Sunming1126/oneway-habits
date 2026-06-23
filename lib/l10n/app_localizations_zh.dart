@@ -792,6 +792,119 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get expenseTitle => '记账';
+
+  @override
+  String get expenseMonthExpense => '本月支出';
+
+  @override
+  String get expenseMonthIncome => '本月收入';
+
+  @override
+  String get expenseDayExpense => '当天支出';
+
+  @override
+  String get expenseDayIncome => '当天收入';
+
+  @override
+  String get expenseNoRecordsDay => '这天暂无记录';
+
+  @override
+  String get expenseNoRecordsMonth => '本月暂无记录';
+
+  @override
+  String get expenseAddRecord => '添加记账';
+
+  @override
+  String get expenseEditRecord => '编辑记账';
+
+  @override
+  String get expenseRecordSaved => '记账已保存';
+
+  @override
+  String get expenseRecordUpdated => '记账已更新';
+
+  @override
+  String get expenseTypeExpense => '支出';
+
+  @override
+  String get expenseTypeIncome => '收入';
+
+  @override
+  String get expenseAmount => '金额';
+
+  @override
+  String get expenseDescription => '描述';
+
+  @override
+  String get expenseDescriptionHint => '例如：午餐、打车费、工资';
+
+  @override
+  String get expenseNotes => '备注';
+
+  @override
+  String get expenseNotesHint => '补充说明，可不填';
+
+  @override
+  String get expenseCategory => '分类';
+
+  @override
+  String get expenseDate => '日期';
+
+  @override
+  String get expenseSaveRecord => '保存记账';
+
+  @override
+  String get expenseSaveChanges => '保存修改';
+
+  @override
+  String get expenseSelectCategory => '选择分类';
+
+  @override
+  String expenseRecordsCount(Object count) {
+    return '$count 条记录';
+  }
+
+  @override
+  String get expenseInvalidAmount => '请输入有效金额';
+
+  @override
+  String get expenseCategoryFood => '餐饮';
+
+  @override
+  String get expenseCategoryTransport => '交通';
+
+  @override
+  String get expenseCategoryShopping => '购物';
+
+  @override
+  String get expenseCategoryHousing => '住房';
+
+  @override
+  String get expenseCategoryEntertainment => '娱乐';
+
+  @override
+  String get expenseCategoryHealth => '医疗';
+
+  @override
+  String get expenseCategoryEducation => '教育';
+
+  @override
+  String get expenseCategoryTravel => '旅行';
+
+  @override
+  String get expenseCategoryUtilities => '水电';
+
+  @override
+  String get expenseCategorySalary => '工资';
+
+  @override
+  String get expenseCategoryInvestment => '投资';
+
+  @override
+  String get expenseCategoryOther => '其他';
+
+  @override
   String get journalTab => '全部';
 
   @override
