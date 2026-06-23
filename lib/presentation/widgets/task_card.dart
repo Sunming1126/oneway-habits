@@ -78,7 +78,14 @@ class _TaskCardState extends State<TaskCard>
   @override
   Widget build(BuildContext context) {
     final task = widget.task;
-    final dueLabel = TaskFormat.dueDateLabel(context.l10n, task);
+    final dueDate = task.dueDate;
+    final dueLabel = dueDate != null && TaskFormat.hasSpecificDueTime(task)
+        ? TaskFormat.dayPeriodTimeLabel(context.l10n, dueDate)
+        : '';
+    final hasMeta =
+        dueLabel.isNotEmpty ||
+        task.groupName != null ||
+        task.messages.isNotEmpty;
     return GestureDetector(
       onTap: widget.onTap,
       child: GlassContainer(
@@ -121,11 +128,12 @@ class _TaskCardState extends State<TaskCard>
                           boxShadow: progress > 0.5
                               ? [
                                   BoxShadow(
-                                    color: AppColors.accent
-                                        .withValues(alpha: 0.35 * progress),
+                                    color: AppColors.accent.withValues(
+                                      alpha: 0.35 * progress,
+                                    ),
                                     blurRadius: 10,
                                     offset: const Offset(0, 3),
-                                  )
+                                  ),
                                 ]
                               : null,
                         ),
@@ -133,8 +141,11 @@ class _TaskCardState extends State<TaskCard>
                           opacity: _checkOpacity,
                           child: ScaleTransition(
                             scale: _checkScale,
-                            child: const Icon(Icons.check_rounded,
-                                size: 15, color: Colors.white),
+                            child: const Icon(
+                              Icons.check_rounded,
+                              size: 15,
+                              color: Colors.white,
+                            ),
                           ),
                         ),
                       );
@@ -154,9 +165,7 @@ class _TaskCardState extends State<TaskCard>
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w500,
-                      color: task.isDone
-                          ? AppColors.muted
-                          : AppColors.fg,
+                      color: task.isDone ? AppColors.muted : AppColors.fg,
                       decoration: task.isDone
                           ? TextDecoration.lineThrough
                           : TextDecoration.none,
@@ -165,63 +174,71 @@ class _TaskCardState extends State<TaskCard>
                     ),
                     child: Text(task.title, maxLines: 2),
                   ),
-                  const SizedBox(height: 3),
-                  Row(
-                    children: [
-                      if (dueLabel.isNotEmpty) ...[
-                        Text(
-                          dueLabel,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: task.isOverdue
-                                ? AppColors.accentRed
-                                : AppColors.muted,
-                            fontWeight: task.isOverdue
-                                ? FontWeight.w600
-                                : FontWeight.normal,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Text('·',
+                  if (hasMeta) ...[
+                    const SizedBox(height: 3),
+                    Row(
+                      children: [
+                        if (dueLabel.isNotEmpty) ...[
+                          Text(
+                            dueLabel,
                             style: TextStyle(
-                                color: AppColors.muted
-                                    .withValues(alpha: 0.5))),
-                        const SizedBox(width: 6),
-                      ],
-                      if (task.groupName != null) ...[
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 7, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: task.groupColor.withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            task.groupName!,
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: task.groupColor,
-                              fontWeight: FontWeight.w600,
-                              letterSpacing: 0.1,
+                              fontSize: 12,
+                              color: AppColors.accentRed,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
-                        ),
-                      ],
-                      if (task.messages.isNotEmpty) ...[
-                        const SizedBox(width: 6),
-                        Icon(Icons.chat_bubble_outline_rounded,
+                          if (task.groupName != null ||
+                              task.messages.isNotEmpty) ...[
+                            const SizedBox(width: 6),
+                            Text(
+                              '·',
+                              style: TextStyle(
+                                color: AppColors.muted.withValues(alpha: 0.5),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                          ],
+                        ],
+                        if (task.groupName != null) ...[
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: task.groupColor.withValues(alpha: 0.15),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              task.groupName!,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: task.groupColor,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: 0.1,
+                              ),
+                            ),
+                          ),
+                        ],
+                        if (task.messages.isNotEmpty) ...[
+                          const SizedBox(width: 6),
+                          Icon(
+                            Icons.chat_bubble_outline_rounded,
                             size: 11,
-                            color: AppColors.muted.withValues(alpha: 0.7)),
-                        const SizedBox(width: 3),
-                        Text(
-                          '${task.messages.length}',
-                          style: TextStyle(
+                            color: AppColors.muted.withValues(alpha: 0.7),
+                          ),
+                          const SizedBox(width: 3),
+                          Text(
+                            '${task.messages.length}',
+                            style: TextStyle(
                               fontSize: 11,
-                              color: AppColors.muted.withValues(alpha: 0.7)),
-                        ),
+                              color: AppColors.muted.withValues(alpha: 0.7),
+                            ),
+                          ),
+                        ],
                       ],
-                    ],
-                  ),
+                    ),
+                  ],
                 ],
               ),
             ),

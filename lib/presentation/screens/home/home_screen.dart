@@ -24,6 +24,8 @@ enum _ViewMode { list, schedule }
 
 enum _HomeTab { habits, tasks }
 
+enum _TaskTimeSection { noTime, morning, afternoon }
+
 class HomeScreen extends StatefulWidget {
   final ValueNotifier<int>? reloadTrigger;
   final void Function(bool isTasksTab)? onSubTabChanged;
@@ -1519,6 +1521,13 @@ class _AppBarState extends State<_AppBar> with SingleTickerProviderStateMixin {
 
   void _onDragEnd(DragEndDetails _) => _dragAccum = 0;
 
+  String _emptyTaskSummary(String locale) {
+    if (locale.startsWith('zh')) return '暂无待办';
+    if (locale.startsWith('ja')) return '予定なし';
+    if (locale.startsWith('es')) return 'Sin tareas';
+    return 'No tasks';
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -1526,6 +1535,10 @@ class _AppBarState extends State<_AppBar> with SingleTickerProviderStateMixin {
     final today = _dayOnly(DateTime.now());
     final rows = _calendarRows(_displayMonth);
     final weekRowIndex = _weekRowIndex(rows, selectedDate);
+    final dateText = TaskFormat.dateLabel(l10n, selectedDate, today);
+    final statusText = widget.totalCount > 0
+        ? l10n.doneProgress(widget.doneCount, widget.totalCount)
+        : _emptyTaskSummary(l10n.localeName);
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
@@ -1534,155 +1547,159 @@ class _AppBarState extends State<_AppBar> with SingleTickerProviderStateMixin {
         14,
         8,
       ),
-      child: GestureDetector(
-        onVerticalDragUpdate: _onDragUpdate,
-        onVerticalDragEnd: _onDragEnd,
-        child: Container(
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.93),
-            borderRadius: BorderRadius.circular(22),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.07),
-                blurRadius: 18,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 10, 8, 4),
-                child: Row(
-                  children: [
-                    GestureDetector(
-                      onTap: widget.onPickDate,
-                      behavior: HitTestBehavior.opaque,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            _formatYearMonth(_displayMonth),
-                            style: const TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.fg,
-                            ),
-                          ),
-                          const SizedBox(width: 3),
-                          const Icon(
-                            Icons.keyboard_arrow_down_rounded,
-                            size: 18,
-                            color: AppColors.muted,
-                          ),
-                        ],
-                      ),
-                    ),
-                    const Spacer(),
-                    if (widget.showViewToggle &&
-                        widget.viewMode == _ViewMode.list &&
-                        widget.totalCount > 0) ...[
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.accent.withValues(alpha: 0.09),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Text(
-                          l10n.doneProgress(
-                            widget.doneCount,
-                            widget.totalCount,
-                          ),
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.accent.withValues(alpha: 0.85),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 2),
-                    ],
-                    if (!widget.isToday)
-                      _CalendarTextButton(
-                        label: l10n.today,
-                        onTap: widget.onGoToday,
-                      ),
-                    if (widget.showViewToggle)
-                      _CalendarIconButton(
-                        icon: widget.viewMode == _ViewMode.schedule
-                            ? Icons.view_list_rounded
-                            : Icons.calendar_view_week_rounded,
-                        color: widget.viewMode == _ViewMode.schedule
-                            ? AppColors.accent
-                            : AppColors.muted,
-                        onTap: widget.onToggleView,
-                      ),
-                    if (_monthMode)
-                      Row(
-                        children: [
-                          _CalendarIconButton(
-                            icon: Icons.chevron_left_rounded,
-                            onTap: () => _shiftMonth(-1),
-                          ),
-                          _CalendarIconButton(
-                            icon: Icons.chevron_right_rounded,
-                            onTap: () => _shiftMonth(1),
-                          ),
-                        ],
-                      ),
-                    _CalendarIconButton(
-                      icon: _monthMode
-                          ? Icons.keyboard_arrow_up_rounded
-                          : Icons.keyboard_arrow_down_rounded,
-                      onTap: _toggleCalendarMode,
-                    ),
-                  ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l10n.navToday,
+                  style: const TextStyle(
+                    fontSize: 30,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.fg,
+                  ),
                 ),
+                const SizedBox(height: 3),
+                Text(
+                  '$dateText · $statusText',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.muted.withValues(alpha: 0.82),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          GestureDetector(
+            onVerticalDragUpdate: _onDragUpdate,
+            onVerticalDragEnd: _onDragEnd,
+            child: Container(
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.93),
+                borderRadius: BorderRadius.circular(22),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.07),
+                    blurRadius: 18,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
               ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                child: Row(
-                  children: TaskFormat.weekdayShort(l10n)
-                      .map(
-                        (label) => Expanded(
-                          child: Center(
-                            child: Text(
-                              label,
-                              style: const TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w500,
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 8, 4),
+                    child: Row(
+                      children: [
+                        GestureDetector(
+                          onTap: widget.onPickDate,
+                          behavior: HitTestBehavior.opaque,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                _formatYearMonth(_displayMonth),
+                                style: const TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.fg,
+                                ),
+                              ),
+                              const SizedBox(width: 3),
+                              const Icon(
+                                Icons.keyboard_arrow_down_rounded,
+                                size: 18,
                                 color: AppColors.muted,
                               ),
-                            ),
+                            ],
                           ),
                         ),
-                      )
-                      .toList(),
-                ),
+                        const Spacer(),
+                        if (!widget.isToday)
+                          _CalendarTextButton(
+                            label: l10n.today,
+                            onTap: widget.onGoToday,
+                          ),
+                        if (widget.showViewToggle)
+                          _CalendarIconButton(
+                            icon: widget.viewMode == _ViewMode.schedule
+                                ? Icons.view_list_rounded
+                                : Icons.calendar_view_week_rounded,
+                            color: widget.viewMode == _ViewMode.schedule
+                                ? AppColors.accent
+                                : AppColors.muted,
+                            onTap: widget.onToggleView,
+                          ),
+                        if (_monthMode)
+                          Row(
+                            children: [
+                              _CalendarIconButton(
+                                icon: Icons.chevron_left_rounded,
+                                onTap: () => _shiftMonth(-1),
+                              ),
+                              _CalendarIconButton(
+                                icon: Icons.chevron_right_rounded,
+                                onTap: () => _shiftMonth(1),
+                              ),
+                            ],
+                          ),
+                        _CalendarIconButton(
+                          icon: _monthMode
+                              ? Icons.keyboard_arrow_up_rounded
+                              : Icons.keyboard_arrow_down_rounded,
+                          onTap: _toggleCalendarMode,
+                        ),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: Row(
+                      children: TaskFormat.weekdayShort(l10n)
+                          .map(
+                            (label) => Expanded(
+                              child: Center(
+                                child: Text(
+                                  label,
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w500,
+                                    color: AppColors.muted,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          )
+                          .toList(),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  _TaskCalendarGrid(
+                    expandAnim: _expandAnim,
+                    displayMonth: _displayMonth,
+                    selectedDate: selectedDate,
+                    today: today,
+                    statusMap: _taskStatusByDate,
+                    rows: rows,
+                    weekRowIndex: weekRowIndex,
+                    onSelectDate: (date) {
+                      setState(() {
+                        _displayMonth = DateTime(date.year, date.month);
+                      });
+                      widget.onDateSelected(date);
+                    },
+                  ),
+                  const SizedBox(height: 6),
+                ],
               ),
-              const SizedBox(height: 2),
-              _TaskCalendarGrid(
-                expandAnim: _expandAnim,
-                displayMonth: _displayMonth,
-                selectedDate: selectedDate,
-                today: today,
-                statusMap: _taskStatusByDate,
-                rows: rows,
-                weekRowIndex: weekRowIndex,
-                onSelectDate: (date) {
-                  setState(() {
-                    _displayMonth = DateTime(date.year, date.month);
-                  });
-                  widget.onDateSelected(date);
-                },
-              ),
-              const SizedBox(height: 6),
-            ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -1932,50 +1949,180 @@ class _TaskList extends StatelessWidget {
     required this.onDelete,
   });
 
+  _TaskTimeSection _sectionFor(TaskModel task) {
+    final dueDate = task.dueDate;
+    if (dueDate == null || !TaskFormat.hasSpecificDueTime(task)) {
+      return _TaskTimeSection.noTime;
+    }
+    return TaskFormat.isMorning(dueDate)
+        ? _TaskTimeSection.morning
+        : _TaskTimeSection.afternoon;
+  }
+
+  List<TaskModel> _sectionTasks(_TaskTimeSection section) {
+    final list = tasks.where((task) => _sectionFor(task) == section).toList();
+    list.sort((a, b) {
+      if (section == _TaskTimeSection.noTime) {
+        return b.createdAt.compareTo(a.createdAt);
+      }
+      final aDate = a.dueDate;
+      final bDate = b.dueDate;
+      if (aDate == null && bDate == null) return 0;
+      if (aDate == null) return 1;
+      if (bDate == null) return -1;
+      return aDate.compareTo(bDate);
+    });
+    return list;
+  }
+
+  String _sectionLabel(BuildContext context, _TaskTimeSection section) {
+    final locale = context.l10n.localeName;
+    switch (section) {
+      case _TaskTimeSection.noTime:
+        if (locale.startsWith('zh')) return '未设时间';
+        if (locale.startsWith('ja')) return '時間未設定';
+        if (locale.startsWith('es')) return 'Sin hora';
+        return 'No time';
+      case _TaskTimeSection.morning:
+        if (locale.startsWith('zh')) return '上午';
+        if (locale.startsWith('ja')) return '午前';
+        if (locale.startsWith('es')) return 'Mañana';
+        return 'Morning';
+      case _TaskTimeSection.afternoon:
+        if (locale.startsWith('zh')) return '下午';
+        if (locale.startsWith('ja')) return '午後';
+        if (locale.startsWith('es')) return 'Tarde';
+        return 'Afternoon';
+    }
+  }
+
+  String _sectionCountLabel(BuildContext context, int count) {
+    final locale = context.l10n.localeName;
+    if (locale.startsWith('zh')) return '$count项';
+    if (locale.startsWith('ja')) return '$count件';
+    if (locale.startsWith('es')) {
+      return count == 1 ? '1 elemento' : '$count elementos';
+    }
+    return count == 1 ? '1 item' : '$count items';
+  }
+
   @override
   Widget build(BuildContext context) {
+    const sectionOrder = [
+      _TaskTimeSection.noTime,
+      _TaskTimeSection.morning,
+      _TaskTimeSection.afternoon,
+    ];
+    final sections = <Widget>[];
+    for (final section in sectionOrder) {
+      final sectionTasks = _sectionTasks(section);
+      if (sectionTasks.isEmpty) continue;
+      sections.add(
+        _TaskSection(
+          title: _sectionLabel(context, section),
+          countLabel: _sectionCountLabel(context, sectionTasks.length),
+          tasks: sectionTasks,
+          onTap: onTap,
+          onToggle: onToggle,
+          onDelete: onDelete,
+        ),
+      );
+    }
+
     return SliverPadding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      sliver: SliverList(
-        delegate: SliverChildBuilderDelegate((ctx, i) {
-          final t = tasks[i];
-          return Dismissible(
-            key: Key(t.id),
-            direction: DismissDirection.endToStart,
-            confirmDismiss: (_) async => true,
-            onDismissed: (_) => onDelete(t),
-            background: Container(
-              margin: const EdgeInsets.only(bottom: 10),
-              decoration: BoxDecoration(
-                color: AppColors.accentRed,
-                borderRadius: BorderRadius.circular(18),
-              ),
-              alignment: Alignment.centerRight,
-              padding: const EdgeInsets.only(right: 22),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(
-                    Icons.delete_outline,
-                    color: Colors.white,
-                    size: 22,
+      sliver: SliverList(delegate: SliverChildListDelegate(sections)),
+    );
+  }
+}
+
+class _TaskSection extends StatelessWidget {
+  final String title;
+  final String countLabel;
+  final List<TaskModel> tasks;
+  final void Function(TaskModel) onTap;
+  final void Function(TaskModel) onToggle;
+  final void Function(TaskModel) onDelete;
+
+  const _TaskSection({
+    required this.title,
+    required this.countLabel,
+    required this.tasks,
+    required this.onTap,
+    required this.onToggle,
+    required this.onDelete,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 10, bottom: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(2, 0, 2, 8),
+            child: Row(
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.fg,
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    context.l10n.delete,
-                    style: const TextStyle(color: Colors.white, fontSize: 10),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  countLabel,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.muted.withValues(alpha: 0.75),
                   ),
-                ],
+                ),
+              ],
+            ),
+          ),
+          ...tasks.map((task) {
+            return Dismissible(
+              key: Key(task.id),
+              direction: DismissDirection.endToStart,
+              confirmDismiss: (_) async => true,
+              onDismissed: (_) => onDelete(task),
+              background: Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                decoration: BoxDecoration(
+                  color: AppColors.accentRed,
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                alignment: Alignment.centerRight,
+                padding: const EdgeInsets.only(right: 22),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(
+                      Icons.delete_outline,
+                      color: Colors.white,
+                      size: 22,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      context.l10n.delete,
+                      style: const TextStyle(color: Colors.white, fontSize: 10),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            child: TaskCard(
-              key: ValueKey(t.id),
-              task: t,
-              onTap: () => onTap(t),
-              onToggle: () => onToggle(t),
-            ),
-          );
-        }, childCount: tasks.length),
+              child: TaskCard(
+                key: ValueKey(task.id),
+                task: task,
+                onTap: () => onTap(task),
+                onToggle: () => onToggle(task),
+              ),
+            );
+          }),
+        ],
       ),
     );
   }
