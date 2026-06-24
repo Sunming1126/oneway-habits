@@ -136,18 +136,24 @@ class NotificationService {
       final tasks = await DatabaseService.instance
           .getPendingTasksWithReminders();
       for (final task in tasks) {
-        final reminderTime = task.dueDate!.subtract(
+        final dueDate = task.dueDate!;
+        var effectiveAhead = _reminderMinutes;
+        var reminderTime = dueDate.subtract(
           Duration(minutes: _reminderMinutes),
         );
-        final key = '${task.id}_$_reminderMinutes';
+        if (reminderTime.isBefore(now) && dueDate.isAfter(now)) {
+          reminderTime = dueDate;
+          effectiveAhead = 0;
+        }
+        final key = '${task.id}_$effectiveAhead';
         // Fire if we are within a [-30s, +90s] window of the reminder time
         final diffSecs = now.difference(reminderTime).inSeconds;
         if (diffSecs >= -30 && diffSecs <= 90 && !_firedKeys.contains(key)) {
           _firedKeys.add(key);
           final l10n = appL10n();
-          final label = _reminderMinutes >= 60
-              ? l10n.reminderAheadHours(_reminderMinutes ~/ 60)
-              : l10n.reminderAheadMinutes(_reminderMinutes);
+          final label = effectiveAhead >= 60
+              ? l10n.reminderAheadHours(effectiveAhead ~/ 60)
+              : l10n.reminderAheadMinutes(effectiveAhead);
           await _showReminderNow(task.id, task.title, label);
         }
       }
@@ -259,19 +265,24 @@ class NotificationService {
     int? advanceMinutes,
   }) async {
     if (!_ready || !_reminderEnabled) return;
-    final ahead = advanceMinutes ?? _reminderMinutes;
-    final scheduledLocal = dueDate.subtract(Duration(minutes: ahead));
-    // Skip if the reminder time is already in the past
-    if (scheduledLocal.isBefore(DateTime.now())) return;
+    final now = DateTime.now();
+    var effectiveAhead = advanceMinutes ?? _reminderMinutes;
+    var scheduledLocal = dueDate.subtract(Duration(minutes: effectiveAhead));
+    // If the configured advance window is already missed, still remind at due time.
+    if (scheduledLocal.isBefore(now)) {
+      if (dueDate.isBefore(now)) return;
+      scheduledLocal = dueDate;
+      effectiveAhead = 0;
+    }
 
     // Convert local → UTC for zonedSchedule
     final scheduledUtc = tz.TZDateTime.from(scheduledLocal.toUtc(), tz.UTC);
 
     final l10n = appL10n();
     final notifId = _notifIdForTask(taskId);
-    final aheadLabel = ahead >= 60
-        ? l10n.reminderAheadHours(ahead ~/ 60)
-        : l10n.reminderAheadMinutes(ahead);
+    final aheadLabel = effectiveAhead >= 60
+        ? l10n.reminderAheadHours(effectiveAhead ~/ 60)
+        : l10n.reminderAheadMinutes(effectiveAhead);
 
     final details = NotificationDetails(
       android: AndroidNotificationDetails(

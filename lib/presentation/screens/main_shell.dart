@@ -4,7 +4,6 @@ import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import '../../core/constants/app_colors.dart';
@@ -73,33 +72,6 @@ class _MainShellState extends State<MainShell>
   Timer? _countdownTimer;
   Timer? _recordingStartupTimer;
   int _recordingToken = 0;
-  // 音量条动画数据
-  final List<_VoiceBar> _bars = List.generate(21, (i) {
-    const ratios = [
-      0.2,
-      0.3,
-      0.4,
-      0.5,
-      0.6,
-      0.7,
-      0.5,
-      0.3,
-      0.5,
-      0.8,
-      1.0,
-      0.8,
-      0.5,
-      0.3,
-      0.5,
-      0.7,
-      0.6,
-      0.5,
-      0.4,
-      0.3,
-      0.2,
-    ];
-    return _VoiceBar(ratio: ratios[i.clamp(0, ratios.length - 1)]);
-  });
 
   static const _quickRecordChannel = MethodChannel(
     'com.screenremind/quick_record',
@@ -253,16 +225,17 @@ class _MainShellState extends State<MainShell>
       _startingRecording = false;
       _ampSub = s.amplitude.listen((v) {
         if (mounted) {
-          setState(() {
-            _amp = v;
-            for (final b in _bars) {
-              b.update(v);
-            }
-          });
+          setState(() => _amp = v);
         }
       });
       _textSub = s.partialText.listen((v) {
         if (!mounted) return;
+        if (_stoppingRecording) {
+          if (v != '[processing]') {
+            setState(() => _recText = v);
+          }
+          return;
+        }
         if (v == '[processing]') {
           setState(() => _processing = true);
         } else {
@@ -414,7 +387,11 @@ class _MainShellState extends State<MainShell>
       return;
     }
 
-    setState(() => _processing = true);
+    setState(() {
+      _processing = true;
+      _isCancelZone = false;
+      _amp = 0.2;
+    });
     try {
       final transcript = await _session!.stop().timeout(
         const Duration(seconds: 12),
@@ -641,9 +618,6 @@ class _MainShellState extends State<MainShell>
       _recSeconds = 0;
       _recordingEndedAt = null;
       _session = null;
-      for (final b in _bars) {
-        b.reset();
-      }
     });
   }
 
@@ -663,13 +637,13 @@ class _MainShellState extends State<MainShell>
         children: [
           const _AppBackground(),
           IndexedStack(index: _index, children: _buildScreens()),
-          if (_recording) _buildRecordOverlay(),
           _DraggableLiquidActionButton(
             visible: _index <= 2 && !_recording && !_processing,
             onTap: _handleQuickActionTap,
           ),
           // 悬浮毛玻璃导航栏
           _buildFloatingNav(context, l10n, bottom),
+          if (_recording) _buildRecordOverlay(),
         ],
       ),
     );
@@ -737,6 +711,7 @@ class _MainShellState extends State<MainShell>
             const SizedBox(width: 12),
             _MicFab(
               visible: !_processing || _recording || _startingRecording,
+              enabled: !_stoppingRecording && !_processing,
               onMicStart: _startRecording,
               onMicDrag: _onMicDrag,
               onMicEnd: () {
@@ -757,270 +732,68 @@ class _MainShellState extends State<MainShell>
   Widget _buildRecordOverlay() {
     final l10n = context.l10n;
     final remain = _maxRecordSeconds - _recSeconds;
-    final showCountdown = remain <= 10 && !_processing;
+    final isFinalizing =
+        (_processing || _stoppingRecording) && _recError == null;
+    final showCountdown = remain <= 10 && !isFinalizing;
     final bottom = MediaQuery.of(context).padding.bottom;
+    final text = isFinalizing
+        ? '正在理解你的语音...'
+        : _recError != null
+        ? _recError!
+        : (_recText.isEmpty || _recText == '[processing]')
+        ? (_isCancelZone ? '松开立刻取消本次记录' : '正在听，松开后自动识别')
+        : _recText;
 
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: Stack(
         children: [
-          // 极简微弱磨砂暗色模态蒙版，保留主屏幕视感
           GestureDetector(
             onTap: () {
               if (_recError != null) {
                 _dismissError();
               } else if (_recording && !_processing) {
-                _finishRecording(); // 点击气泡外任意空白即快捷分析并生成内容
+                _finishRecording();
               }
             },
             behavior: HitTestBehavior.opaque,
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 180),
               color: _isCancelZone
-                  ? AppColors.accentRed.withValues(alpha: 0.05)
-                  : Colors.black.withValues(alpha: 0.12),
+                  ? AppColors.accentRed.withValues(alpha: 0.055)
+                  : Colors.black.withValues(alpha: 0.08),
             ),
           ),
-
-          // 右下角专属流式聊天气泡 (动态撑高，精准尾部对齐麦克风)
           Positioned(
-            bottom: bottom + 84, // 避开导航栏右侧的 64px 语音按钮
+            left: 34,
             right: 16,
-            left: 48, // 保证左侧舒展横向生存空间
-            child: AnimatedScale(
-              duration: const Duration(milliseconds: 200),
-              scale: _isCancelZone ? 0.95 : 1.0,
-              curve: Curves.easeOutBack,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    padding: const EdgeInsets.all(16),
-                    clipBehavior: Clip.antiAlias, // 剪裁任何子波浪线，确保100%不溢出气泡框
-                    decoration: BoxDecoration(
-                      color: _isCancelZone
-                          ? const Color(0xFFFFF2F2)
-                          : Colors.white.withValues(alpha: 0.96),
-                      borderRadius: BorderRadius.circular(22), // 完美的四周圆角
-                      border: Border.all(
-                        color: _isCancelZone
-                            ? AppColors.accentRed.withValues(alpha: 0.4)
-                            : AppColors.accent.withValues(alpha: 0.18),
-                        width: 1.5,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.08),
-                          blurRadius: 20,
-                          offset: const Offset(0, 10),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min, // 核心所在：随着识别内容增多气泡自适应增高！
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // 头部状态与倒计时
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Row(
-                              children: [
-                                Container(
-                                  width: 8,
-                                  height: 8,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: _isCancelZone
-                                        ? AppColors.accentRed
-                                        : AppColors.accent,
-                                  ),
-                                ),
-                                const SizedBox(width: 6),
-                                Text(
-                                  _isCancelZone ? '松开取消录音' : '正在倾听您说话...',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.bold,
-                                    color: _isCancelZone
-                                        ? AppColors.accentRed
-                                        : AppColors.muted,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            if (showCountdown)
-                              Text(
-                                '剩余 $remain 秒',
-                                style: TextStyle(
-                                  color: remain <= 3
-                                      ? AppColors.accentRed
-                                      : AppColors.accent,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-
-                        // 实时语音转文字（流式输出承载区，动态包裹）
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(
-                            minHeight: 32,
-                            maxHeight: 150,
-                          ),
-                          child: SingleChildScrollView(
-                            physics: const BouncingScrollPhysics(),
-                            child: _processing
-                                ? Row(
-                                    children: [
-                                      const SizedBox(
-                                        width: 12,
-                                        height: 12,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 1.5,
-                                          color: AppColors.muted,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Text(
-                                        l10n.analyzing,
-                                        style: const TextStyle(
-                                          color: AppColors.muted,
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w500,
-                                        ),
-                                      ),
-                                    ],
-                                  )
-                                : _recError != null
-                                ? Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        _recError!,
-                                        style: const TextStyle(
-                                          color: AppColors.accentRed,
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 6),
-                                      Text(
-                                        l10n.tapToDismiss,
-                                        style: TextStyle(
-                                          color: AppColors.muted.withValues(
-                                            alpha: 0.5,
-                                          ),
-                                          fontSize: 10,
-                                        ),
-                                      ),
-                                    ],
-                                  )
-                                : Text(
-                                    _recText.isEmpty ||
-                                            _recText == '[processing]'
-                                        ? (_isCancelZone
-                                              ? '松开立刻取消本次记录'
-                                              : '请说话，您的声音将自动被转为文字，松开即保存...')
-                                        : _recText,
-                                    style: TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w600,
-                                      height: 1.4,
-                                      color: _isCancelZone
-                                          ? AppColors.accentRed
-                                          : (_recText.isEmpty ||
-                                                    _recText == '[processing]'
-                                                ? Colors.black38
-                                                : AppColors.fg),
-                                    ),
-                                  ),
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-
-                        // 精致的小微波振幅显示条
-                        SizedBox(
-                          height: 20,
-                          child: _VoiceBarWidget(
-                            bars: _bars,
-                            amp: _amp,
-                            isCancel: _isCancelZone,
-                            isProcessing: _processing,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  // 实体的聊天气泡尾巴：三角形。右侧外间距26，使尖端对齐 64px 语音圆钮中心
-                  Padding(
-                    padding: const EdgeInsets.only(right: 26),
-                    child: CustomPaint(
-                      size: const Size(12, 8),
-                      painter: _TrianglePainter(
-                        color: _isCancelZone
-                            ? const Color(0xFFFFF2F2)
-                            : Colors.white.withValues(alpha: 0.96),
-                        borderColor: _isCancelZone
-                            ? AppColors.accentRed.withValues(alpha: 0.4)
-                            : AppColors.accent.withValues(alpha: 0.18),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+            bottom: bottom + 96,
+            child: _VoiceDockCapsule(
+              text: text,
+              status: _recError != null
+                  ? '识别失败'
+                  : _isCancelZone
+                  ? '松开取消'
+                  : isFinalizing
+                  ? l10n.analyzing
+                  : '正在听',
+              hint: _recError != null
+                  ? l10n.tapToDismiss
+                  : _isCancelZone
+                  ? '向上移回可继续'
+                  : showCountdown
+                  ? '剩余 $remain 秒'
+                  : '松开即可生成内容',
+              amp: _amp,
+              isCancel: _isCancelZone,
+              isProcessing: isFinalizing,
+              hasError: _recError != null,
             ),
           ),
         ],
       ),
     );
   }
-}
-
-// ─── Triangle Painter (for speech bubble tail pointing perfectly down) ───
-class _TrianglePainter extends CustomPainter {
-  final Color color;
-  final Color borderColor;
-
-  _TrianglePainter({required this.color, required this.borderColor});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.fill;
-
-    final borderPaint = Paint()
-      ..color = borderColor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5;
-
-    final path = Path()
-      ..moveTo(0, -0.5) // 稍微向上移0.5像素与气泡底边无缝衔接
-      ..lineTo(size.width / 2, size.height)
-      ..lineTo(size.width, -0.5)
-      ..close();
-
-    // 填充三角形
-    canvas.drawPath(path, paint);
-
-    // 仅绘制三角形的左右两侧斜边，不封顶（连接气泡处），从而产生完美的物理结合
-    final borderPath = Path()
-      ..moveTo(0, -0.5)
-      ..lineTo(size.width / 2, size.height)
-      ..lineTo(size.width, -0.5);
-    canvas.drawPath(borderPath, borderPaint);
-  }
-
-  @override
-  bool shouldRepaint(covariant _TrianglePainter old) =>
-      old.color != color || old.borderColor != borderColor;
 }
 
 // ─── Shared Draggable Quick Action Button ───────────────────
@@ -1380,6 +1153,7 @@ class _LiquidActionButtonFace extends StatelessWidget {
 
 class _MicFab extends StatefulWidget {
   final bool visible;
+  final bool enabled;
   final VoidCallback onMicStart;
   final void Function(double verticalRatio) onMicDrag;
   final VoidCallback onMicEnd;
@@ -1387,6 +1161,7 @@ class _MicFab extends StatefulWidget {
 
   const _MicFab({
     required this.visible,
+    required this.enabled,
     required this.onMicStart,
     required this.onMicDrag,
     required this.onMicEnd,
@@ -1428,21 +1203,25 @@ class _MicFabState extends State<_MicFab> with SingleTickerProviderStateMixin {
           label: '语音输入',
           child: GestureDetector(
             onLongPressStart: (_) {
+              if (!widget.enabled) return;
               _scale.reverse();
               setState(() => _pressing = true);
               widget.onMicStart();
             },
             onLongPressMoveUpdate: (d) {
+              if (!_pressing) return;
               final double distance = d.localOffsetFromOrigin.distance;
               final leavesArea = distance > 40.0;
               widget.onMicDrag(leavesArea ? 1.0 : 0.0);
             },
             onLongPressEnd: (_) {
+              if (!_pressing) return;
               _scale.forward();
               setState(() => _pressing = false);
               widget.onMicEnd();
             },
             onLongPressCancel: () {
+              if (!_pressing) return;
               _scale.forward();
               setState(() => _pressing = false);
               widget.onMicCancel();
@@ -1537,220 +1316,411 @@ class _MicFabState extends State<_MicFab> with SingleTickerProviderStateMixin {
   }
 }
 
-// ─── Mic Wave Painter ──────────────────────────────────────
+// ─── Voice Dock Capsule ─────────────────────────────────────
 
-// ─── Voice Bar Animation ───────────────────────────────────
-
-class _VoiceBar {
-  final double ratio;
-  double _height = 0;
-  bool _growing = true;
-  double _animProgress = 0;
-  late int _duration;
-
-  _VoiceBar({required this.ratio}) {
-    _duration = 300 + (ratio * 500).round();
-    _animProgress = math.Random().nextDouble();
-  }
-
-  double get height => _height;
-
-  void update(double amp) {
-    final maxH = (20 * ratio * (0.3 + amp * 1.2)).clamp(6.0, 80.0);
-    final step = 16.0 / _duration;
-    _animProgress += step;
-    if (_animProgress >= 1.0) {
-      _animProgress = 0;
-      _growing = !_growing;
-    }
-    double t = _animProgress;
-    t = t * t * (3 - 2 * t); // smoothstep
-    _height = _growing ? maxH * t : maxH * (1 - t);
-    _height = _height.clamp(5.0, 80.0);
-  }
-
-  void reset() {
-    _height = 0;
-    _animProgress = 0;
-    _growing = true;
-  }
-}
-
-class _VoiceBarWidget extends StatefulWidget {
-  final List<_VoiceBar> bars;
+class _VoiceDockCapsule extends StatefulWidget {
+  final String text;
+  final String status;
+  final String hint;
   final double amp;
   final bool isCancel;
   final bool isProcessing;
+  final bool hasError;
 
-  const _VoiceBarWidget({
-    required this.bars,
+  const _VoiceDockCapsule({
+    required this.text,
+    required this.status,
+    required this.hint,
     required this.amp,
     required this.isCancel,
     required this.isProcessing,
+    required this.hasError,
   });
 
   @override
-  State<_VoiceBarWidget> createState() => _VoiceBarWidgetState();
+  State<_VoiceDockCapsule> createState() => _VoiceDockCapsuleState();
 }
 
-class _VoiceBarWidgetState extends State<_VoiceBarWidget>
+class _VoiceDockCapsuleState extends State<_VoiceDockCapsule>
     with SingleTickerProviderStateMixin {
-  Ticker? _ticker;
-  double _elapsedMs = 0;
-  DateTime? _lastTick;
-  static const _frameIntervalMs =
-      33; // ~30fps instead of 60fps — enough for smooth audio viz
+  late final AnimationController _entry = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 700),
+  );
 
   @override
   void initState() {
     super.initState();
-    _ticker = createTicker((_) {
-      if (!mounted) return;
-      final now = DateTime.now();
-      final dt = _lastTick != null
-          ? now.difference(_lastTick!).inMilliseconds.toDouble()
-          : _frameIntervalMs;
-      _lastTick = now;
-
-      // Throttle: only repaint every ~33ms
-      if (dt >= _frameIntervalMs) {
-        _elapsedMs += dt;
-        setState(() {});
-      }
-    });
-    _ticker!.start();
+    _entry.forward();
   }
 
   @override
   void dispose() {
-    _ticker?.dispose();
+    _entry.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return RepaintBoundary(
-      child: CustomPaint(
-        size: const Size(double.infinity, 24),
-        painter: _VoiceBarPainter(
-          bars: widget.bars,
-          amp: widget.amp,
-          isCancel: widget.isCancel,
-          isProcessing: widget.isProcessing,
-          elapsedMs: _elapsedMs,
+    final accent = widget.hasError || widget.isCancel
+        ? AppColors.accentRed
+        : AppColors.accent;
+    final reduceMotion =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    return AnimatedBuilder(
+      animation: _entry,
+      builder: (context, _) {
+        final raw = reduceMotion ? 1.0 : _entry.value;
+        final bloom = Curves.elasticOut.transform(
+          Interval(0.0, 0.46).transform(raw).clamp(0.0, 1.0),
+        );
+        final stretch = Curves.easeOutBack.transform(
+          Interval(0.36, 1.0).transform(raw).clamp(0.0, 1.0),
+        );
+        final fade = Curves.easeOutCubic.transform(
+          Interval(0.02, 0.42).transform(raw).clamp(0.0, 1.0),
+        );
+        final contentFade = Curves.easeOutCubic.transform(
+          Interval(0.62, 1.0).transform(raw).clamp(0.0, 1.0),
+        );
+        final circleWidth = lerpDouble(0.06, 0.27, bloom)!;
+        final heightScale = lerpDouble(0.24, 1.0, bloom)!;
+        final widthFactor = lerpDouble(circleWidth, 1.0, stretch)!;
+        return Opacity(
+          opacity: fade,
+          child: Transform.translate(
+            offset: Offset(42 * (1 - bloom), 18 * (1 - bloom)),
+            child: Transform.scale(
+              alignment: Alignment.bottomRight,
+              scaleY: heightScale,
+              child: ClipRect(
+                child: Align(
+                  alignment: Alignment.bottomRight,
+                  widthFactor: widthFactor,
+                  child: AnimatedScale(
+                    duration: const Duration(milliseconds: 150),
+                    curve: Curves.easeOutCubic,
+                    scale: widget.isCancel ? 0.965 : 1.0,
+                    child: _VoiceDockSurface(
+                      text: widget.text,
+                      status: widget.status,
+                      hint: widget.hint,
+                      amp: widget.amp,
+                      accent: accent,
+                      isCancel: widget.isCancel,
+                      isProcessing: widget.isProcessing,
+                      hasError: widget.hasError,
+                      contentOpacity: contentFade,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _VoiceDockSurface extends StatelessWidget {
+  final String text;
+  final String status;
+  final String hint;
+  final double amp;
+  final Color accent;
+  final bool isCancel;
+  final bool isProcessing;
+  final bool hasError;
+  final double contentOpacity;
+
+  const _VoiceDockSurface({
+    required this.text,
+    required this.status,
+    required this.hint,
+    required this.amp,
+    required this.accent,
+    required this.isCancel,
+    required this.isProcessing,
+    required this.hasError,
+    required this.contentOpacity,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final textColor = hasError || isCancel ? AppColors.accentRed : AppColors.fg;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(30),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          curve: Curves.easeOutCubic,
+          constraints: const BoxConstraints(minHeight: 92, maxHeight: 168),
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(30),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Colors.white.withValues(alpha: isCancel ? 0.90 : 0.84),
+                accent.withValues(alpha: isCancel ? 0.13 : 0.07),
+                Colors.white.withValues(alpha: 0.72),
+              ],
+              stops: const [0.0, 0.58, 1.0],
+            ),
+            border: Border.all(
+              color: accent.withValues(alpha: isCancel ? 0.34 : 0.20),
+              width: 1.2,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: accent.withValues(alpha: isCancel ? 0.16 : 0.11),
+                blurRadius: 30,
+                offset: const Offset(0, 13),
+                spreadRadius: -10,
+              ),
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.07),
+                blurRadius: 22,
+                offset: const Offset(0, 10),
+                spreadRadius: -12,
+              ),
+            ],
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              _VoiceStatusOrb(
+                amp: amp,
+                accent: accent,
+                isCancel: isCancel,
+                isProcessing: isProcessing,
+                hasError: hasError,
+                opacity: contentOpacity,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Opacity(
+                  opacity: contentOpacity,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              status,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: accent,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              hint,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.right,
+                              style: TextStyle(
+                                color: AppColors.muted.withValues(alpha: 0.76),
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxHeight: 82),
+                        child: SingleChildScrollView(
+                          physics: const BouncingScrollPhysics(),
+                          child: Text(
+                            text,
+                            style: TextStyle(
+                              color: textColor,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              height: 1.38,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-class _VoiceBarPainter extends CustomPainter {
-  final List<_VoiceBar> bars;
+class _VoiceStatusOrb extends StatefulWidget {
   final double amp;
+  final Color accent;
   final bool isCancel;
   final bool isProcessing;
-  final double elapsedMs;
+  final bool hasError;
+  final double opacity;
 
-  _VoiceBarPainter({
-    required this.bars,
+  const _VoiceStatusOrb({
     required this.amp,
+    required this.accent,
     required this.isCancel,
     required this.isProcessing,
-    required this.elapsedMs,
+    required this.hasError,
+    required this.opacity,
+  });
+
+  @override
+  State<_VoiceStatusOrb> createState() => _VoiceStatusOrbState();
+}
+
+class _VoiceStatusOrbState extends State<_VoiceStatusOrb>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1200),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reduceMotion =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    return Opacity(
+      opacity: widget.opacity,
+      child: SizedBox(
+        width: 56,
+        height: 56,
+        child: AnimatedBuilder(
+          animation: _pulse,
+          builder: (context, _) {
+            return Stack(
+              alignment: Alignment.center,
+              children: [
+                CustomPaint(
+                  size: const Size.square(56),
+                  painter: _VoiceStatusOrbPainter(
+                    progress: reduceMotion ? 0 : _pulse.value,
+                    amp: widget.amp,
+                    accent: widget.accent,
+                    isCancel: widget.isCancel,
+                    isProcessing: widget.isProcessing,
+                    hasError: widget.hasError,
+                  ),
+                ),
+                Icon(
+                  widget.hasError
+                      ? Icons.priority_high_rounded
+                      : widget.isCancel
+                      ? Icons.close_rounded
+                      : widget.isProcessing
+                      ? Icons.auto_awesome_rounded
+                      : Icons.mic_rounded,
+                  color: widget.accent,
+                  size: widget.hasError || widget.isCancel ? 22 : 20,
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _VoiceStatusOrbPainter extends CustomPainter {
+  final double progress;
+  final double amp;
+  final Color accent;
+  final bool isCancel;
+  final bool isProcessing;
+  final bool hasError;
+
+  _VoiceStatusOrbPainter({
+    required this.progress,
+    required this.amp,
+    required this.accent,
+    required this.isCancel,
+    required this.isProcessing,
+    required this.hasError,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3.0
-      ..strokeCap = StrokeCap.round;
+    final safeAmp = amp.isFinite ? amp.clamp(0.0, 1.0).toDouble() : 0.2;
+    final center = Offset(size.width / 2, size.height / 2);
+    final energy = isProcessing || hasError
+        ? 0.34
+        : Curves.easeOutCubic.transform(safeAmp);
+    final base = 15.0 + energy * 5.5;
+    final ring = base + 8 + progress * 9;
 
-    final ms = elapsedMs;
+    canvas.drawCircle(
+      center,
+      ring,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2
+        ..color = accent.withValues(alpha: (0.20 * (1 - progress)).clamp(0, 1)),
+    );
+    canvas.drawCircle(
+      center,
+      base + math.sin(progress * math.pi * 2) * 1.8,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            Colors.white.withValues(alpha: 0.86),
+            accent.withValues(alpha: isCancel || hasError ? 0.24 : 0.18),
+            accent.withValues(alpha: isCancel || hasError ? 0.36 : 0.24),
+          ],
+          stops: const [0.0, 0.58, 1.0],
+        ).createShader(Rect.fromCircle(center: center, radius: base + 8)),
+    );
+    canvas.drawCircle(
+      center.translate(-base * 0.24, -base * 0.30),
+      4.2,
+      Paint()..color = Colors.white.withValues(alpha: 0.72),
+    );
 
     if (isProcessing) {
-      // AI processing: pulsing wave, 3 layers, step=5 for perf
-      final waveCount = 3;
-      for (int w = 0; w < waveCount; w++) {
-        final phase = ms / 180.0 - w * (math.pi / 2.5);
-        final baseAmp = 8.0 - w * 2.0;
-        final freq = 0.018 + w * 0.003;
-
-        final path = Path();
-        bool first = true;
-        for (double sx = 0; sx < size.width; sx += 5) {
-          final envelope = math.sin(sx / size.width * math.pi);
-          final sy =
-              size.height / 2 +
-              math.sin(sx * freq + phase) * baseAmp * envelope;
-          if (first) {
-            path.moveTo(sx, sy);
-            first = false;
-          }
-          path.lineTo(sx, sy);
-        }
-
-        final opacity = (0.8 - w * 0.25).clamp(0.0, 1.0);
-        paint.shader = LinearGradient(
-          colors: [
-            const Color(0xFF5E5CE6).withValues(alpha: opacity),
-            const Color(0xFFBF5AF2).withValues(alpha: opacity),
-            const Color(0xFFFF453A).withValues(alpha: opacity),
-          ],
-        ).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
-        canvas.drawPath(path, paint);
-      }
-    } else {
-      // Recording: dynamic sine waves, 3 layers, step=5 for perf
-      final waveCount = 3;
-      final dynamicAmp = (4.0 + amp * 10.0).clamp(3.0, 12.0);
-
-      for (int w = 0; w < waveCount; w++) {
-        final phase = ms / 280.0 - w * (math.pi / 3.0);
-        final currentAmp = dynamicAmp * (1.0 - w * 0.25);
-        final freq = (0.012 + w * 0.003) * (1.0 + amp * 0.2);
-
-        final path = Path();
-        bool first = true;
-        for (double sx = 0; sx < size.width; sx += 5) {
-          final envelope = math.sin(sx / size.width * math.pi);
-          final sy =
-              size.height / 2 +
-              math.sin(sx * freq + phase) * currentAmp * envelope;
-          if (first) {
-            path.moveTo(sx, sy);
-            first = false;
-          }
-          path.lineTo(sx, sy);
-        }
-
-        final opacity = (0.75 - w * 0.2).clamp(0.0, 1.0);
-        final List<Color> colors = isCancel
-            ? [
-                const Color(0xFFFF453A).withValues(alpha: opacity),
-                const Color(0xFFFF9F0A).withValues(alpha: opacity * 0.7),
-                const Color(0xFFFF3B30).withValues(alpha: opacity),
-              ]
-            : [
-                const Color(0xFF64D2FF).withValues(alpha: opacity),
-                const Color(0xFF8B5CF6).withValues(alpha: opacity),
-                const Color(0xFFFF6B8A).withValues(alpha: opacity),
-              ];
-
-        paint.shader = LinearGradient(
-          colors: colors,
-        ).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
-        canvas.drawPath(path, paint);
+      for (var i = 0; i < 3; i++) {
+        final angle = progress * math.pi * 2 + i * math.pi * 2 / 3;
+        final dot = center + Offset(math.cos(angle), math.sin(angle)) * 21;
+        canvas.drawCircle(
+          dot,
+          2.7 + math.sin(progress * math.pi * 2 + i) * 0.8,
+          Paint()..color = accent.withValues(alpha: 0.58),
+        );
       }
     }
   }
 
   @override
-  bool shouldRepaint(covariant _VoiceBarPainter old) =>
-      old.elapsedMs != elapsedMs ||
+  bool shouldRepaint(covariant _VoiceStatusOrbPainter old) =>
+      old.progress != progress ||
+      old.amp != amp ||
+      old.accent != accent ||
       old.isCancel != isCancel ||
       old.isProcessing != isProcessing ||
-      old.amp != amp;
+      old.hasError != hasError;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

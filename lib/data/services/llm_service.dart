@@ -1,5 +1,5 @@
 import '../models/task_model.dart';
-import '../models/expense_model.dart';
+import 'memo_time_parser.dart';
 
 enum IntentType { memo, expense, journal }
 
@@ -127,9 +127,9 @@ class VoiceIntentResult {
     ParsedMemo? memo,
     ParsedExpense? expense,
     ParsedJournal? journal,
-  })  : memo = memo ?? ParsedMemo(title: ''),
-        expense = expense ?? ParsedExpense(amount: 0),
-        journal = journal ?? ParsedJournal(content: '');
+  }) : memo = memo ?? ParsedMemo(title: ''),
+       expense = expense ?? ParsedExpense(amount: 0),
+       journal = journal ?? ParsedJournal(content: '');
 
   factory VoiceIntentResult.memo(ParsedMemo m) =>
       VoiceIntentResult(intent: IntentType.memo, memo: m);
@@ -149,10 +149,7 @@ abstract class LlmService {
   });
 
   /// 把一段自然语言转成结构化的账单草稿。
-  Future<ParsedExpense> parseExpense(
-    String transcript, {
-    String locale = 'zh',
-  });
+  Future<ParsedExpense> parseExpense(String transcript, {String locale = 'zh'});
 
   /// 识别语音输入的意图（备忘 or 记账），返回对应草稿。
   Future<VoiceIntentResult> classifyAndParse(
@@ -173,7 +170,11 @@ class DefaultLlmService implements LlmService {
     List<UserGroupRef> groups = const [],
   }) async {
     await Future.delayed(const Duration(milliseconds: 600));
-    return ParsedMemo(title: transcript.trim(), notes: transcript);
+    return ParsedMemo(
+      title: transcript.trim(),
+      dueDate: MemoTimeParser.parseDueDate(transcript),
+      notes: transcript,
+    );
   }
 
   @override
@@ -194,14 +195,54 @@ class DefaultLlmService implements LlmService {
     await Future.delayed(const Duration(milliseconds: 600));
     final lower = transcript.toLowerCase();
     final expenseKeywords = [
-      '花了', '消费', '支出', '买了', '花费', '付了', '转账', '充值',
-      'cost', 'spent', 'paid', 'bought', 'buy', 'expense', '花费',
-      '收入', '工资', '赚了', '入账', 'income', 'salary', 'earned',
-      '记账', '记一下账', '这笔', '消费了', '支出是',
+      '花了',
+      '消费',
+      '支出',
+      '买了',
+      '花费',
+      '付了',
+      '转账',
+      '充值',
+      'cost',
+      'spent',
+      'paid',
+      'bought',
+      'buy',
+      'expense',
+      '花费',
+      '收入',
+      '工资',
+      '赚了',
+      '入账',
+      'income',
+      'salary',
+      'earned',
+      '记账',
+      '记一下账',
+      '这笔',
+      '消费了',
+      '支出是',
+    ];
+    final reminderKeywords = [
+      '提醒',
+      '记得',
+      '待办',
+      '叫我',
+      '通知我',
+      '闹钟',
+      'remind',
+      'reminder',
     ];
     final hasExpenseKeyword = expenseKeywords.any((kw) => lower.contains(kw));
+    final hasReminderKeyword = reminderKeywords.any((kw) => lower.contains(kw));
+    final hasRelativeDue = MemoTimeParser.parseDueDate(transcript) != null;
     final hasAmount = RegExp(r'\d+').hasMatch(transcript);
 
+    if ((hasReminderKeyword && hasRelativeDue) ||
+        (hasRelativeDue && !hasExpenseKeyword)) {
+      final memo = await parseMemo(transcript, groups: groups);
+      return VoiceIntentResult.memo(memo);
+    }
     if (hasExpenseKeyword || hasAmount) {
       final expense = await parseExpense(transcript, locale: locale);
       return VoiceIntentResult.expense(expense);

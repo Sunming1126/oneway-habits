@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import '../../core/locale/locale_service.dart';
 import '../models/task_model.dart';
 import 'llm_service.dart';
+import 'memo_time_parser.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 配置
@@ -41,7 +42,8 @@ class DashScopeAsrService {
 
   Future<String> _submitTask(String dataUrl, String lang) async {
     final uri = Uri.parse(
-        '${DashScopeConfig.baseUrl}/api/v1/services/audio/asr/transcription');
+      '${DashScopeConfig.baseUrl}/api/v1/services/audio/asr/transcription',
+    );
     final asyncHeaders = Map<String, String>.from(_headers)
       ..['X-DashScope-Async'] = 'enable';
     final resp = await http.post(
@@ -78,7 +80,8 @@ class DashScopeAsrService {
       if (status == 'SUCCEEDED') {
         final results = output['results'] as List<dynamic>;
         if (results.isNotEmpty) {
-          return (results.first as Map<String, dynamic>)['transcription_url'] as String;
+          return (results.first as Map<String, dynamic>)['transcription_url']
+              as String;
         }
         throw Exception('ASR succeeded but results empty');
       }
@@ -122,8 +125,19 @@ class DashScopeLlmService implements LlmService {
   DashScopeLlmService._();
   static final DashScopeLlmService instance = DashScopeLlmService._();
 
+  String _currentTimeContext() {
+    final now = DateTime.now();
+    final offset = now.timeZoneOffset;
+    final totalMinutes = offset.inMinutes.abs();
+    final sign = offset.isNegative ? '-' : '+';
+    final hours = (totalMinutes ~/ 60).toString().padLeft(2, '0');
+    final minutes = (totalMinutes % 60).toString().padLeft(2, '0');
+    return '${now.toIso8601String()} UTC$sign$hours:$minutes (${now.timeZoneName})';
+  }
+
   String _buildMemoPrompt(List<UserGroupRef> groups, String locale) {
     final today = DateTime.now().toIso8601String().substring(0, 10);
+    final nowContext = _currentTimeContext();
     final groupList = groups.isEmpty
         ? (locale == 'zh' ? '（暂无群组）' : '(No groups)')
         : groups.map((g) => '"${g.name}"').join(', ');
@@ -140,8 +154,11 @@ class DashScopeLlmService implements LlmService {
   "notes": "原始文本"
 }
 今天是 $today。
+当前本地时间是 $nowContext。
 用户的群组列表：$groupList
 规则：
+- 解析「半小时后」「30分钟后」「2小时后」「今晚」「明早」等相对时间时，必须以“当前本地时间”为基准计算 due。
+- 用户说「提醒我……」时，due 字段填写用户希望被提醒的准确时间，而不是随意推测的下午或晚上时间。
 - 若用户说「在XX群」「XX组里」「给XX群」「XX小组」「XX组」等，group 字段填对应群组名，名称必须与列表中完全一致（包括纯数字名如 "12"、"123"）。
 - 未明确提及任何群组名则 group 填 null。
 - 优先使用精确匹配，群组名可能是纯数字或极短字符，不要随意忽略。
@@ -160,6 +177,7 @@ class DashScopeLlmService implements LlmService {
   "notes": "元のテキスト"
 }
 本日は $today です。
+現在のローカル時刻は $nowContext です。
 ユーザーのグループリスト：$groupList
 ''';
     } else if (locale == 'es') {
@@ -173,6 +191,8 @@ Formato (JSON estricto):
   "group": "Nombre del grupo o null",
   "notes": "Texto original"
 }
+Fecha actual: $today.
+Hora local actual: $nowContext.
 ''';
     }
     return '''
@@ -185,6 +205,9 @@ Return format (strict JSON, no markdown):
   "group": "Group name or null",
   "notes": "Original text"
 }
+Today is $today.
+Current local time is $nowContext.
+For relative reminders like "in 30 minutes" or "in 2 hours", compute due from the current local time.
 ''';
   }
 
@@ -251,7 +274,8 @@ You are an intelligent expense tracker. Extract expense info and return JSON.
   "reason": "判断理由（1句话）"
 }
 判断标准：
-- 记账意图：提到金额（数字、"块"、"元"、"花了"、"买了"、"支出"、"消费"、"工资"、"收入"、"赚了"等）→ expense
+- 记账意图：明确提到金额或收支语境（如"30元"、"20块"、"花了"、"买了"、"支出"、"消费"、"工资"、"收入"、"赚了"等）→ expense
+- 只有时间数字不是记账，例如「30分钟后提醒我」「2小时后开会」「明天3点收衣服」都属于 memo。
 - 日记意图：分享已经发生的经历、回忆、感悟、记录心情、记录灵感、写日记、写日志、记录想法、随笔等，不涉及金额和待办事项 → journal
 - 备忘意图：安排事项、提醒、计划、约会、会议、任务等，不涉及金额 → memo
 - 模糊时：同时涉及金额和待办，以金额为主（expense）；涉及日记/感悟/灵感时优先 journal
@@ -259,8 +283,49 @@ You are an intelligent expense tracker. Extract expense info and return JSON.
     }
     return '''
 Classify intent as "memo", "expense", or "journal". Return JSON: {"intent": "memo|expense|journal", "reason": "..."}
-Expense if amount/money mentioned. Journal if sharing thoughts/feelings/inspiration/diary. Memo if tasks/reminders without money.
+Expense if amount/money is clearly mentioned. Time numbers like "in 30 minutes" are not money. Journal if sharing thoughts/feelings/inspiration/diary. Memo if tasks/reminders without money.
 ''';
+  }
+
+  bool _shouldForceMemoIntent(String transcript) {
+    final hasRelativeDue = MemoTimeParser.parseDueDate(transcript) != null;
+    if (!hasRelativeDue) return false;
+    final lower = transcript.toLowerCase();
+    final hasReminderSignal = [
+      '提醒',
+      '记得',
+      '待办',
+      '叫我',
+      '通知我',
+      '闹钟',
+      'remind',
+      'reminder',
+    ].any(lower.contains);
+    if (hasReminderSignal) return true;
+
+    final hasExpenseSignal = [
+      '元',
+      '块',
+      '花了',
+      '消费',
+      '支出',
+      '花费',
+      '付了',
+      '转账',
+      '充值',
+      '工资',
+      '收入',
+      '赚了',
+      '入账',
+      'cost',
+      'spent',
+      'paid',
+      'expense',
+      'income',
+      'salary',
+      'earned',
+    ].any(lower.contains);
+    return !hasExpenseSignal;
   }
 
   String _buildJournalPrompt(String locale) {
@@ -310,7 +375,10 @@ Return JSON only, no markdown.
     }
   }
 
-  Future<Map<String, dynamic>?> _callLlm(String systemPrompt, String userContent) async {
+  Future<Map<String, dynamic>?> _callLlm(
+    String systemPrompt,
+    String userContent,
+  ) async {
     final uri = Uri.parse('${DashScopeConfig.compatBase}/chat/completions');
     final resp = await http.post(
       uri,
@@ -331,8 +399,10 @@ Return JSON only, no markdown.
     if (resp.statusCode != 200) return null;
     try {
       final body = jsonDecode(resp.body) as Map<String, dynamic>;
-      final content = ((body['choices'] as List).first['message']
-          as Map<String, dynamic>)['content'] as String;
+      final content =
+          ((body['choices'] as List).first['message']
+                  as Map<String, dynamic>)['content']
+              as String;
       return _parseJson(content);
     } catch (_) {
       return null;
@@ -354,20 +424,25 @@ Return JSON only, no markdown.
     if (result['due'] != null && result['due'] != 'null') {
       due = DateTime.tryParse(result['due'] as String);
     }
+    final localRelativeDue = MemoTimeParser.parseDueDate(transcript);
 
     final priorityStr = (result['priority'] as String?) ?? 'medium';
-    final priority = TaskPriority.values
-        .firstWhere((p) => p.name == priorityStr, orElse: () => TaskPriority.medium);
+    final priority = TaskPriority.values.firstWhere(
+      (p) => p.name == priorityStr,
+      orElse: () => TaskPriority.medium,
+    );
 
     String? groupName;
     final rawGroup = result['group'];
-    if (rawGroup != null && rawGroup != 'null' && rawGroup.toString().trim().isNotEmpty) {
+    if (rawGroup != null &&
+        rawGroup != 'null' &&
+        rawGroup.toString().trim().isNotEmpty) {
       groupName = rawGroup.toString().trim();
     }
 
     return ParsedMemo(
       title: (result['title'] as String?) ?? transcript,
-      dueDate: due,
+      dueDate: localRelativeDue ?? due,
       priority: priority,
       groupName: groupName,
       notes: transcript,
@@ -382,7 +457,10 @@ Return JSON only, no markdown.
     final prompt = _buildExpensePrompt(locale);
     final result = await _callLlm(prompt, transcript);
     if (result == null) {
-      return DefaultLlmService.instance.parseExpense(transcript, locale: locale);
+      return DefaultLlmService.instance.parseExpense(
+        transcript,
+        locale: locale,
+      );
     }
 
     double amount = 0;
@@ -393,7 +471,8 @@ Return JSON only, no markdown.
       amount = double.tryParse(amountRaw.replaceAll(',', '.')) ?? 0;
     }
 
-    final currency = (result['currency'] as String?) ?? (locale == 'zh' ? 'CNY' : 'USD');
+    final currency =
+        (result['currency'] as String?) ?? (locale == 'zh' ? 'CNY' : 'USD');
     final category = (result['category'] as String?) ?? 'other';
 
     DateTime? expenseDate;
@@ -424,13 +503,19 @@ Return JSON only, no markdown.
     List<UserGroupRef> groups = const [],
     String locale = 'zh',
   }) async {
+    if (_shouldForceMemoIntent(transcript)) {
+      final memo = await parseMemo(transcript, groups: groups);
+      return VoiceIntentResult.memo(memo);
+    }
+
     // Step 1: Ask LLM to classify intent
     final intentPrompt = _buildIntentPrompt(locale);
     final intentResult = await _callLlm(intentPrompt, transcript);
 
     IntentType intent;
     if (intentResult != null) {
-      final intentStr = (intentResult['intent'] as String?)?.toLowerCase() ?? '';
+      final intentStr =
+          (intentResult['intent'] as String?)?.toLowerCase() ?? '';
       if (intentStr == 'expense') {
         intent = IntentType.expense;
       } else if (intentStr == 'journal') {
@@ -442,16 +527,57 @@ Return JSON only, no markdown.
       // Fallback: keyword-based classification
       final lower = transcript.toLowerCase();
       final journalKeywords = [
-        '日记', '日志', '感悟', '心情', '灵感', '随笔', '随想',
-        '今天感觉', '记录一下', '写下来', '感想', '思考',
-        '我去了', '我去', '去了', '看电影', '看了电影',
-        'journal', 'diary', 'feel', 'inspire', 'thought',
+        '日记',
+        '日志',
+        '感悟',
+        '心情',
+        '灵感',
+        '随笔',
+        '随想',
+        '今天感觉',
+        '记录一下',
+        '写下来',
+        '感想',
+        '思考',
+        '我去了',
+        '我去',
+        '去了',
+        '看电影',
+        '看了电影',
+        'journal',
+        'diary',
+        'feel',
+        'inspire',
+        'thought',
       ];
       final expenseKeywords = [
-        '花了', '消费', '支出', '买了', '花费', '付了', '转账', '充值',
-        'cost', 'spent', 'paid', 'bought', 'buy', 'expense', '花费',
-        '收入', '工资', '赚了', '入账', 'income', 'salary', 'earned',
-        '记账', '记一下账', '这笔', '消费了', '支出是',
+        '花了',
+        '消费',
+        '支出',
+        '买了',
+        '花费',
+        '付了',
+        '转账',
+        '充值',
+        'cost',
+        'spent',
+        'paid',
+        'bought',
+        'buy',
+        'expense',
+        '花费',
+        '收入',
+        '工资',
+        '赚了',
+        '入账',
+        'income',
+        'salary',
+        'earned',
+        '记账',
+        '记一下账',
+        '这笔',
+        '消费了',
+        '支出是',
       ];
       if (journalKeywords.any((kw) => lower.contains(kw))) {
         intent = IntentType.journal;
@@ -485,7 +611,10 @@ Return JSON only, no markdown.
       final rawDate = result['journalDate'];
       final parsedDate = rawDate is String ? DateTime.tryParse(rawDate) : null;
       if (parsedDate != null) {
-        final fallbackContent = _cleanJournalContent(transcript, locale: locale);
+        final fallbackContent = _cleanJournalContent(
+          transcript,
+          locale: locale,
+        );
         final cleanContent = _chooseJournalContent(
           transcript: transcript,
           parsedContent: content,
@@ -493,7 +622,11 @@ Return JSON only, no markdown.
         );
         return ParsedJournal(
           content: cleanContent,
-          journalDate: DateTime(parsedDate.year, parsedDate.month, parsedDate.day),
+          journalDate: DateTime(
+            parsedDate.year,
+            parsedDate.month,
+            parsedDate.day,
+          ),
         );
       }
     }
@@ -553,7 +686,8 @@ Return JSON only, no markdown.
     final lowerParsed = parsed.toLowerCase();
     final lowerOriginal = original.toLowerCase();
     final addedSuspicious = suspiciousAdditions.any(
-      (word) => lowerParsed.contains(word.toLowerCase()) &&
+      (word) =>
+          lowerParsed.contains(word.toLowerCase()) &&
           !lowerOriginal.contains(word.toLowerCase()),
     );
     if (addedSuspicious) return fallbackContent;
@@ -561,7 +695,10 @@ Return JSON only, no markdown.
     return parsed;
   }
 
-  DateTime _parseJournalDateFallback(String transcript, {String locale = 'zh'}) {
+  DateTime _parseJournalDateFallback(
+    String transcript, {
+    String locale = 'zh',
+  }) {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final text = transcript.toLowerCase();
