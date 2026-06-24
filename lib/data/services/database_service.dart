@@ -34,7 +34,7 @@ class DatabaseService {
     }
     return openDatabase(
       path,
-      version: 14,
+      version: 15,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
     );
@@ -152,6 +152,8 @@ class DatabaseService {
         id TEXT PRIMARY KEY,
         user_id TEXT NOT NULL DEFAULT '',
         content TEXT NOT NULL DEFAULT '',
+        mood TEXT,
+        attachments TEXT NOT NULL DEFAULT '[]',
         journal_date INTEGER NOT NULL,
         created_at INTEGER NOT NULL,
         updated_at INTEGER,
@@ -160,18 +162,42 @@ class DatabaseService {
     ''');
 
     // 索引优化
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_tasks_group ON tasks(group_id)');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status)');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_tasks_due ON tasks(due_date)');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_tasks_status_due ON tasks(status, due_date)');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_messages_task ON messages(task_id)');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_messages_group ON messages(group_id)');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_activities_read ON activities(is_read)');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_users_email ON users(email)');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_expenses_user ON expenses(user_id)');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_expenses_date ON expenses(expense_date)');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_journals_user ON journals(user_id)');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_journals_date ON journals(journal_date)');
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_tasks_group ON tasks(group_id)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_tasks_due ON tasks(due_date)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_tasks_status_due ON tasks(status, due_date)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_messages_task ON messages(task_id)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_messages_group ON messages(group_id)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_activities_read ON activities(is_read)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_users_email ON users(email)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_expenses_user ON expenses(user_id)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_expenses_date ON expenses(expense_date)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_journals_user ON journals(user_id)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_journals_date ON journals(journal_date)',
+    );
 
     await db.execute('''
       CREATE TABLE IF NOT EXISTS habits (
@@ -208,9 +234,15 @@ class DatabaseService {
         UNIQUE(habit_id, date)
       )
     ''');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_habits_archived ON habits(is_archived)');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_checkins_habit ON habit_checkins(habit_id)');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_checkins_date ON habit_checkins(date)');
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_habits_archived ON habits(is_archived)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_checkins_habit ON habit_checkins(habit_id)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_checkins_date ON habit_checkins(date)',
+    );
   }
 
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
@@ -244,11 +276,21 @@ class DatabaseService {
       await db.delete('user_profile');
     }
     if (oldVersion < 5) {
-      await db.execute("ALTER TABLE groups ADD COLUMN join_code TEXT NOT NULL DEFAULT ''");
-      await db.execute("ALTER TABLE groups ADD COLUMN password_hash TEXT NOT NULL DEFAULT ''");
-      await db.execute("ALTER TABLE groups ADD COLUMN max_members INTEGER NOT NULL DEFAULT 10");
-      await db.execute("ALTER TABLE groups ADD COLUMN member_ids TEXT NOT NULL DEFAULT '[]'");
-      await db.execute('ALTER TABLE groups ADD COLUMN is_owner INTEGER NOT NULL DEFAULT 1');
+      await db.execute(
+        "ALTER TABLE groups ADD COLUMN join_code TEXT NOT NULL DEFAULT ''",
+      );
+      await db.execute(
+        "ALTER TABLE groups ADD COLUMN password_hash TEXT NOT NULL DEFAULT ''",
+      );
+      await db.execute(
+        "ALTER TABLE groups ADD COLUMN max_members INTEGER NOT NULL DEFAULT 10",
+      );
+      await db.execute(
+        "ALTER TABLE groups ADD COLUMN member_ids TEXT NOT NULL DEFAULT '[]'",
+      );
+      await db.execute(
+        'ALTER TABLE groups ADD COLUMN is_owner INTEGER NOT NULL DEFAULT 1',
+      );
     }
     if (oldVersion < 6) {
       await db.execute('''
@@ -262,28 +304,52 @@ class DatabaseService {
           created_at INTEGER NOT NULL
         )
       ''');
-      await db.execute('CREATE INDEX IF NOT EXISTS idx_tasks_group ON tasks(group_id)');
-      await db.execute('CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status)');
-      await db.execute('CREATE INDEX IF NOT EXISTS idx_tasks_due ON tasks(due_date)');
-      await db.execute('CREATE INDEX IF NOT EXISTS idx_tasks_status_due ON tasks(status, due_date)');
-      await db.execute('CREATE INDEX IF NOT EXISTS idx_messages_task ON messages(task_id)');
-      await db.execute('CREATE INDEX IF NOT EXISTS idx_messages_group ON messages(group_id)');
-      await db.execute('CREATE INDEX IF NOT EXISTS idx_activities_read ON activities(is_read)');
-      await db.execute('CREATE INDEX IF NOT EXISTS idx_users_email ON users(email)');
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_tasks_group ON tasks(group_id)',
+      );
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status)',
+      );
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_tasks_due ON tasks(due_date)',
+      );
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_tasks_status_due ON tasks(status, due_date)',
+      );
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_messages_task ON messages(task_id)',
+      );
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_messages_group ON messages(group_id)',
+      );
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_activities_read ON activities(is_read)',
+      );
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_users_email ON users(email)',
+      );
     }
     if (oldVersion < 7) {
-      await db.execute("ALTER TABLE groups ADD COLUMN members_can_create INTEGER NOT NULL DEFAULT 0");
+      await db.execute(
+        "ALTER TABLE groups ADD COLUMN members_can_create INTEGER NOT NULL DEFAULT 0",
+      );
     }
     if (oldVersion < 8) {
-      await db.execute("ALTER TABLE messages ADD COLUMN encrypted INTEGER NOT NULL DEFAULT 0");
+      await db.execute(
+        "ALTER TABLE messages ADD COLUMN encrypted INTEGER NOT NULL DEFAULT 0",
+      );
     }
     if (oldVersion < 9) {
-      await db.execute("ALTER TABLE groups ADD COLUMN creator_id TEXT NOT NULL DEFAULT ''");
+      await db.execute(
+        "ALTER TABLE groups ADD COLUMN creator_id TEXT NOT NULL DEFAULT ''",
+      );
     }
     if (oldVersion < 10) {
       try {
         await db.execute("ALTER TABLE tasks ADD COLUMN updated_at INTEGER");
-        await db.execute("UPDATE tasks SET updated_at = created_at WHERE updated_at IS NULL");
+        await db.execute(
+          "UPDATE tasks SET updated_at = created_at WHERE updated_at IS NULL",
+        );
       } catch (_) {}
     }
     if (oldVersion < 11) {
@@ -306,8 +372,12 @@ class DatabaseService {
           synced INTEGER NOT NULL DEFAULT 0
         )
       ''');
-      await db.execute('CREATE INDEX IF NOT EXISTS idx_expenses_user ON expenses(user_id)');
-      await db.execute('CREATE INDEX IF NOT EXISTS idx_expenses_date ON expenses(expense_date)');
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_expenses_user ON expenses(user_id)',
+      );
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_expenses_date ON expenses(expense_date)',
+      );
     }
     if (oldVersion < 12) {
       await db.execute('''
@@ -321,8 +391,12 @@ class DatabaseService {
           synced INTEGER NOT NULL DEFAULT 0
         )
       ''');
-      await db.execute('CREATE INDEX IF NOT EXISTS idx_journals_user ON journals(user_id)');
-      await db.execute('CREATE INDEX IF NOT EXISTS idx_journals_date ON journals(journal_date)');
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_journals_user ON journals(user_id)',
+      );
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_journals_date ON journals(journal_date)',
+      );
     }
     if (oldVersion < 13) {
       await db.execute('''
@@ -392,9 +466,25 @@ class DatabaseService {
           UNIQUE(habit_id, date)
         )
       ''');
-      await db.execute('CREATE INDEX IF NOT EXISTS idx_habits_archived ON habits(is_archived)');
-      await db.execute('CREATE INDEX IF NOT EXISTS idx_checkins_habit ON habit_checkins(habit_id)');
-      await db.execute('CREATE INDEX IF NOT EXISTS idx_checkins_date ON habit_checkins(date)');
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_habits_archived ON habits(is_archived)',
+      );
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_checkins_habit ON habit_checkins(habit_id)',
+      );
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_checkins_date ON habit_checkins(date)',
+      );
+    }
+    if (oldVersion < 15) {
+      try {
+        await db.execute('ALTER TABLE journals ADD COLUMN mood TEXT');
+      } catch (_) {}
+      try {
+        await db.execute(
+          "ALTER TABLE journals ADD COLUMN attachments TEXT NOT NULL DEFAULT '[]'",
+        );
+      } catch (_) {}
     }
   }
 
@@ -441,8 +531,11 @@ class DatabaseService {
         messages: task.messages,
       );
     }
-    await database.insert('tasks', _taskToRow(finalTask),
-        conflictAlgorithm: ConflictAlgorithm.replace);
+    await database.insert(
+      'tasks',
+      _taskToRow(finalTask),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
     // Update group task_count
     if (finalTask.groupId != null) {
       await database.rawUpdate(
@@ -477,8 +570,11 @@ class DatabaseService {
         messages: task.messages,
       );
     }
-    final existing = await database.query('tasks',
-        where: 'id = ?', whereArgs: [finalTask.id]);
+    final existing = await database.query(
+      'tasks',
+      where: 'id = ?',
+      whereArgs: [finalTask.id],
+    );
     if (existing.isNotEmpty) {
       final localTask = _rowToTask(existing.first);
       // LWW-Element-Set CRDT 合并冲突保护：如果本地的更新时间晚于或等于服务器推送的，则抛弃服务器的旧覆盖
@@ -487,10 +583,18 @@ class DatabaseService {
       }
       // 否则，应用来自服务器的最新变更
       final row = _taskToRow(finalTask);
-      await database.update('tasks', row, where: 'id = ?', whereArgs: [finalTask.id]);
+      await database.update(
+        'tasks',
+        row,
+        where: 'id = ?',
+        whereArgs: [finalTask.id],
+      );
     } else {
-      await database.insert('tasks', _taskToRow(finalTask),
-          conflictAlgorithm: ConflictAlgorithm.ignore);
+      await database.insert(
+        'tasks',
+        _taskToRow(finalTask),
+        conflictAlgorithm: ConflictAlgorithm.ignore,
+      );
       if (finalTask.groupId != null) {
         await database.rawUpdate(
           'UPDATE groups SET task_count = task_count + 1 WHERE id = ?',
@@ -502,7 +606,11 @@ class DatabaseService {
 
   Future<void> updateTaskStatus(String id, TaskStatus status) async {
     final database = await db;
-    final oldRows = await database.query('tasks', where: 'id = ?', whereArgs: [id]);
+    final oldRows = await database.query(
+      'tasks',
+      where: 'id = ?',
+      whereArgs: [id],
+    );
     if (oldRows.isEmpty) return;
     final old = oldRows.first;
     final wasDown = old['status'] == 'done';
@@ -591,21 +699,30 @@ class DatabaseService {
     if ((row['join_code'] as String?)?.isEmpty ?? true) {
       row['join_code'] = genJoinCode();
     }
-    await database.insert('groups', row,
-        conflictAlgorithm: ConflictAlgorithm.replace);
+    await database.insert(
+      'groups',
+      row,
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
   }
 
   /// Insert a group obtained from the server after a successful join-by-code.
-  Future<void> insertJoinedGroup(Map<String, dynamic> serverGroup,
-      {required String currentUserId}) async {
+  Future<void> insertJoinedGroup(
+    Map<String, dynamic> serverGroup, {
+    required String currentUserId,
+  }) async {
     final memberIds = List<String>.from(
-        ((serverGroup['memberIds'] as List?)?.map((e) => e.toString()) ?? [currentUserId]));
+      ((serverGroup['memberIds'] as List?)?.map((e) => e.toString()) ??
+          [currentUserId]),
+    );
     if (!memberIds.contains(currentUserId)) memberIds.add(currentUserId);
     final row = {
       'id': serverGroup['id'] as String,
       'name': serverGroup['name'] as String,
       'color': serverGroup['color'] as int? ?? 0xFF5E5CE6,
-      'initial': serverGroup['initial'] as String? ?? (serverGroup['name'] as String)[0].toUpperCase(),
+      'initial':
+          serverGroup['initial'] as String? ??
+          (serverGroup['name'] as String)[0].toUpperCase(),
       'task_count': 0,
       'completed_count': 0,
       'created_at': DateTime.now().millisecondsSinceEpoch,
@@ -623,17 +740,22 @@ class DatabaseService {
   String genJoinCode() {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     final r = DateTime.now().millisecondsSinceEpoch % 100000;
-    return '${r.toString().padLeft(5, '0')}-${List.generate(
-        3, (_) => chars[DateTime.now().microsecond % chars.length]).join()}';
+    return '${r.toString().padLeft(5, '0')}-${List.generate(3, (_) => chars[DateTime.now().microsecond % chars.length]).join()}';
   }
 
   /// Try joining a group by code + password locally. Returns error message or null on success.
   /// [currentUserId] must be the caller's actual logged-in user ID.
-  Future<String?> joinGroup(String joinCode, String password,
-      {required String currentUserId}) async {
+  Future<String?> joinGroup(
+    String joinCode,
+    String password, {
+    required String currentUserId,
+  }) async {
     final database = await db;
-    final rows = await database.query('groups',
-        where: 'join_code = ?', whereArgs: [joinCode.trim().toUpperCase()]);
+    final rows = await database.query(
+      'groups',
+      where: 'join_code = ?',
+      whereArgs: [joinCode.trim().toUpperCase()],
+    );
     if (rows.isEmpty) return appL10n().groupNotFound;
 
     final group = rows.first;
@@ -646,9 +768,11 @@ class DatabaseService {
       }
     }
 
-    final memberIds =
-        List<String>.from((jsonDecode(group['member_ids'] as String) as List)
-            .map((e) => e.toString()));
+    final memberIds = List<String>.from(
+      (jsonDecode(group['member_ids'] as String) as List).map(
+        (e) => e.toString(),
+      ),
+    );
     final maxMembers = group['max_members'] as int;
     if (memberIds.length >= maxMembers) {
       return appL10n().groupFull(maxMembers);
@@ -657,8 +781,12 @@ class DatabaseService {
     if (memberIds.contains(currentUserId)) return null; // already a member
 
     memberIds.add(currentUserId);
-    await database.update('groups', {'member_ids': jsonEncode(memberIds)},
-        where: 'id = ?', whereArgs: [group['id']]);
+    await database.update(
+      'groups',
+      {'member_ids': jsonEncode(memberIds)},
+      where: 'id = ?',
+      whereArgs: [group['id']],
+    );
 
     // Create join activity
     final now = DateTime.now().millisecondsSinceEpoch;
@@ -680,14 +808,21 @@ class DatabaseService {
 
   Future<void> updateGroupPermission(String groupId, bool allow) async {
     final database = await db;
-    await database.update('groups', {'members_can_create': allow ? 1 : 0},
-        where: 'id = ?', whereArgs: [groupId]);
+    await database.update(
+      'groups',
+      {'members_can_create': allow ? 1 : 0},
+      where: 'id = ?',
+      whereArgs: [groupId],
+    );
   }
 
   Future<void> leaveGroup(String groupId) async {
     final database = await db;
-    final rows = await database.query('groups',
-        where: 'id = ?', whereArgs: [groupId]);
+    final rows = await database.query(
+      'groups',
+      where: 'id = ?',
+      whereArgs: [groupId],
+    );
     if (rows.isEmpty) return;
 
     final group = rows.first;
@@ -701,7 +836,10 @@ class DatabaseService {
       'type': 'leave',
       'actor_name': l10nLeave.you,
       'actor_color': AppColors.accent.value,
-      'message': l10nLeave.activityLeftGroup(l10nLeave.you, group['name'] as String),
+      'message': l10nLeave.activityLeftGroup(
+        l10nLeave.you,
+        group['name'] as String,
+      ),
       'group_name': group['name'] as String?,
       'is_system': 1,
       'is_read': 0,
@@ -729,16 +867,24 @@ class DatabaseService {
 
   // ─── Users ────────────────────────────────────────────────
 
-  Future<UserModel> createUser(String email, String password, String username, {String? googleId}) async {
+  Future<UserModel> createUser(
+    String email,
+    String password,
+    String username, {
+    String? googleId,
+  }) async {
     final database = await db;
     final id = googleId != null
         ? 'g_${googleId.substring(0, googleId.length.clamp(0, 16))}'
         : 'u_${DateTime.now().millisecondsSinceEpoch}';
     final now = DateTime.now().millisecondsSinceEpoch;
     final avatarColors = [
-      AppColors.accent.value, AppColors.accentRed.value,
-      AppColors.accentOrange.value, AppColors.accentGreen.value,
-      AppColors.accentBlue.value, AppColors.accentPurple.value,
+      AppColors.accent.value,
+      AppColors.accentRed.value,
+      AppColors.accentOrange.value,
+      AppColors.accentGreen.value,
+      AppColors.accentBlue.value,
+      AppColors.accentPurple.value,
     ];
     final color = avatarColors[id.hashCode.abs() % avatarColors.length];
     await database.insert('users', {
@@ -750,10 +896,14 @@ class DatabaseService {
       'google_id': googleId,
       'created_at': now,
     }, conflictAlgorithm: ConflictAlgorithm.replace);
-    await database.insert('user_profile', {'key': 'name_$id', 'value': username.trim()},
-        conflictAlgorithm: ConflictAlgorithm.replace);
-    await database.insert('user_profile', {'key': 'email_$id', 'value': email.trim()},
-        conflictAlgorithm: ConflictAlgorithm.replace);
+    await database.insert('user_profile', {
+      'key': 'name_$id',
+      'value': username.trim(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+    await database.insert('user_profile', {
+      'key': 'email_$id',
+      'value': email.trim(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
     return (await getUser(id))!;
   }
 
@@ -777,36 +927,55 @@ class DatabaseService {
       'google_id': googleId,
       'created_at': now,
     }, conflictAlgorithm: ConflictAlgorithm.replace);
-    await database.insert('user_profile', {'key': 'name_$id', 'value': username.trim()},
-        conflictAlgorithm: ConflictAlgorithm.replace);
-    await database.insert('user_profile', {'key': 'email_$id', 'value': email.trim()},
-        conflictAlgorithm: ConflictAlgorithm.replace);
+    await database.insert('user_profile', {
+      'key': 'name_$id',
+      'value': username.trim(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+    await database.insert('user_profile', {
+      'key': 'email_$id',
+      'value': email.trim(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
     return (await getUser(id))!;
   }
 
   Future<UserModel?> getUser(String id) async {
     final database = await db;
-    final rows = await database.query('users', where: 'id = ?', whereArgs: [id]);
+    final rows = await database.query(
+      'users',
+      where: 'id = ?',
+      whereArgs: [id],
+    );
     if (rows.isEmpty) return null;
     return _rowToUser(rows.first);
   }
 
   Future<UserModel?> getUserByEmail(String email) async {
     final database = await db;
-    final rows = await database.query('users',
-        where: 'email = ?', whereArgs: [email.trim().toLowerCase()]);
+    final rows = await database.query(
+      'users',
+      where: 'email = ?',
+      whereArgs: [email.trim().toLowerCase()],
+    );
     if (rows.isEmpty) return null;
     return _rowToUser(rows.first);
   }
 
   Future<String> getUserPasswordHash(String id) async {
     final database = await db;
-    final rows = await database.query('users',
-        columns: ['password_hash'], where: 'id = ?', whereArgs: [id]);
+    final rows = await database.query(
+      'users',
+      columns: ['password_hash'],
+      where: 'id = ?',
+      whereArgs: [id],
+    );
     return (rows.first['password_hash'] as String?) ?? '';
   }
 
-  Future<void> updateUser(String id, {String? username, int? avatarColor}) async {
+  Future<void> updateUser(
+    String id, {
+    String? username,
+    int? avatarColor,
+  }) async {
     final database = await db;
     final updates = <String, dynamic>{};
     if (username != null) updates['username'] = username;
@@ -815,18 +984,20 @@ class DatabaseService {
       await database.update('users', updates, where: 'id = ?', whereArgs: [id]);
     }
     if (username != null) {
-      await database.insert('user_profile', {'key': 'name_$id', 'value': username},
-          conflictAlgorithm: ConflictAlgorithm.replace);
+      await database.insert('user_profile', {
+        'key': 'name_$id',
+        'value': username,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
     }
   }
 
   UserModel _rowToUser(Map<String, dynamic> r) => UserModel(
-        id: r['id'] as String,
-        email: r['email'] as String,
-        username: r['username'] as String,
-        avatarColor: Color(r['avatar_color'] as int),
-        googleId: r['google_id'] as String?,
-      );
+    id: r['id'] as String,
+    email: r['email'] as String,
+    username: r['username'] as String,
+    avatarColor: Color(r['avatar_color'] as int),
+    googleId: r['google_id'] as String?,
+  );
 
   // ─── Activities ──────────────────────────────────────────
 
@@ -838,14 +1009,18 @@ class DatabaseService {
   Future<int> getUnreadActivityCount() async {
     final database = await db;
     final result = await database.rawQuery(
-        "SELECT COUNT(*) as cnt FROM activities WHERE is_read = 0");
+      "SELECT COUNT(*) as cnt FROM activities WHERE is_read = 0",
+    );
     return (result.first['cnt'] as int?) ?? 0;
   }
 
   Future<void> insertActivity(Map<String, dynamic> row) async {
     final database = await db;
-    await database.insert('activities', row,
-        conflictAlgorithm: ConflictAlgorithm.replace);
+    await database.insert(
+      'activities',
+      row,
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
   }
 
   Future<void> markAllActivitiesRead() async {
@@ -873,16 +1048,21 @@ class DatabaseService {
 
   Future<void> setProfileValue(String key, String value) async {
     final database = await db;
-    await database.insert('user_profile', {'key': key, 'value': value},
-        conflictAlgorithm: ConflictAlgorithm.replace);
+    await database.insert('user_profile', {
+      'key': key,
+      'value': value,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   Future<Map<String, int>> getProfileStats() async {
     final database = await db;
     final completedResult = await database.rawQuery(
-        'SELECT COUNT(*) as cnt FROM tasks WHERE status = ?', ['done']);
+      'SELECT COUNT(*) as cnt FROM tasks WHERE status = ?',
+      ['done'],
+    );
     final groupsResult = await database.rawQuery(
-        'SELECT COUNT(*) as cnt FROM groups');
+      'SELECT COUNT(*) as cnt FROM groups',
+    );
     final completed = (completedResult.first['cnt'] as int?) ?? 0;
     final groups = (groupsResult.first['cnt'] as int?) ?? 0;
     return {'completed': completed, 'groups': groups};
@@ -916,8 +1096,11 @@ class DatabaseService {
     return rows.map(_rowToMessage).toList();
   }
 
-  Future<void> insertMessage(MessageModel msg,
-      {String? taskId, String? groupId}) async {
+  Future<void> insertMessage(
+    MessageModel msg, {
+    String? taskId,
+    String? groupId,
+  }) async {
     final database = await db;
     await database.insert('messages', {
       'id': msg.id,
@@ -967,32 +1150,31 @@ class DatabaseService {
   }
 
   Map<String, dynamic> _taskToRow(TaskModel t) => {
-        'id': t.id,
-        'title': t.title,
-        'due_date': t.dueDate?.millisecondsSinceEpoch,
-        'priority': t.priority.name,
-        'status': t.status.name,
-        'created_by': t.createdBy,
-        'assigned_to': t.assignedTo,
-        'group_id': t.groupId,
-        'group_name': t.groupName,
-        'group_color': t.groupColor.value,
-        'group_initial': t.groupInitial,
-        'show_on_lock_screen': t.showOnLockScreen ? 1 : 0,
-        'created_at': t.createdAt.millisecondsSinceEpoch,
-        'updated_at': t.updatedAt.millisecondsSinceEpoch,
-      };
+    'id': t.id,
+    'title': t.title,
+    'due_date': t.dueDate?.millisecondsSinceEpoch,
+    'priority': t.priority.name,
+    'status': t.status.name,
+    'created_by': t.createdBy,
+    'assigned_to': t.assignedTo,
+    'group_id': t.groupId,
+    'group_name': t.groupName,
+    'group_color': t.groupColor.value,
+    'group_initial': t.groupInitial,
+    'show_on_lock_screen': t.showOnLockScreen ? 1 : 0,
+    'created_at': t.createdAt.millisecondsSinceEpoch,
+    'updated_at': t.updatedAt.millisecondsSinceEpoch,
+  };
 
   MessageModel _rowToMessage(Map<String, dynamic> r) => MessageModel(
-        id: r['id'] as String,
-        text: r['text'] as String,
-        senderId: r['sender_id'] as String,
-        senderName: r['sender_name'] as String,
-        senderColor: Color(r['sender_color'] as int),
-        isMe: (r['is_me'] as int) == 1,
-        createdAt:
-            DateTime.fromMillisecondsSinceEpoch(r['created_at'] as int),
-      );
+    id: r['id'] as String,
+    text: r['text'] as String,
+    senderId: r['sender_id'] as String,
+    senderName: r['sender_name'] as String,
+    senderColor: Color(r['sender_color'] as int),
+    isMe: (r['is_me'] as int) == 1,
+    createdAt: DateTime.fromMillisecondsSinceEpoch(r['created_at'] as int),
+  );
 
   // ─── Expenses ──────────────────────────────────────────────
 
@@ -1007,10 +1189,7 @@ class DatabaseService {
         orderBy: 'expense_date DESC',
       );
     } else {
-      rows = await database.query(
-        'expenses',
-        orderBy: 'expense_date DESC',
-      );
+      rows = await database.query('expenses', orderBy: 'expense_date DESC');
     }
     return rows.map(_rowToExpense).toList();
   }
@@ -1026,10 +1205,15 @@ class DatabaseService {
   }
 
   Future<void> insertExpense(ExpenseModel expense) async {
-    debugPrint('[DB] insertExpense called: id=${expense.id}, amount=${expense.amount}');
+    debugPrint(
+      '[DB] insertExpense called: id=${expense.id}, amount=${expense.amount}',
+    );
     final database = await db;
-    await database.insert('expenses', _expenseToRow(expense),
-        conflictAlgorithm: ConflictAlgorithm.replace);
+    await database.insert(
+      'expenses',
+      _expenseToRow(expense),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
     debugPrint('[DB] insertExpense done: id=${expense.id}');
   }
 
@@ -1063,7 +1247,8 @@ class DatabaseService {
     List<String> tags;
     try {
       tags = List<String>.from(
-          (jsonDecode(tagsRaw) as List).map((e) => e.toString()));
+        (jsonDecode(tagsRaw) as List).map((e) => e.toString()),
+      );
     } catch (_) {
       tags = [];
     }
@@ -1075,7 +1260,9 @@ class DatabaseService {
       currency: r['currency'] as String? ?? 'CNY',
       category: r['category'] as String? ?? 'other',
       description: r['description'] as String? ?? '',
-      expenseDate: DateTime.fromMillisecondsSinceEpoch(r['expense_date'] as int),
+      expenseDate: DateTime.fromMillisecondsSinceEpoch(
+        r['expense_date'] as int,
+      ),
       isAsset: (r['is_asset'] as int? ?? 0) == 1,
       assetName: r['asset_name'] as String?,
       assetValue: r['asset_value'] as double?,
@@ -1089,22 +1276,22 @@ class DatabaseService {
   }
 
   Map<String, dynamic> _expenseToRow(ExpenseModel e) => {
-        'id': e.id,
-        'user_id': e.userId,
-        'amount': e.amount,
-        'currency': e.currency,
-        'category': e.category,
-        'description': e.description,
-        'expense_date': e.expenseDate.millisecondsSinceEpoch,
-        'is_asset': e.isAsset ? 1 : 0,
-        'asset_name': e.assetName,
-        'asset_value': e.assetValue,
-        'notes': e.notes,
-        'tags': jsonEncode(e.tags),
-        'created_at': e.createdAt.millisecondsSinceEpoch,
-        'updated_at': e.updatedAt?.millisecondsSinceEpoch,
-        'synced': 0,
-      };
+    'id': e.id,
+    'user_id': e.userId,
+    'amount': e.amount,
+    'currency': e.currency,
+    'category': e.category,
+    'description': e.description,
+    'expense_date': e.expenseDate.millisecondsSinceEpoch,
+    'is_asset': e.isAsset ? 1 : 0,
+    'asset_name': e.assetName,
+    'asset_value': e.assetValue,
+    'notes': e.notes,
+    'tags': jsonEncode(e.tags),
+    'created_at': e.createdAt.millisecondsSinceEpoch,
+    'updated_at': e.updatedAt?.millisecondsSinceEpoch,
+    'synced': 0,
+  };
 
   // ─── Journals ────────────────────────────────────────────────
 
@@ -1136,8 +1323,11 @@ class DatabaseService {
   Future<void> insertJournal(JournalModel journal) async {
     debugPrint('[DB] insertJournal: id=${journal.id}');
     final database = await db;
-    await database.insert('journals', _journalToRow(journal),
-        conflictAlgorithm: ConflictAlgorithm.replace);
+    await database.insert(
+      'journals',
+      _journalToRow(journal),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
   }
 
   Future<void> updateJournal(JournalModel journal) async {
@@ -1170,7 +1360,11 @@ class DatabaseService {
       id: r['id'] as String,
       userId: r['user_id'] as String? ?? '',
       content: r['content'] as String? ?? '',
-      journalDate: DateTime.fromMillisecondsSinceEpoch(r['journal_date'] as int),
+      mood: r['mood'] as String?,
+      attachments: JournalAttachment.listFromJson(r['attachments'] as String?),
+      journalDate: DateTime.fromMillisecondsSinceEpoch(
+        r['journal_date'] as int,
+      ),
       createdAt: DateTime.fromMillisecondsSinceEpoch(r['created_at'] as int),
       updatedAt: r['updated_at'] != null
           ? DateTime.fromMillisecondsSinceEpoch(r['updated_at'] as int)
@@ -1179,14 +1373,16 @@ class DatabaseService {
   }
 
   Map<String, dynamic> _journalToRow(JournalModel j) => {
-        'id': j.id,
-        'user_id': j.userId,
-        'content': j.content,
-        'journal_date': j.journalDate.millisecondsSinceEpoch,
-        'created_at': j.createdAt.millisecondsSinceEpoch,
-        'updated_at': j.updatedAt?.millisecondsSinceEpoch,
-        'synced': 0,
-      };
+    'id': j.id,
+    'user_id': j.userId,
+    'content': j.content,
+    'mood': j.mood,
+    'attachments': JournalAttachment.listToJson(j.attachments),
+    'journal_date': j.journalDate.millisecondsSinceEpoch,
+    'created_at': j.createdAt.millisecondsSinceEpoch,
+    'updated_at': j.updatedAt?.millisecondsSinceEpoch,
+    'synced': 0,
+  };
 
   // ─── Habits ──────────────────────────────────────────────────
 
@@ -1202,26 +1398,41 @@ class DatabaseService {
 
   Future<void> insertHabit(HabitModel habit) async {
     final database = await db;
-    await database.insert('habits', habit.toMap(),
-        conflictAlgorithm: ConflictAlgorithm.replace);
+    await database.insert(
+      'habits',
+      habit.toMap(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
   }
 
   Future<void> updateHabit(HabitModel habit) async {
     final database = await db;
-    await database.update('habits', habit.toMap(),
-        where: 'id = ?', whereArgs: [habit.id]);
+    await database.update(
+      'habits',
+      habit.toMap(),
+      where: 'id = ?',
+      whereArgs: [habit.id],
+    );
   }
 
   Future<void> deleteHabit(String id) async {
     final database = await db;
     await database.delete('habits', where: 'id = ?', whereArgs: [id]);
-    await database.delete('habit_checkins', where: 'habit_id = ?', whereArgs: [id]);
+    await database.delete(
+      'habit_checkins',
+      where: 'habit_id = ?',
+      whereArgs: [id],
+    );
   }
 
   Future<void> archiveHabit(String id) async {
     final database = await db;
-    await database.update('habits', {'is_archived': 1},
-        where: 'id = ?', whereArgs: [id]);
+    await database.update(
+      'habits',
+      {'is_archived': 1},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
   }
 
   // ─── Habit Check-ins ─────────────────────────────────────────
@@ -1249,9 +1460,16 @@ class DatabaseService {
     return rows.map((r) => HabitCheckIn.fromMap(r)).toList();
   }
 
-  Future<List<HabitCheckIn>> getCheckInsInDateRange(DateTime start, DateTime end) async {
+  Future<List<HabitCheckIn>> getCheckInsInDateRange(
+    DateTime start,
+    DateTime end,
+  ) async {
     final database = await db;
-    final s = DateTime(start.year, start.month, start.day).millisecondsSinceEpoch;
+    final s = DateTime(
+      start.year,
+      start.month,
+      start.day,
+    ).millisecondsSinceEpoch;
     final e = DateTime(end.year, end.month, end.day).millisecondsSinceEpoch;
     final rows = await database.query(
       'habit_checkins',
@@ -1261,13 +1479,20 @@ class DatabaseService {
     return rows.map((r) => HabitCheckIn.fromMap(r)).toList();
   }
 
-  Future<List<HabitCheckIn>> getCheckInsForHabit(String habitId,
-      {DateTime? from, DateTime? to}) async {
+  Future<List<HabitCheckIn>> getCheckInsForHabit(
+    String habitId, {
+    DateTime? from,
+    DateTime? to,
+  }) async {
     final database = await db;
     String? where;
     List<dynamic>? whereArgs;
     if (from != null && to != null) {
-      final fromMs = DateTime(from.year, from.month, from.day).millisecondsSinceEpoch;
+      final fromMs = DateTime(
+        from.year,
+        from.month,
+        from.day,
+      ).millisecondsSinceEpoch;
       final toMs = DateTime(to.year, to.month, to.day).millisecondsSinceEpoch;
       where = 'habit_id = ? AND date >= ? AND date <= ?';
       whereArgs = [habitId, fromMs, toMs];
@@ -1291,8 +1516,11 @@ class DatabaseService {
 
   Future<void> upsertCheckIn(HabitCheckIn checkIn) async {
     final database = await db;
-    await database.insert('habit_checkins', checkIn.toMap(),
-        conflictAlgorithm: ConflictAlgorithm.replace);
+    await database.insert(
+      'habit_checkins',
+      checkIn.toMap(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
   }
 
   Future<void> deleteCheckIn(String habitId, DateTime date) async {
@@ -1321,7 +1549,7 @@ class DatabaseService {
         .toList();
     final today = DateTime(date.year, date.month, date.day);
     final yesterday = today.subtract(const Duration(days: 1));
-    
+
     final dateSet = dates.toSet();
     if (!dateSet.contains(today) && !dateSet.contains(yesterday)) {
       return 0;
@@ -1338,11 +1566,17 @@ class DatabaseService {
   }
 
   /// Returns a map of date-string -> completed for heatmap visualization.
-  Future<Map<String, bool>> getHabitHeatmap(String habitId,
-      {int daysBack = 365}) async {
+  Future<Map<String, bool>> getHabitHeatmap(
+    String habitId, {
+    int daysBack = 365,
+  }) async {
     final database = await db;
     final from = DateTime.now().subtract(Duration(days: daysBack));
-    final fromMs = DateTime(from.year, from.month, from.day).millisecondsSinceEpoch;
+    final fromMs = DateTime(
+      from.year,
+      from.month,
+      from.day,
+    ).millisecondsSinceEpoch;
     final rows = await database.query(
       'habit_checkins',
       where: 'habit_id = ? AND date >= ?',
@@ -1351,7 +1585,8 @@ class DatabaseService {
     final map = <String, bool>{};
     for (final r in rows) {
       final d = DateTime.fromMillisecondsSinceEpoch(r['date'] as int);
-      final key = '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+      final key =
+          '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
       map[key] = (r['is_completed'] as int? ?? 1) == 1;
     }
     return map;

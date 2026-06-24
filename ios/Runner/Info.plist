@@ -28,6 +28,10 @@
 	<true/>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>OneSay 需要使用麦克风将您的语音转换为记事内容。</string>
+	<key>NSCameraUsageDescription</key>
+	<string>OneSay 需要使用相机为记事添加照片。</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>OneSay 需要访问照片以便为记事添加图片。</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

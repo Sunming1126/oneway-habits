@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/locale/l10n_extension.dart';
 import '../../data/models/expense_model.dart';
 import '../../data/services/cloud_service.dart';
 import '../../data/services/database_service.dart';
 import '../../data/services/session_service.dart';
+import 'app_toast.dart';
 
 class ExpenseConfirmSheet extends StatefulWidget {
   final double amount;
@@ -161,19 +163,13 @@ class _ExpenseConfirmSheetState extends State<ExpenseConfirmSheet> {
     });
 
     if (!mounted) return;
+    showAppToast(
+      context,
+      message: auto ? '已自动保存' : context.l10n.expenseRecordSaved,
+      icon: Icons.check_rounded,
+    );
     Navigator.of(context).pop(true);
     widget.onSaved?.call();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        behavior: SnackBarBehavior.floating,
-        margin: const EdgeInsets.fromLTRB(16, 0, 16, 92),
-        backgroundColor: AppColors.fg,
-        content: Text(
-          auto ? 'Auto saved' : 'Expense saved',
-          style: const TextStyle(color: Colors.white),
-        ),
-      ),
-    );
   }
 
   Future<void> _pickDate() async {

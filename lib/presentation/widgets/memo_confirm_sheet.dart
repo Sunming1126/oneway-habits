@@ -9,7 +9,7 @@ import '../../data/services/cloud_service.dart';
 import '../../data/services/database_service.dart';
 import '../../data/services/llm_service.dart';
 import '../../data/services/session_service.dart';
-import 'glass_container.dart';
+import 'app_toast.dart';
 import 'sheet_surface.dart';
 import '../../data/services/notification_service.dart';
 
@@ -86,7 +86,8 @@ class _MemoConfirmSheetState extends State<MemoConfirmSheet> {
     String groupInitial = 'P';
     if (groupId != null || (groupName != null && groupName.isNotEmpty)) {
       final rows = await db.getGroupRows(
-          userId: SessionService.instance.currentUserId);
+        userId: SessionService.instance.currentUserId,
+      );
       Map<String, dynamic>? row;
       if (groupId != null) {
         for (final r in rows) {
@@ -156,19 +157,12 @@ class _MemoConfirmSheetState extends State<MemoConfirmSheet> {
     }
 
     if (!mounted) return;
-    final ctx = context;
-    Navigator.of(ctx).pop(true);
-    ScaffoldMessenger.of(ctx).showSnackBar(
-      SnackBar(
-        behavior: SnackBarBehavior.floating,
-        margin: const EdgeInsets.fromLTRB(16, 0, 16, 92),
-        backgroundColor: AppColors.fg,
-        content: Text(
-          auto ? l10n.autoSaved(task.title) : l10n.memoSaved(task.title),
-          style: const TextStyle(color: Colors.white),
-        ),
-      ),
+    showAppToast(
+      context,
+      message: auto ? l10n.autoSaved(task.title) : l10n.memoSaved(task.title),
+      icon: Icons.check_rounded,
     );
+    Navigator.of(context).pop(true);
   }
 
   Future<void> _pickDate() async {
@@ -189,7 +183,12 @@ class _MemoConfirmSheetState extends State<MemoConfirmSheet> {
     setState(() {
       _memo = _memo.copyWith(
         dueDate: DateTime(
-            date.year, date.month, date.day, time.hour, time.minute),
+          date.year,
+          date.month,
+          date.day,
+          time.hour,
+          time.minute,
+        ),
       );
     });
   }
@@ -210,7 +209,8 @@ class _MemoConfirmSheetState extends State<MemoConfirmSheet> {
           children: [
             Center(
               child: Container(
-                width: 40, height: 4,
+                width: 40,
+                height: 4,
                 decoration: BoxDecoration(
                   color: AppColors.border,
                   borderRadius: BorderRadius.circular(2),
@@ -220,13 +220,13 @@ class _MemoConfirmSheetState extends State<MemoConfirmSheet> {
             const SizedBox(height: 14),
             Row(
               children: [
-                Icon(Icons.auto_awesome,
-                    size: 18, color: AppColors.accent),
+                Icon(Icons.auto_awesome, size: 18, color: AppColors.accent),
                 const SizedBox(width: 6),
                 Text(
                   l10n.aiDraftedMemo,
                   style: const TextStyle(
-                    fontSize: 15, fontWeight: FontWeight.w700,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
                     color: AppColors.fg,
                   ),
                 ),
@@ -251,9 +251,7 @@ class _MemoConfirmSheetState extends State<MemoConfirmSheet> {
                 minHeight: 4,
                 backgroundColor: AppColors.surfaceStrong,
                 valueColor: AlwaysStoppedAnimation(
-                  _remaining <= 10
-                      ? AppColors.accentRed
-                      : AppColors.accent,
+                  _remaining <= 10 ? AppColors.accentRed : AppColors.accent,
                 ),
               ),
             ),
@@ -276,17 +274,22 @@ class _MemoConfirmSheetState extends State<MemoConfirmSheet> {
               trailing: _memo.dueDate == null
                   ? null
                   : IconButton(
-                      icon: const Icon(Icons.close,
-                          size: 16, color: AppColors.muted),
-                      onPressed: () => setState(() =>
-                          _memo = _memo.copyWith(clearDueDate: true)),
+                      icon: const Icon(
+                        Icons.close,
+                        size: 16,
+                        color: AppColors.muted,
+                      ),
+                      onPressed: () => setState(
+                        () => _memo = _memo.copyWith(clearDueDate: true),
+                      ),
                     ),
             ),
             const SizedBox(height: 8),
             _row(
               icon: Icons.flag_outlined,
               label: l10n.priorityLabel(
-                  TaskFormat.priorityName(l10n, _memo.priority)),
+                TaskFormat.priorityName(l10n, _memo.priority),
+              ),
               onTap: () async {
                 final p = await showModalBottomSheet<TaskPriority>(
                   context: context,
@@ -294,11 +297,12 @@ class _MemoConfirmSheetState extends State<MemoConfirmSheet> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: TaskPriority.values
-                          .map((p) => ListTile(
-                                title: Text(
-                                    TaskFormat.priorityName(l10n, p)),
-                                onTap: () => Navigator.pop(ctx, p),
-                              ))
+                          .map(
+                            (p) => ListTile(
+                              title: Text(TaskFormat.priorityName(l10n, p)),
+                              onTap: () => Navigator.pop(ctx, p),
+                            ),
+                          )
                           .toList(),
                     ),
                   ),
@@ -316,7 +320,8 @@ class _MemoConfirmSheetState extends State<MemoConfirmSheet> {
                   : l10n.groupLabel(_memo.groupName!),
               onTap: () async {
                 final groups = await DatabaseService.instance.getGroupRows(
-                    userId: SessionService.instance.currentUserId);
+                  userId: SessionService.instance.currentUserId,
+                );
                 if (!mounted) return;
                 final name = await showModalBottomSheet<String>(
                   context: context,
@@ -329,11 +334,13 @@ class _MemoConfirmSheetState extends State<MemoConfirmSheet> {
                           title: Text(l10n.noGroup),
                           onTap: () => Navigator.pop(ctx, ''),
                         ),
-                        ...groups.map((g) => ListTile(
-                              title: Text(g['name'] as String),
-                              onTap: () => Navigator.pop(
-                                  ctx, g['name'] as String),
-                            )),
+                        ...groups.map(
+                          (g) => ListTile(
+                            title: Text(g['name'] as String),
+                            onTap: () =>
+                                Navigator.pop(ctx, g['name'] as String),
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -351,10 +358,7 @@ class _MemoConfirmSheetState extends State<MemoConfirmSheet> {
                   }
                 }
                 setState(() {
-                  _memo = _memo.copyWith(
-                    groupName: name,
-                    groupId: pickedId,
-                  );
+                  _memo = _memo.copyWith(groupName: name, groupId: pickedId);
                 });
               },
             ),
@@ -374,8 +378,10 @@ class _MemoConfirmSheetState extends State<MemoConfirmSheet> {
                         borderRadius: BorderRadius.circular(14),
                       ),
                     ),
-                    child: Text(l10n.discard,
-                        style: const TextStyle(color: AppColors.fg)),
+                    child: Text(
+                      l10n.discard,
+                      style: const TextStyle(color: AppColors.fg),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -391,8 +397,10 @@ class _MemoConfirmSheetState extends State<MemoConfirmSheet> {
                         borderRadius: BorderRadius.circular(14),
                       ),
                     ),
-                    child: Text(l10n.saveNow,
-                        style: const TextStyle(fontWeight: FontWeight.w700)),
+                    child: Text(
+                      l10n.saveNow,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
                   ),
                 ),
               ],
@@ -423,17 +431,16 @@ class _MemoConfirmSheetState extends State<MemoConfirmSheet> {
             Icon(icon, size: 18, color: AppColors.muted),
             const SizedBox(width: 10),
             Expanded(
-              child: Text(label,
-                  style: const TextStyle(
-                      fontSize: 14, color: AppColors.fg)),
+              child: Text(
+                label,
+                style: const TextStyle(fontSize: 14, color: AppColors.fg),
+              ),
             ),
             if (trailing != null) trailing,
-            const Icon(Icons.chevron_right,
-                size: 18, color: AppColors.muted),
+            const Icon(Icons.chevron_right, size: 18, color: AppColors.muted),
           ],
         ),
       ),
     );
   }
-
 }

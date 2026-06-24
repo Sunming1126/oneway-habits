@@ -749,7 +749,7 @@ app.post('/api/journals', (req, res) => {
   const userId = authHeader.replace('Bearer ', '').trim();
   if (!userId) return res.status(401).json({ error: 'Unauthorized' });
 
-  const { id, content, journalDate } = req.body;
+  const { id, content, journalDate, mood, attachments } = req.body;
 
   if (!id || !content) {
     return res.status(400).json({ error: 'Missing required fields: id, content' });
@@ -760,6 +760,8 @@ app.post('/api/journals', (req, res) => {
     id: String(id),
     userId,
     content: String(content),
+    mood: mood || null,
+    attachments: attachments || '[]',
     journalDate: journalDate || new Date().toISOString().slice(0, 10),
     createdAt: new Date().toISOString(),
   };

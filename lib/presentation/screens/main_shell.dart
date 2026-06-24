@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/material.dart';
@@ -50,7 +51,7 @@ class _MainShellState extends State<MainShell>
   final _expenseReloadNotifier = ValueNotifier<int>(0);
   final _expenseAddNotifier = ValueNotifier<int>(0);
   int _index = 0;
-  int _recordTabIndex = 0;
+  int _recordTabIndex = 1;
 
   // Voice recording state
   bool _recording = false;
@@ -607,162 +608,19 @@ class _MainShellState extends State<MainShell>
   }
 
   void _showManualInputDialog() {
-    final controller = TextEditingController();
-    final lang = LocaleService.instance.localeCode;
-    String titleText = '手动记事';
-    String hintText = '写点什么... 例如：\n- 今天天气真好，去公园散步了';
-    String buttonText = '保存记事';
-
-    if (lang == 'en') {
-      titleText = 'Manual Note';
-      hintText =
-          'Write something... For example:\n- It\'s a nice day today, went for a walk in the park.';
-      buttonText = 'Save Note';
-    } else if (lang == 'ja') {
-      titleText = '手動メモ';
-      hintText = '何か書いてみましょう... 例：\n- 今日はとてもいい天気で、公園を散歩しました';
-      buttonText = 'メモを保存';
-    } else if (lang == 'es') {
-      titleText = 'Nota Manual';
-      hintText =
-          'Escribe algo... Por ejemplo:\n- Hace un buen día hoy, fui a pasear por el parque.';
-      buttonText = 'Guardar Nota';
-    }
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) {
-        return Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.of(ctx).viewInsets.bottom,
-          ),
-          child: Container(
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-            ),
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      titleText,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.fg,
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(
-                        Icons.close,
-                        size: 20,
-                        color: AppColors.muted,
-                      ),
-                      onPressed: () => Navigator.pop(ctx),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Container(
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade50,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: Colors.grey.shade200),
-                  ),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 4,
-                  ),
-                  child: TextField(
-                    controller: controller,
-                    maxLines: 4,
-                    minLines: 2,
-                    autofocus: true,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      height: 1.4,
-                      color: AppColors.fg,
-                    ),
-                    decoration: InputDecoration(
-                      hintText: hintText,
-                      hintStyle: TextStyle(
-                        color: Colors.black.withValues(alpha: 0.24),
-                        fontSize: 13,
-                        height: 1.5,
-                      ),
-                      border: InputBorder.none,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                SizedBox(
-                  width: double.infinity,
-                  height: 48,
-                  child: ElevatedButton(
-                    onPressed: () {
-                      final text = controller.text.trim();
-                      if (text.isNotEmpty) {
-                        Navigator.pop(ctx);
-                        _processManualInput(text);
-                      }
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.accent,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(24),
-                      ),
-                    ),
-                    child: Text(
-                      buttonText,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Future<void> _processManualInput(String text) async {
-    setState(() => _processing = true);
-    try {
-      setState(() => _processing = false);
-      if (!mounted) return;
-
-      // 所有的手动添加的记事都作为Journal(随笔/日记)进行直接保存，不走LLM繁琐的解析分流。
-      final saved = await JournalConfirmSheet.show(
-        context,
-        content: text,
-        journalDate: DateTime.now(),
-      );
-      if (saved == true && mounted) {
-        await QuotaService.instance.recordUsage();
-        _journalReloadNotifier.value++;
-      }
-    } catch (e) {
-      debugPrint('[Manual] error saving journal: $e');
-      if (mounted) {
-        setState(() {
-          _processing = false;
-          _recError = '保存失败，请稍后重试';
+    JournalConfirmSheet.show(context, content: '', journalDate: DateTime.now())
+        .then((saved) async {
+          if (saved == true && mounted) {
+            await QuotaService.instance.recordUsage();
+            _journalReloadNotifier.value++;
+          }
+        })
+        .catchError((e) {
+          debugPrint('[Manual] error saving journal: $e');
+          if (mounted) {
+            setState(() => _recError = '保存失败，请稍后重试');
+          }
         });
-      }
-    }
   }
 
   void _resetRecording() {
@@ -1984,38 +1842,6 @@ class _RecordTabBar extends StatelessWidget {
         children: [
           Expanded(
             child: GestureDetector(
-              onTap: () => onTabSelected(0),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                decoration: BoxDecoration(
-                  color: isJournal
-                      ? AppColors.accent.withValues(alpha: 0.12)
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: isJournal
-                        ? AppColors.accent.withValues(alpha: 0.4)
-                        : Colors.transparent,
-                    width: 1.2,
-                  ),
-                ),
-                child: Center(
-                  child: Text(
-                    journalLabel,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: isJournal ? FontWeight.w700 : FontWeight.w500,
-                      color: isJournal ? AppColors.accent : AppColors.muted,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: GestureDetector(
               onTap: () => onTabSelected(1),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 200),
@@ -2041,6 +1867,38 @@ class _RecordTabBar extends StatelessWidget {
                           ? FontWeight.w700
                           : FontWeight.w500,
                       color: !isJournal ? AppColors.accent : AppColors.muted,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: GestureDetector(
+              onTap: () => onTabSelected(0),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                decoration: BoxDecoration(
+                  color: isJournal
+                      ? AppColors.accent.withValues(alpha: 0.12)
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: isJournal
+                        ? AppColors.accent.withValues(alpha: 0.4)
+                        : Colors.transparent,
+                    width: 1.2,
+                  ),
+                ),
+                child: Center(
+                  child: Text(
+                    journalLabel,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: isJournal ? FontWeight.w700 : FontWeight.w500,
+                      color: isJournal ? AppColors.accent : AppColors.muted,
                     ),
                   ),
                 ),
@@ -2193,6 +2051,10 @@ class _JournalTabContentState extends State<_JournalTabContent>
     );
   }
 
+  void _openJournalDetail(JournalModel j) {
+    _showJournalDetailSheet(context, j);
+  }
+
   String _dayLabel(DateTime d) {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
@@ -2235,6 +2097,7 @@ class _JournalTabContentState extends State<_JournalTabContent>
                   dayLabel: _dayLabel(day),
                   onDelete: _deleteJournal,
                   onEdit: _openEditJournal,
+                  onOpen: _openJournalDetail,
                 );
               }, childCount: _groupedByDay.length),
             ),
@@ -2251,6 +2114,7 @@ class _JournalDaySection extends StatelessWidget {
   final String dayLabel;
   final void Function(JournalModel) onDelete;
   final void Function(JournalModel) onEdit;
+  final void Function(JournalModel) onOpen;
 
   const _JournalDaySection({
     required this.day,
@@ -2258,6 +2122,7 @@ class _JournalDaySection extends StatelessWidget {
     required this.dayLabel,
     required this.onDelete,
     required this.onEdit,
+    required this.onOpen,
   });
 
   @override
@@ -2281,6 +2146,7 @@ class _JournalDaySection extends StatelessWidget {
             journal: j,
             onDelete: () => onDelete(j),
             onEdit: () => onEdit(j),
+            onOpen: () => onOpen(j),
           ),
         ),
       ],
@@ -2292,11 +2158,13 @@ class _JournalCardCompact extends StatelessWidget {
   final JournalModel journal;
   final VoidCallback onDelete;
   final VoidCallback onEdit;
+  final VoidCallback onOpen;
 
   const _JournalCardCompact({
     required this.journal,
     required this.onDelete,
     required this.onEdit,
+    required this.onOpen,
   });
 
   @override
@@ -2323,99 +2191,453 @@ class _JournalCardCompact extends StatelessWidget {
           ],
         ),
       ),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 10),
-        child: GlassContainer(
+      child: GestureDetector(
+        onTap: onOpen,
+        child: Container(
           margin: EdgeInsets.zero,
-          padding: const EdgeInsets.all(14),
-          borderRadius: 16,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Text(
-                      journal.content,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        height: 1.5,
-                        color: AppColors.fg,
-                      ),
-                      maxLines: 5,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  PopupMenuButton<String>(
-                    icon: Icon(
-                      Icons.more_vert,
-                      size: 20,
-                      color: AppColors.muted,
-                    ),
-                    padding: EdgeInsets.zero,
-                    onSelected: (val) {
-                      if (val == 'edit') onEdit();
-                      if (val == 'delete') onDelete();
-                    },
-                    itemBuilder: (_) => [
-                      PopupMenuItem(
-                        value: 'edit',
-                        height: 40,
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.edit_outlined,
-                              size: 18,
-                              color: AppColors.accentBlue,
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              'Edit',
-                              style: TextStyle(
-                                fontSize: 14,
-                                color: AppColors.fg,
-                              ),
-                            ),
-                          ],
+          child: GlassContainer(
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.all(14),
+            borderRadius: 16,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        journal.content,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          height: 1.5,
+                          color: AppColors.fg,
                         ),
+                        maxLines: 5,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                      PopupMenuItem(
-                        value: 'delete',
-                        height: 40,
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.delete_outline,
-                              size: 18,
-                              color: AppColors.accentRed,
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              'Delete',
-                              style: TextStyle(
-                                fontSize: 14,
+                    ),
+                    PopupMenuButton<String>(
+                      icon: Icon(
+                        Icons.more_vert,
+                        size: 20,
+                        color: AppColors.muted,
+                      ),
+                      padding: EdgeInsets.zero,
+                      onSelected: (val) {
+                        if (val == 'edit') onEdit();
+                        if (val == 'delete') onDelete();
+                      },
+                      itemBuilder: (_) => [
+                        PopupMenuItem(
+                          value: 'edit',
+                          height: 40,
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.edit_outlined,
+                                size: 18,
+                                color: AppColors.accentBlue,
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                'Edit',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  color: AppColors.fg,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        PopupMenuItem(
+                          value: 'delete',
+                          height: 40,
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.delete_outline,
+                                size: 18,
                                 color: AppColors.accentRed,
                               ),
-                            ),
-                          ],
+                              const SizedBox(width: 8),
+                              Text(
+                                'Delete',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  color: AppColors.accentRed,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
+                      ],
+                    ),
+                  ],
+                ),
+                if (journal.mood != null || journal.attachments.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  _JournalAttachmentSummary(journal: journal),
                 ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                '${journal.createdAt.hour.toString().padLeft(2, '0')}:${journal.createdAt.minute.toString().padLeft(2, '0')}',
-                style: TextStyle(fontSize: 11, color: AppColors.muted),
-              ),
-            ],
+                const SizedBox(height: 8),
+                Text(
+                  '${journal.createdAt.hour.toString().padLeft(2, '0')}:${journal.createdAt.minute.toString().padLeft(2, '0')}',
+                  style: TextStyle(fontSize: 11, color: AppColors.muted),
+                ),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
+}
+
+class _JournalAttachmentSummary extends StatelessWidget {
+  final JournalModel journal;
+
+  const _JournalAttachmentSummary({required this.journal});
+
+  @override
+  Widget build(BuildContext context) {
+    final imageCount = journal.attachments.where((a) => a.isImage).length;
+    final audioCount = journal.attachments.where((a) => a.isAudio).length;
+
+    return Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        if (journal.mood != null)
+          _JournalSummaryPill(icon: Icons.mood_rounded, label: journal.mood!),
+        if (imageCount > 0)
+          _JournalSummaryPill(
+            icon: Icons.image_outlined,
+            label: '$imageCount 张照片',
+          ),
+        if (audioCount > 0)
+          _JournalSummaryPill(
+            icon: Icons.graphic_eq_rounded,
+            label: '$audioCount 段录音',
+          ),
+      ],
+    );
+  }
+}
+
+class _JournalSummaryPill extends StatelessWidget {
+  final IconData icon;
+  final String label;
+
+  const _JournalSummaryPill({required this.icon, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(
+        color: AppColors.accent.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: AppColors.accent),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: AppColors.accent,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+void _showJournalDetailSheet(BuildContext context, JournalModel journal) {
+  showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    barrierColor: Colors.black.withValues(alpha: 0.22),
+    builder: (_) => _JournalDetailSheet(journal: journal),
+  );
+}
+
+class _JournalDetailSheet extends StatefulWidget {
+  final JournalModel journal;
+
+  const _JournalDetailSheet({required this.journal});
+
+  @override
+  State<_JournalDetailSheet> createState() => _JournalDetailSheetState();
+}
+
+class _JournalDetailSheetState extends State<_JournalDetailSheet> {
+  int _tab = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final tabs = const ['正文', '照片', '语音', '心情'];
+    final journal = widget.journal;
+    return DraggableScrollableSheet(
+      initialChildSize: 0.68,
+      minChildSize: 0.42,
+      maxChildSize: 0.92,
+      expand: false,
+      builder: (context, controller) => Container(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        child: Column(
+          children: [
+            const SizedBox(height: 10),
+            Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: AppColors.border,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+              child: Row(
+                children: [
+                  const Text(
+                    '记事详情',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.fg,
+                    ),
+                  ),
+                  const Spacer(),
+                  IconButton(
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                children: List.generate(tabs.length, (index) {
+                  final selected = _tab == index;
+                  return Expanded(
+                    child: GestureDetector(
+                      onTap: () => setState(() => _tab = index),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 160),
+                        margin: EdgeInsets.only(
+                          right: index == tabs.length - 1 ? 0 : 6,
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 9),
+                        decoration: BoxDecoration(
+                          color: selected
+                              ? AppColors.accent.withValues(alpha: 0.12)
+                              : AppColors.bg,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          tabs[index],
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: selected
+                                ? AppColors.accent
+                                : AppColors.muted,
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+              ),
+            ),
+            Expanded(
+              child: ListView(
+                controller: controller,
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                children: [
+                  if (_tab == 0) _JournalDetailText(journal: journal),
+                  if (_tab == 1) _JournalDetailImages(journal: journal),
+                  if (_tab == 2) _JournalDetailAudio(journal: journal),
+                  if (_tab == 3) _JournalDetailMood(journal: journal),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _JournalDetailText extends StatelessWidget {
+  final JournalModel journal;
+
+  const _JournalDetailText({required this.journal});
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      journal.content,
+      style: const TextStyle(fontSize: 15, height: 1.6, color: AppColors.fg),
+    );
+  }
+}
+
+class _JournalDetailImages extends StatelessWidget {
+  final JournalModel journal;
+
+  const _JournalDetailImages({required this.journal});
+
+  @override
+  Widget build(BuildContext context) {
+    final images = journal.attachments.where((a) => a.isImage).toList();
+    if (images.isEmpty) return const _JournalDetailEmpty(label: '还没有照片');
+    return Wrap(
+      spacing: 10,
+      runSpacing: 10,
+      children: images
+          .map(
+            (image) => ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Image.file(
+                File(image.path),
+                width: 104,
+                height: 104,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => Container(
+                  width: 104,
+                  height: 104,
+                  color: AppColors.bg,
+                  alignment: Alignment.center,
+                  child: Icon(
+                    Icons.broken_image_outlined,
+                    color: AppColors.muted,
+                  ),
+                ),
+              ),
+            ),
+          )
+          .toList(),
+    );
+  }
+}
+
+class _JournalDetailAudio extends StatelessWidget {
+  final JournalModel journal;
+
+  const _JournalDetailAudio({required this.journal});
+
+  @override
+  Widget build(BuildContext context) {
+    final audios = journal.attachments.where((a) => a.isAudio).toList();
+    if (audios.isEmpty) return const _JournalDetailEmpty(label: '还没有录音');
+    return Column(
+      children: audios
+          .map(
+            (audio) => Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.accent.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: AppColors.accent.withValues(alpha: 0.15),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.graphic_eq_rounded, color: AppColors.accent),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      audio.label.isEmpty ? '录音' : audio.label,
+                      style: const TextStyle(
+                        color: AppColors.fg,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    _journalAttachmentDuration(audio.durationMs),
+                    style: TextStyle(color: AppColors.muted, fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+          )
+          .toList(),
+    );
+  }
+}
+
+class _JournalDetailMood extends StatelessWidget {
+  final JournalModel journal;
+
+  const _JournalDetailMood({required this.journal});
+
+  @override
+  Widget build(BuildContext context) {
+    if (journal.mood == null) return const _JournalDetailEmpty(label: '还没有心情');
+    return Center(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+        decoration: BoxDecoration(
+          color: AppColors.accent.withValues(alpha: 0.10),
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.mood_rounded, color: AppColors.accent),
+            const SizedBox(width: 8),
+            Text(
+              journal.mood!,
+              style: TextStyle(
+                color: AppColors.accent,
+                fontWeight: FontWeight.w800,
+                fontSize: 16,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _JournalDetailEmpty extends StatelessWidget {
+  final String label;
+
+  const _JournalDetailEmpty({required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.only(top: 42),
+        child: Text(label, style: TextStyle(color: AppColors.muted)),
+      ),
+    );
+  }
+}
+
+String _journalAttachmentDuration(int? ms) {
+  if (ms == null) return '--';
+  final seconds = (ms / 1000).round();
+  final min = seconds ~/ 60;
+  final sec = seconds % 60;
+  return min > 0 ? '$min:${sec.toString().padLeft(2, '0')}' : '${sec}s';
 }
 
 class _JournalEmptyState extends StatelessWidget {
@@ -2717,6 +2939,10 @@ class _JournalDateTabContentState extends State<_JournalDateTabContent>
     );
   }
 
+  void _openJournalDetail(JournalModel j) {
+    _showJournalDetailSheet(context, j);
+  }
+
   String _countLabel(String locale, int count) {
     if (locale.startsWith('zh')) return '$count 条记事';
     if (locale.startsWith('ja')) return '$count 件';
@@ -2900,6 +3126,7 @@ class _JournalDateTabContentState extends State<_JournalDateTabContent>
                       journal: journal,
                       onDelete: () => _deleteJournal(journal),
                       onEdit: () => _openEditJournal(journal),
+                      onOpen: () => _openJournalDetail(journal),
                     );
                   },
                 ),

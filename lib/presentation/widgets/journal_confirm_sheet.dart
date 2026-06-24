@@ -1,12 +1,17 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import 'package:record/record.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/locale/l10n_extension.dart';
 import '../../data/models/journal_model.dart';
 import '../../data/services/cloud_service.dart';
 import '../../data/services/database_service.dart';
 import '../../data/services/session_service.dart';
+import 'app_toast.dart';
 
 class JournalConfirmSheet extends StatefulWidget {
   final String content;
@@ -46,6 +51,12 @@ class JournalConfirmSheet extends StatefulWidget {
 class _JournalConfirmSheetState extends State<JournalConfirmSheet> {
   late TextEditingController _contentCtrl;
   late DateTime _journalDate;
+  final _audioRecorder = AudioRecorder();
+  final _imagePicker = ImagePicker();
+  final List<JournalAttachment> _attachments = [];
+  String? _mood;
+  bool _recordingAudio = false;
+  DateTime? _recordingStartedAt;
   bool _saving = false;
 
   @override
@@ -58,13 +69,18 @@ class _JournalConfirmSheetState extends State<JournalConfirmSheet> {
   @override
   void dispose() {
     _contentCtrl.dispose();
+    _audioRecorder.dispose();
     super.dispose();
   }
 
   Future<void> _save({bool auto = false}) async {
     if (_saving) return;
-    final content = _contentCtrl.text.trim();
-    if (content.isEmpty) return;
+    if (_recordingAudio) {
+      await _stopAudioRecording();
+    }
+    final rawContent = _contentCtrl.text.trim();
+    if (rawContent.isEmpty && _attachments.isEmpty && _mood == null) return;
+    final content = rawContent.isEmpty ? _fallbackContent() : rawContent;
 
     _saving = true;
     final userId = SessionService.instance.currentUserId;
@@ -73,10 +89,14 @@ class _JournalConfirmSheetState extends State<JournalConfirmSheet> {
       id: id,
       userId: userId,
       content: content,
+      mood: _mood,
+      attachments: List.unmodifiable(_attachments),
       journalDate: _journalDate,
     );
 
-    debugPrint('[JournalConfirmSheet] _save: content=${journal.content.length} chars');
+    debugPrint(
+      '[JournalConfirmSheet] _save: content=${journal.content.length} chars',
+    );
 
     await DatabaseService.instance.insertJournal(journal);
 
@@ -85,19 +105,13 @@ class _JournalConfirmSheetState extends State<JournalConfirmSheet> {
     });
 
     if (!mounted) return;
+    showAppToast(
+      context,
+      message: auto ? '已自动保存' : '记事已保存',
+      icon: Icons.check_rounded,
+    );
     Navigator.of(context).pop(true);
     widget.onSaved?.call();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        behavior: SnackBarBehavior.floating,
-        margin: const EdgeInsets.fromLTRB(16, 0, 16, 92),
-        backgroundColor: AppColors.fg,
-        content: Text(
-          auto ? 'Auto saved' : 'Journal saved',
-          style: const TextStyle(color: Colors.white),
-        ),
-      ),
-    );
   }
 
   Future<void> _pickDate() async {
@@ -112,11 +126,199 @@ class _JournalConfirmSheetState extends State<JournalConfirmSheet> {
     }
   }
 
+  String _fallbackContent() {
+    if (_mood != null) return '记录了心情：$_mood';
+    if (_attachments.any((a) => a.isAudio)) return '添加了一段录音';
+    if (_attachments.any((a) => a.isImage)) return '添加了照片';
+    return '新的记事';
+  }
+
+  Future<Directory> _mediaDir() async {
+    final docs = await getApplicationDocumentsDirectory();
+    final dir = Directory(p.join(docs.path, 'journal_media'));
+    if (!await dir.exists()) await dir.create(recursive: true);
+    return dir;
+  }
+
+  Future<void> _addImage(ImageSource source) async {
+    try {
+      final picked = await _imagePicker.pickImage(
+        source: source,
+        imageQuality: 88,
+        maxWidth: 2200,
+      );
+      if (picked == null) return;
+      final dir = await _mediaDir();
+      final now = DateTime.now();
+      final id = 'img_${now.microsecondsSinceEpoch}';
+      final ext = p.extension(picked.path).toLowerCase();
+      final targetPath = p.join(dir.path, '$id${ext.isEmpty ? '.jpg' : ext}');
+      await File(picked.path).copy(targetPath);
+      if (!mounted) return;
+      setState(() {
+        _attachments.add(
+          JournalAttachment(
+            id: 'att_${now.microsecondsSinceEpoch}',
+            type: 'image',
+            path: targetPath,
+            label: source == ImageSource.camera ? '拍照' : '照片',
+            createdAt: now,
+          ),
+        );
+      });
+    } catch (e) {
+      debugPrint('[JournalConfirmSheet] pick image error: $e');
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('照片添加失败，请稍后重试')));
+    }
+  }
+
+  Future<void> _toggleAudioRecording() async {
+    if (_recordingAudio) {
+      await _stopAudioRecording();
+      return;
+    }
+    try {
+      final hasPermission = await _audioRecorder.hasPermission();
+      if (!hasPermission) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('需要麦克风权限才能添加录音')));
+        return;
+      }
+      final dir = await _mediaDir();
+      final id = 'aud_${DateTime.now().millisecondsSinceEpoch}';
+      final path = p.join(dir.path, '$id.m4a');
+      await _audioRecorder.start(
+        const RecordConfig(encoder: AudioEncoder.aacLc),
+        path: path,
+      );
+      if (!mounted) return;
+      setState(() {
+        _recordingAudio = true;
+        _recordingStartedAt = DateTime.now();
+      });
+    } catch (e) {
+      debugPrint('[JournalConfirmSheet] start audio error: $e');
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('录音启动失败，请稍后重试')));
+    }
+  }
+
+  Future<void> _stopAudioRecording() async {
+    try {
+      final startedAt = _recordingStartedAt;
+      final path = await _audioRecorder.stop();
+      if (!mounted) return;
+      setState(() {
+        _recordingAudio = false;
+        _recordingStartedAt = null;
+        if (path != null && path.isNotEmpty) {
+          final id = 'att_${DateTime.now().millisecondsSinceEpoch}';
+          _attachments.add(
+            JournalAttachment(
+              id: id,
+              type: 'audio',
+              path: path,
+              label: '录音',
+              durationMs: startedAt == null
+                  ? null
+                  : DateTime.now().difference(startedAt).inMilliseconds,
+              createdAt: DateTime.now(),
+            ),
+          );
+        }
+      });
+    } catch (e) {
+      debugPrint('[JournalConfirmSheet] stop audio error: $e');
+      if (!mounted) return;
+      setState(() {
+        _recordingAudio = false;
+        _recordingStartedAt = null;
+      });
+    }
+  }
+
+  void _pickMood() {
+    final moods = ['开心', '平静', '疲惫', '焦虑', '难过', '兴奋', '感恩', '一般'];
+    showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        margin: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+        padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(22),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.10),
+              blurRadius: 24,
+              offset: const Offset(0, -4),
+            ),
+          ],
+        ),
+        child: Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: moods
+              .map(
+                (mood) => GestureDetector(
+                  onTap: () => Navigator.pop(ctx, mood),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: mood == _mood
+                          ? AppColors.accent.withValues(alpha: 0.12)
+                          : AppColors.bg,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: mood == _mood
+                            ? AppColors.accent.withValues(alpha: 0.35)
+                            : AppColors.border,
+                      ),
+                    ),
+                    child: Text(
+                      mood,
+                      style: TextStyle(
+                        color: mood == _mood ? AppColors.accent : AppColors.fg,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              )
+              .toList(),
+        ),
+      ),
+    ).then((value) {
+      if (value != null && mounted) setState(() => _mood = value);
+    });
+  }
+
+  String _durationLabel(int? ms) {
+    if (ms == null) return '录音';
+    final seconds = (ms / 1000).round();
+    final min = seconds ~/ 60;
+    final sec = seconds % 60;
+    return min > 0 ? '$min:${sec.toString().padLeft(2, '0')}' : '${sec}s';
+  }
+
   @override
   Widget build(BuildContext context) {
     return Container(
       padding: EdgeInsets.only(
-        left: 20, right: 20, top: 14,
+        left: 20,
+        right: 20,
+        top: 14,
         bottom: MediaQuery.of(context).viewInsets.bottom + 20,
       ),
       decoration: const BoxDecoration(
@@ -128,8 +330,13 @@ class _JournalConfirmSheetState extends State<JournalConfirmSheet> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Center(
-            child: Container(width: 40, height: 4,
-              decoration: BoxDecoration(color: AppColors.border, borderRadius: BorderRadius.circular(2)),
+            child: Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: AppColors.border,
+                borderRadius: BorderRadius.circular(2),
+              ),
             ),
           ),
           const SizedBox(height: 14),
@@ -137,13 +344,22 @@ class _JournalConfirmSheetState extends State<JournalConfirmSheet> {
             children: [
               Icon(Icons.auto_awesome, color: AppColors.accent, size: 20),
               const SizedBox(width: 8),
-              Text(context.l10n.journalTitle,
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.fg)),
+              Text(
+                context.l10n.journalTitle,
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.fg,
+                ),
+              ),
               const Spacer(),
               GestureDetector(
                 onTap: _pickDate,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.accent.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(8),
@@ -151,10 +367,20 @@ class _JournalConfirmSheetState extends State<JournalConfirmSheet> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.calendar_today, size: 14, color: AppColors.accent),
+                      Icon(
+                        Icons.calendar_today,
+                        size: 14,
+                        color: AppColors.accent,
+                      ),
                       const SizedBox(width: 4),
-                      Text(_dateLabel(_journalDate),
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.accent)),
+                      Text(
+                        _dateLabel(_journalDate),
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.accent,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -185,6 +411,66 @@ class _JournalConfirmSheetState extends State<JournalConfirmSheet> {
               contentPadding: const EdgeInsets.all(14),
             ),
           ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _JournalActionChip(
+                icon: Icons.photo_camera_outlined,
+                label: '拍照',
+                onTap: () => _addImage(ImageSource.camera),
+              ),
+              _JournalActionChip(
+                icon: Icons.photo_library_outlined,
+                label: '选择照片',
+                onTap: () => _addImage(ImageSource.gallery),
+              ),
+              _JournalActionChip(
+                icon: _recordingAudio
+                    ? Icons.stop_circle_outlined
+                    : Icons.mic_none_rounded,
+                label: _recordingAudio ? '停止录音' : '添加录音',
+                active: _recordingAudio,
+                onTap: _toggleAudioRecording,
+              ),
+              _JournalActionChip(
+                icon: Icons.mood_outlined,
+                label: _mood == null ? '添加心情' : _mood!,
+                active: _mood != null,
+                onTap: _pickMood,
+              ),
+            ],
+          ),
+          if (_mood != null || _attachments.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (_mood != null)
+                  _JournalMetaChip(
+                    icon: Icons.mood_rounded,
+                    label: _mood!,
+                    onDeleted: () => setState(() => _mood = null),
+                  ),
+                ..._attachments.map(
+                  (attachment) => _JournalMetaChip(
+                    icon: attachment.isAudio
+                        ? Icons.graphic_eq_rounded
+                        : Icons.image_outlined,
+                    label: attachment.isAudio
+                        ? _durationLabel(attachment.durationMs)
+                        : attachment.label.isEmpty
+                        ? '照片'
+                        : attachment.label,
+                    onDeleted: () =>
+                        setState(() => _attachments.remove(attachment)),
+                  ),
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: 18),
           SizedBox(
             width: double.infinity,
@@ -193,10 +479,18 @@ class _JournalConfirmSheetState extends State<JournalConfirmSheet> {
               style: FilledButton.styleFrom(
                 backgroundColor: AppColors.accent,
                 padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
               ),
-              child: const Text('Save Journal',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white)),
+              child: const Text(
+                'Save Journal',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                ),
+              ),
             ),
           ),
         ],
@@ -211,5 +505,104 @@ class _JournalConfirmSheetState extends State<JournalConfirmSheet> {
     if (dateDay == today) return 'Today';
     if (dateDay == today.subtract(const Duration(days: 1))) return 'Yesterday';
     return '${d.month}/${d.day}';
+  }
+}
+
+class _JournalActionChip extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
+
+  const _JournalActionChip({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.active = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+        decoration: BoxDecoration(
+          color: active
+              ? AppColors.accent.withValues(alpha: 0.12)
+              : AppColors.bg,
+          borderRadius: BorderRadius.circular(13),
+          border: Border.all(
+            color: active
+                ? AppColors.accent.withValues(alpha: 0.38)
+                : AppColors.border,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 17,
+              color: active ? AppColors.accent : AppColors.muted,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: active ? AppColors.accent : AppColors.fg,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _JournalMetaChip extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onDeleted;
+
+  const _JournalMetaChip({
+    required this.icon,
+    required this.label,
+    required this.onDeleted,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(10, 7, 6, 7),
+      decoration: BoxDecoration(
+        color: AppColors.accent.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: AppColors.accent.withValues(alpha: 0.18)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 15, color: AppColors.accent),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              color: AppColors.accent,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(width: 2),
+          GestureDetector(
+            onTap: onDeleted,
+            child: Icon(Icons.close_rounded, size: 15, color: AppColors.accent),
+          ),
+        ],
+      ),
+    );
   }
 }

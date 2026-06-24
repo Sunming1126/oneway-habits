@@ -8,6 +8,7 @@ import '../../../data/models/expense_model.dart';
 import '../../../data/services/cloud_service.dart';
 import '../../../data/services/database_service.dart';
 import '../../../data/services/session_service.dart';
+import '../../widgets/app_toast.dart';
 import '../../widgets/glass_container.dart';
 
 class ExpenseScreen extends StatefulWidget {
@@ -291,12 +292,7 @@ class _ExpenseScreenState extends State<ExpenseScreen>
               _recalcDayStats();
               _recalcMonthStats();
             });
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(l10n.expenseRecordSaved),
-                behavior: SnackBarBehavior.floating,
-              ),
-            );
+            showAppToast(context, message: l10n.expenseRecordSaved);
           } catch (e) {
             debugPrint('[ExpenseScreen] Failed to save expense: $e');
           }
@@ -391,12 +387,7 @@ class _ExpenseScreenState extends State<ExpenseScreen>
               _recalcMonthStats();
               _recalcDayStats();
             });
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(l10n.expenseRecordUpdated),
-                behavior: SnackBarBehavior.floating,
-              ),
-            );
+            showAppToast(context, message: l10n.expenseRecordUpdated);
           } catch (err) {
             debugPrint('[ExpenseScreen] Failed to update expense: $err');
           }
