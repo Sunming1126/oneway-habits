@@ -66,6 +66,9 @@ class _LiquidGlassNavigationBarState extends State<LiquidGlassNavigationBar>
   bool _dragging = false;
   bool _reduceMotion = false;
 
+  static const double _edgeSafeInset = 12;
+  static const double _lensBoundaryInset = 4;
+
   double get _currentLensPosition {
     final progress = Curves.easeOutCubic.transform(_lensController.value);
     return ui.lerpDouble(_fromIndex, _toIndex, progress) ?? _toIndex;
@@ -116,10 +119,16 @@ class _LiquidGlassNavigationBarState extends State<LiquidGlassNavigationBar>
     widget.onTap(index);
   }
 
-  double get _itemWidth => _barWidth / widget.items.length;
+  double get _effectiveBarWidth =>
+      math.max(1.0, _barWidth - _edgeSafeInset * 2);
+
+  double get _itemWidth => _effectiveBarWidth / widget.items.length;
 
   double _positionForLocalX(double x) =>
-      (x / _itemWidth - 0.5).clamp(0.0, widget.items.length - 1.0);
+      ((x - _edgeSafeInset) / _itemWidth - 0.5).clamp(
+        0.0,
+        widget.items.length - 1.0,
+      );
 
   void _handleDragStart(DragStartDetails details) {
     final currentPosition = _currentLensPosition;
@@ -336,15 +345,23 @@ class _LiquidGlassNavigationBarState extends State<LiquidGlassNavigationBar>
                                 8 +
                                 travelStretch +
                                 interactionStretch;
-                            final center = (position + 0.5) * itemWidth;
+                            final center =
+                                _edgeSafeInset + (position + 0.5) * itemWidth;
                             final verticalInset = ui.lerpDouble(
                               4,
                               -4,
                               interaction,
                             )!;
+                            final maxLeft = math.max(
+                              _lensBoundaryInset,
+                              _barWidth - lensWidth - _lensBoundaryInset,
+                            );
+                            final left = (center - lensWidth / 2)
+                                .clamp(_lensBoundaryInset, maxLeft)
+                                .toDouble();
 
                             return Positioned(
-                              left: center - lensWidth / 2,
+                              left: left,
                               top: verticalInset,
                               bottom: verticalInset,
                               width: lensWidth,
@@ -361,28 +378,33 @@ class _LiquidGlassNavigationBarState extends State<LiquidGlassNavigationBar>
                             );
                           },
                         ),
-                        Row(
-                          children: [
-                            for (
-                              var index = 0;
-                              index < widget.items.length;
-                              index++
-                            )
-                              Expanded(
-                                child: _NavigationItemView(
-                                  item: widget.items[index],
-                                  selected: index == visualIndex,
-                                  selectedColor: widget.selectedColor,
-                                  unselectedColor: isDark
-                                      ? Colors.white.withValues(alpha: 0.78)
-                                      : const Color(
-                                          0xFF272329,
-                                        ).withValues(alpha: 0.78),
-                                  reduceMotion: _reduceMotion,
-                                  onTap: () => _select(index),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: _edgeSafeInset,
+                          ),
+                          child: Row(
+                            children: [
+                              for (
+                                var index = 0;
+                                index < widget.items.length;
+                                index++
+                              )
+                                Expanded(
+                                  child: _NavigationItemView(
+                                    item: widget.items[index],
+                                    selected: index == visualIndex,
+                                    selectedColor: widget.selectedColor,
+                                    unselectedColor: isDark
+                                        ? Colors.white.withValues(alpha: 0.78)
+                                        : const Color(
+                                            0xFF272329,
+                                          ).withValues(alpha: 0.78),
+                                    reduceMotion: _reduceMotion,
+                                    onTap: () => _select(index),
+                                  ),
                                 ),
-                              ),
-                          ],
+                            ],
+                          ),
                         ),
                       ],
                     );

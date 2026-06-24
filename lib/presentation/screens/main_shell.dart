@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/locale/l10n_extension.dart';
@@ -49,7 +50,6 @@ class _MainShellState extends State<MainShell>
   final _expenseReloadNotifier = ValueNotifier<int>(0);
   final _expenseAddNotifier = ValueNotifier<int>(0);
   int _index = 0;
-  int _unreadCount = 0;
   int _recordTabIndex = 0;
 
   // Voice recording state
@@ -138,7 +138,6 @@ class _MainShellState extends State<MainShell>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _loadUnread();
     _initQuickRecord();
     // Start Dart-side reminder polling — much more reliable than AlarmManager
     // on MIUI/HyperOS. Fires every 30 s and shows immediate notifications.
@@ -202,25 +201,6 @@ class _MainShellState extends State<MainShell>
         onProfileUpdated: () => setState(() {}),
       ),
     ];
-  }
-
-  Future<void> _loadUnread() async {
-    // Badge = today pending tasks (mirrors HomeScreen._allVisibleTasks):
-    // today-dated pending + undated pending
-    final tasks = await _db.getTasks();
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    bool isDueToday(DateTime? d) {
-      if (d == null) return false;
-      return DateTime(d.year, d.month, d.day) == today;
-    }
-
-    final count = tasks.where((t) {
-      if (t.isDone) return false;
-      return isDueToday(t.dueDate) || t.dueDate == null;
-    }).length;
-    if (!mounted) return;
-    setState(() => _unreadCount = count);
   }
 
   // ─── Voice Recording ──────────────────────────────────────
@@ -506,7 +486,6 @@ class _MainShellState extends State<MainShell>
         );
         if (saved == true && mounted) {
           await QuotaService.instance.recordUsage();
-          _loadUnread();
           _homeReloadNotifier.value++;
           setState(() => _index = 0);
         }
@@ -553,7 +532,6 @@ class _MainShellState extends State<MainShell>
                 createdAt: DateTime.now(),
               );
               await DatabaseService.instance.insertTask(task);
-              _loadUnread();
               _homeReloadNotifier.value++;
               setState(() => _index = 0);
             },
@@ -623,7 +601,6 @@ class _MainShellState extends State<MainShell>
             );
           }
           _homeReloadNotifier.value++;
-          _loadUnread();
         },
       ),
     );
@@ -775,7 +752,6 @@ class _MainShellState extends State<MainShell>
       );
       if (saved == true && mounted) {
         await QuotaService.instance.recordUsage();
-        _loadUnread();
         _journalReloadNotifier.value++;
       }
     } catch (e) {
@@ -819,8 +795,6 @@ class _MainShellState extends State<MainShell>
     setState(() => _index = i);
   }
 
-  bool get _showMicFab => _index == 2;
-
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -832,106 +806,29 @@ class _MainShellState extends State<MainShell>
           const _AppBackground(),
           IndexedStack(index: _index, children: _buildScreens()),
           if (_recording) _buildRecordOverlay(),
-          // 记事页面：麦克风上方的“+”手动添加按钮
-          if (_index == 2 && !_recording && !_processing)
-            Positioned(
-              bottom: bottom + 88 + 56 + 12,
-              right: 16,
-              child: GestureDetector(
-                onTap: _showManualInputDialog,
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  width: 56,
-                  height: 56,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: AppColors.accent,
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.accent.withValues(alpha: 0.35),
-                        blurRadius: 12,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: const Icon(Icons.add, color: Colors.white, size: 30),
-                ),
-              ),
-            ),
-          // 待办页面：右下角“+”添加待办
-          if (_index == 0 && !_recording && !_processing)
-            Positioned(
-              bottom: bottom + 88,
-              right: 16,
-              child: GestureDetector(
-                onTap: _showAddTaskDialog,
-                child: Container(
-                  width: 56,
-                  height: 56,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: AppColors.accent,
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.accent.withValues(alpha: 0.35),
-                        blurRadius: 12,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: const Icon(Icons.add, color: Colors.white, size: 30),
-                ),
-              ),
-            ),
-          // 记账页面：右下角“+”添加收支记录
-          if (_index == 1 && !_recording && !_processing)
-            Positioned(
-              bottom: bottom + 88,
-              right: 16,
-              child: GestureDetector(
-                onTap: () => _expenseAddNotifier.value++,
-                child: Container(
-                  width: 56,
-                  height: 56,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: AppColors.accent,
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.accent.withValues(alpha: 0.35),
-                        blurRadius: 12,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: const Icon(Icons.add, color: Colors.white, size: 30),
-                ),
-              ),
-            ),
-          // 右下角 Mic FAB (仅记事页面显示)
-          if (_index == 2)
-            Positioned(
-              bottom: bottom + 88,
-              right: 16,
-              child: _MicFab(
-                visible: _showMicFab,
-                onMicStart: _startRecording,
-                onMicDrag: _onMicDrag,
-                onMicEnd: () {
-                  if (_isCancelZone) {
-                    _cancelRecording();
-                  } else {
-                    _finishRecording();
-                  }
-                },
-                onMicCancel: _cancelRecording,
-              ),
-            ),
+          _DraggableLiquidActionButton(
+            visible: _index <= 2 && !_recording && !_processing,
+            onTap: _handleQuickActionTap,
+          ),
           // 悬浮毛玻璃导航栏
           _buildFloatingNav(context, l10n, bottom),
         ],
       ),
     );
+  }
+
+  void _handleQuickActionTap() {
+    switch (_index) {
+      case 0:
+        _showAddTaskDialog();
+        break;
+      case 1:
+        _expenseAddNotifier.value++;
+        break;
+      case 2:
+        _showManualInputDialog();
+        break;
+    }
   }
 
   Widget _buildFloatingNav(
@@ -947,30 +844,54 @@ class _MainShellState extends State<MainShell>
       bottom: bottomInset + 10,
       left: 16,
       right: 16,
-      child: LiquidGlassNavigationBar(
-        currentIndex: _index,
-        selectedColor: AppColors.accent,
-        onTap: _onNavTap,
-        items: [
-          LiquidGlassNavigationItem(
-            icon: Icons.check_circle_outline_rounded,
-            selectedIcon: Icons.check_circle_rounded,
-            label: l10n.navToday,
-          ),
-          LiquidGlassNavigationItem(
-            icon: Icons.receipt_long_rounded,
-            label: l10n.navStats,
-          ),
-          LiquidGlassNavigationItem(
-            icon: Icons.auto_stories_rounded,
-            label: l10n.navJournal,
-          ),
-          LiquidGlassNavigationItem(
-            icon: Icons.person_outline_rounded,
-            selectedIcon: Icons.person_rounded,
-            label: l10n.navProfile,
-          ),
-        ],
+      child: SizedBox(
+        height: 64,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: LiquidGlassNavigationBar(
+                currentIndex: _index,
+                selectedColor: AppColors.accent,
+                onTap: _onNavTap,
+                items: [
+                  LiquidGlassNavigationItem(
+                    icon: Icons.check_circle_outline_rounded,
+                    selectedIcon: Icons.check_circle_rounded,
+                    label: l10n.navToday,
+                  ),
+                  LiquidGlassNavigationItem(
+                    icon: Icons.receipt_long_rounded,
+                    label: l10n.navStats,
+                  ),
+                  LiquidGlassNavigationItem(
+                    icon: Icons.auto_stories_rounded,
+                    label: l10n.navJournal,
+                  ),
+                  LiquidGlassNavigationItem(
+                    icon: Icons.person_outline_rounded,
+                    selectedIcon: Icons.person_rounded,
+                    label: l10n.navProfile,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            _MicFab(
+              visible: !_processing || _recording || _startingRecording,
+              onMicStart: _startRecording,
+              onMicDrag: _onMicDrag,
+              onMicEnd: () {
+                if (_isCancelZone) {
+                  _cancelRecording();
+                } else {
+                  _finishRecording();
+                }
+              },
+              onMicCancel: _cancelRecording,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1005,7 +926,7 @@ class _MainShellState extends State<MainShell>
 
           // 右下角专属流式聊天气泡 (动态撑高，精准尾部对齐麦克风)
           Positioned(
-            bottom: bottom + 154, // 完美避开麦克风按钮(bottom + 88 + 56 = 144)
+            bottom: bottom + 84, // 避开导航栏右侧的 64px 语音按钮
             right: 16,
             left: 48, // 保证左侧舒展横向生存空间
             child: AnimatedScale(
@@ -1179,9 +1100,9 @@ class _MainShellState extends State<MainShell>
                     ),
                   ),
 
-                  // 实体的聊天气泡尾巴：三角形。右侧外间距22，使尖端精确位于右边44px处（即麦克风圆环的几何中心）
+                  // 实体的聊天气泡尾巴：三角形。右侧外间距26，使尖端对齐 64px 语音圆钮中心
                   Padding(
-                    padding: const EdgeInsets.only(right: 22),
+                    padding: const EdgeInsets.only(right: 26),
                     child: CustomPaint(
                       size: const Size(12, 8),
                       painter: _TrianglePainter(
@@ -1244,6 +1165,359 @@ class _TrianglePainter extends CustomPainter {
       old.color != color || old.borderColor != borderColor;
 }
 
+// ─── Shared Draggable Quick Action Button ───────────────────
+
+class _DraggableLiquidActionButton extends StatefulWidget {
+  final bool visible;
+  final VoidCallback onTap;
+
+  const _DraggableLiquidActionButton({
+    required this.visible,
+    required this.onTap,
+  });
+
+  @override
+  State<_DraggableLiquidActionButton> createState() =>
+      _DraggableLiquidActionButtonState();
+}
+
+class _DraggableLiquidActionButtonState
+    extends State<_DraggableLiquidActionButton> {
+  static const double _buttonSize = 58;
+  static const double _screenMargin = 16;
+  static const double _bottomNavClearance = 88;
+  static const _prefKeyX = 'shared_quick_action_x_ratio_v1';
+  static const _prefKeyY = 'shared_quick_action_y_ratio_v1';
+
+  Offset? _position;
+  double? _savedXRatio;
+  double? _savedYRatio;
+  Offset _lastDragDelta = Offset.zero;
+  bool _dragging = false;
+  bool _snapPulse = false;
+  int _snapSide = 1;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSavedPosition();
+  }
+
+  Future<void> _loadSavedPosition() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      _savedXRatio = prefs.getDouble(_prefKeyX);
+      _savedYRatio = prefs.getDouble(_prefKeyY);
+      _position = null;
+    });
+  }
+
+  Rect _movementBounds(MediaQueryData media) {
+    final maxX = math.max(
+      _screenMargin,
+      media.size.width - _screenMargin - _buttonSize,
+    );
+    final maxY = math.max(
+      media.padding.top + _screenMargin,
+      media.size.height -
+          media.padding.bottom -
+          _bottomNavClearance -
+          _buttonSize,
+    );
+    return Rect.fromLTRB(
+      _screenMargin,
+      media.padding.top + _screenMargin,
+      maxX,
+      maxY,
+    );
+  }
+
+  Offset _defaultPosition(Rect bounds) => Offset(bounds.right, bounds.bottom);
+
+  Offset _clampToBounds(Offset position, Rect bounds) {
+    return Offset(
+      position.dx.clamp(bounds.left, bounds.right).toDouble(),
+      position.dy.clamp(bounds.top, bounds.bottom).toDouble(),
+    );
+  }
+
+  Offset _resolvedPosition(Rect bounds) {
+    final savedX = _savedXRatio;
+    final savedY = _savedYRatio;
+    final current = _position;
+
+    if (current != null) return _clampToBounds(current, bounds);
+    if (savedX != null && savedY != null) {
+      return _clampToBounds(
+        Offset(
+          bounds.left + (bounds.right - bounds.left) * savedX.clamp(0.0, 1.0),
+          bounds.top + (bounds.bottom - bounds.top) * savedY.clamp(0.0, 1.0),
+        ),
+        bounds,
+      );
+    }
+    return _defaultPosition(bounds);
+  }
+
+  Offset _nearestEdgeTarget(Offset position, Rect bounds) {
+    final current = _clampToBounds(position, bounds);
+    final centerX = bounds.left + (bounds.right - bounds.left) / 2;
+    return Offset(
+      current.dx < centerX ? bounds.left : bounds.right,
+      current.dy,
+    );
+  }
+
+  Future<void> _savePosition(Offset position, Rect bounds) async {
+    final xRange = bounds.right - bounds.left;
+    final yRange = bounds.bottom - bounds.top;
+    final xRatio = xRange <= 0 ? 0.0 : (position.dx - bounds.left) / xRange;
+    final yRatio = yRange <= 0 ? 0.0 : (position.dy - bounds.top) / yRange;
+    _savedXRatio = xRatio.clamp(0.0, 1.0);
+    _savedYRatio = yRatio.clamp(0.0, 1.0);
+
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setDouble(_prefKeyX, _savedXRatio!);
+    await prefs.setDouble(_prefKeyY, _savedYRatio!);
+  }
+
+  void _handlePanStart(DragStartDetails details) {
+    final bounds = _movementBounds(MediaQuery.of(context));
+    setState(() {
+      _position = _resolvedPosition(bounds);
+      _dragging = true;
+      _snapPulse = false;
+      _lastDragDelta = Offset.zero;
+    });
+    HapticFeedback.lightImpact();
+  }
+
+  void _handlePanUpdate(DragUpdateDetails details) {
+    final bounds = _movementBounds(MediaQuery.of(context));
+    setState(() {
+      _position = _clampToBounds(
+        (_position ?? _resolvedPosition(bounds)) + details.delta,
+        bounds,
+      );
+      _lastDragDelta = details.delta;
+    });
+  }
+
+  void _settleToNearestEdge() {
+    final bounds = _movementBounds(MediaQuery.of(context));
+    final target = _nearestEdgeTarget(
+      _position ?? _resolvedPosition(bounds),
+      bounds,
+    );
+    setState(() {
+      _position = target;
+      _dragging = false;
+      _snapPulse = true;
+      _snapSide = target.dx == bounds.left ? -1 : 1;
+      _lastDragDelta = Offset.zero;
+    });
+    HapticFeedback.mediumImpact();
+    _savePosition(target, bounds);
+
+    Future.delayed(const Duration(milliseconds: 320), () {
+      if (mounted) setState(() => _snapPulse = false);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final bounds = _movementBounds(media);
+    final resolved = _resolvedPosition(bounds);
+    _position = resolved;
+
+    return AnimatedPositioned(
+      duration: _dragging ? Duration.zero : const Duration(milliseconds: 680),
+      curve: Curves.elasticOut,
+      left: resolved.dx,
+      top: resolved.dy,
+      width: _buttonSize,
+      height: _buttonSize,
+      child: AnimatedOpacity(
+        opacity: widget.visible ? 1 : 0,
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOut,
+        child: IgnorePointer(
+          ignoring: !widget.visible,
+          child: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onTap: () {
+              HapticFeedback.lightImpact();
+              widget.onTap();
+            },
+            onPanStart: _handlePanStart,
+            onPanUpdate: _handlePanUpdate,
+            onPanEnd: (_) => _settleToNearestEdge(),
+            onPanCancel: _settleToNearestEdge,
+            child: ListenableBuilder(
+              listenable: ThemeService.instance,
+              builder: (context, _) {
+                return _LiquidActionButtonFace(
+                  accent: AppColors.accent,
+                  dragging: _dragging,
+                  snapPulse: _snapPulse,
+                  snapSide: _snapSide,
+                  dragDelta: _lastDragDelta,
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LiquidActionButtonFace extends StatelessWidget {
+  final Color accent;
+  final bool dragging;
+  final bool snapPulse;
+  final int snapSide;
+  final Offset dragDelta;
+
+  const _LiquidActionButtonFace({
+    required this.accent,
+    required this.dragging,
+    required this.snapPulse,
+    required this.snapSide,
+    required this.dragDelta,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final distance = dragDelta.distance.clamp(0.0, 16.0) / 16.0;
+    final horizontalBias = dragDelta.distance == 0
+        ? 0.5
+        : dragDelta.dx.abs() / dragDelta.distance;
+    final verticalBias = 1 - horizontalBias;
+    final dragBoost = dragging ? 1.0 : 0.0;
+    final pulseBoost = snapPulse ? 1.0 : 0.0;
+    final visualWidth =
+        58.0 + dragBoost * (2 + distance * 5 * horizontalBias) - pulseBoost * 4;
+    final visualHeight =
+        58.0 + dragBoost * (2 + distance * 5 * verticalBias) + pulseBoost * 7;
+    final iconColor = Color.lerp(Colors.black, AppColors.fg, 0.18)!;
+
+    return OverflowBox(
+      maxWidth: 76,
+      maxHeight: 76,
+      child: AnimatedScale(
+        scale: dragging ? 1.035 : 1,
+        duration: dragging
+            ? const Duration(milliseconds: 80)
+            : const Duration(milliseconds: 210),
+        curve: dragging ? Curves.easeOut : Curves.elasticOut,
+        child: AnimatedContainer(
+          duration: dragging
+              ? const Duration(milliseconds: 80)
+              : const Duration(milliseconds: 230),
+          curve: dragging ? Curves.easeOut : Curves.elasticOut,
+          width: visualWidth,
+          height: visualHeight,
+          transform: Matrix4.translationValues(
+            snapPulse ? snapSide * 1.5 : 0,
+            0,
+            0,
+          ),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(999),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.095),
+                blurRadius: snapPulse ? 32 : 26,
+                spreadRadius: -8,
+                offset: const Offset(0, 12),
+              ),
+              BoxShadow(
+                color: Colors.white.withValues(alpha: 0.72),
+                blurRadius: 10,
+                spreadRadius: -8,
+                offset: const Offset(-3, -3),
+              ),
+              BoxShadow(
+                color: accent.withValues(
+                  alpha: dragging || snapPulse ? 0.10 : 0.045,
+                ),
+                blurRadius: dragging || snapPulse ? 18 : 12,
+                spreadRadius: -8,
+                offset: const Offset(0, 5),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(
+                sigmaX: dragging || snapPulse ? 24 : 18,
+                sigmaY: dragging || snapPulse ? 24 : 18,
+              ),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.82),
+                    width: 1.1,
+                  ),
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    stops: const [0, 0.62, 1],
+                    colors: [
+                      Colors.white.withValues(alpha: 0.98),
+                      Colors.white.withValues(alpha: 0.92),
+                      Color.lerp(
+                        Colors.white,
+                        accent,
+                        0.05,
+                      )!.withValues(alpha: 0.84),
+                    ],
+                  ),
+                ),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Positioned(
+                      left: 13,
+                      top: 8,
+                      right: 18,
+                      child: Container(
+                        height: 7,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(999),
+                          gradient: LinearGradient(
+                            colors: [
+                              Colors.white.withValues(alpha: 0.0),
+                              Colors.white.withValues(alpha: 0.78),
+                              Colors.white.withValues(alpha: 0.0),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    Center(
+                      child: Icon(
+                        Icons.add_rounded,
+                        color: iconColor,
+                        size: 35,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 // ─── Mic FAB (right-bottom, conditional) ────────────────────
 
 class _MicFab extends StatefulWidget {
@@ -1283,60 +1557,119 @@ class _MicFabState extends State<_MicFab> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return AnimatedOpacity(
       opacity: widget.visible ? 1.0 : 0.0,
       duration: const Duration(milliseconds: 220),
       curve: Curves.easeInOut,
       child: IgnorePointer(
         ignoring: !widget.visible,
-        child: GestureDetector(
-          onLongPressStart: (_) {
-            _scale.reverse();
-            setState(() => _pressing = true);
-            widget.onMicStart();
-          },
-          onLongPressMoveUpdate: (d) {
-            final double distance = d.localOffsetFromOrigin.distance;
-            final leavesArea = distance > 40.0;
-            widget.onMicDrag(leavesArea ? 1.0 : 0.0);
-          },
-          onLongPressEnd: (_) {
-            _scale.forward();
-            setState(() => _pressing = false);
-            widget.onMicEnd();
-          },
-          onLongPressCancel: () {
-            _scale.forward();
-            setState(() => _pressing = false);
-            widget.onMicCancel();
-          },
-          child: ScaleTransition(
-            scale: _scale,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 120),
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [AppColors.accent, const Color(0xFF7B5CF0)],
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppColors.accent.withValues(
-                      alpha: _pressing ? 0.60 : 0.38,
+        child: Semantics(
+          button: true,
+          label: '语音输入',
+          child: GestureDetector(
+            onLongPressStart: (_) {
+              _scale.reverse();
+              setState(() => _pressing = true);
+              widget.onMicStart();
+            },
+            onLongPressMoveUpdate: (d) {
+              final double distance = d.localOffsetFromOrigin.distance;
+              final leavesArea = distance > 40.0;
+              widget.onMicDrag(leavesArea ? 1.0 : 0.0);
+            },
+            onLongPressEnd: (_) {
+              _scale.forward();
+              setState(() => _pressing = false);
+              widget.onMicEnd();
+            },
+            onLongPressCancel: () {
+              _scale.forward();
+              setState(() => _pressing = false);
+              widget.onMicCancel();
+            },
+            child: ScaleTransition(
+              scale: _scale,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 140),
+                width: 64,
+                height: 64,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(
+                        alpha: isDark ? 0.30 : 0.11,
+                      ),
+                      blurRadius: _pressing ? 30 : 28,
+                      spreadRadius: -7,
+                      offset: const Offset(0, 10),
                     ),
-                    blurRadius: _pressing ? 22 : 14,
-                    offset: const Offset(0, 5),
+                    BoxShadow(
+                      color: AppColors.accent.withValues(
+                        alpha: _pressing ? 0.25 : 0.10,
+                      ),
+                      blurRadius: _pressing ? 24 : 16,
+                      spreadRadius: -8,
+                      offset: const Offset(0, 5),
+                    ),
+                  ],
+                ),
+                child: ClipOval(
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(
+                      sigmaX: _pressing ? 30 : 24,
+                      sigmaY: _pressing ? 30 : 24,
+                    ),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 140),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          stops: const [0, 0.48, 1],
+                          colors: isDark
+                              ? [
+                                  Colors.white.withValues(alpha: 0.28),
+                                  Colors.white.withValues(alpha: 0.18),
+                                  Colors.black.withValues(alpha: 0.10),
+                                ]
+                              : [
+                                  Colors.white.withValues(alpha: 0.96),
+                                  Colors.white.withValues(alpha: 0.88),
+                                  Colors.white.withValues(alpha: 0.78),
+                                ],
+                        ),
+                        border: Border.all(
+                          color: Colors.white.withValues(
+                            alpha: _pressing ? 0.95 : 0.70,
+                          ),
+                          width: 1.2,
+                        ),
+                      ),
+                      child: Center(
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 140),
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: AppColors.accent.withValues(
+                              alpha: _pressing ? 0.18 : 0.10,
+                            ),
+                          ),
+                          child: Icon(
+                            Icons.mic_rounded,
+                            color: AppColors.accent,
+                            size: _pressing ? 28 : 26,
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
-                ],
-              ),
-              child: const Icon(
-                Icons.mic_rounded,
-                color: Colors.white,
-                size: 26,
+                ),
               ),
             ),
           ),
