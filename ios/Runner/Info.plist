@@ -32,6 +32,8 @@
 	<string>OneSay 需要使用相机为记事添加照片。</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>OneSay 需要访问照片以便为记事添加图片。</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

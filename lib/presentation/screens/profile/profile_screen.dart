@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/locale/l10n_extension.dart';
 import '../../../core/locale/locale_service.dart';
@@ -8,6 +7,8 @@ import '../../../data/services/quota_service.dart';
 import '../../../data/services/session_service.dart';
 import '../../../data/services/subscription_manager.dart';
 import '../../../data/services/theme_service.dart';
+import '../../../data/services/database_service.dart';
+import '../../../data/services/lock_screen_live_activity_service.dart';
 import '../../widgets/glass_container.dart';
 import '../../widgets/guide_overlay.dart';
 import '../../widgets/google_logo_icon.dart';
@@ -39,6 +40,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     super.initState();
     _loadQuota();
     ThemeService.instance.addListener(_onThemeChanged);
+    LockScreenLiveActivityService.instance.addListener(_onLockScreenChanged);
     QuotaService.instance.onStatusChanged = _onQuotaChanged;
   }
 
@@ -54,10 +56,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   void dispose() {
     ThemeService.instance.removeListener(_onThemeChanged);
+    LockScreenLiveActivityService.instance.removeListener(_onLockScreenChanged);
     super.dispose();
   }
 
   void _onThemeChanged() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  void _onLockScreenChanged() {
     if (mounted) {
       setState(() {});
     }
@@ -78,9 +87,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(l10n.language,
-                style: const TextStyle(
-                    fontSize: 17, fontWeight: FontWeight.w700, color: AppColors.fg)),
+            Text(
+              l10n.language,
+              style: const TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                color: AppColors.fg,
+              ),
+            ),
             const SizedBox(height: 12),
             _LanguageOption(
               label: '🇺🇸 English',
@@ -126,7 +140,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
             child: Container(
               color: Colors.transparent,
               padding: EdgeInsets.fromLTRB(
-                  20, MediaQuery.of(context).padding.top + 12, 20, 16),
+                20,
+                MediaQuery.of(context).padding.top + 12,
+                20,
+                16,
+              ),
               child: Text(
                 l10n.profile,
                 style: const TextStyle(
@@ -155,7 +173,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           color: user?.avatarColor ?? AppColors.accent,
                           gradient: user == null
                               ? LinearGradient(
-                                  colors: [AppColors.accent, AppColors.accentPurple])
+                                  colors: [
+                                    AppColors.accent,
+                                    AppColors.accentPurple,
+                                  ],
+                                )
                               : null,
                         ),
                         alignment: Alignment.center,
@@ -188,7 +210,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 ),
                                 if (user != null) ...[
                                   const SizedBox(width: 6),
-                                  const Icon(Icons.edit, size: 14, color: AppColors.muted),
+                                  const Icon(
+                                    Icons.edit,
+                                    size: 14,
+                                    color: AppColors.muted,
+                                  ),
                                 ],
                               ],
                             ),
@@ -196,12 +222,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           Text(
                             user?.email ?? l10n.signInToCustomize,
                             style: const TextStyle(
-                                fontSize: 13, color: AppColors.muted),
+                              fontSize: 13,
+                              color: AppColors.muted,
+                            ),
                           ),
                           if (user != null)
-                            Text(l10n.userId(user.id),
-                                style: const TextStyle(
-                                    fontSize: 11, color: AppColors.muted)),
+                            Text(
+                              l10n.userId(user.id),
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: AppColors.muted,
+                              ),
+                            ),
                         ],
                       ),
                     ),
@@ -226,31 +258,56 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   title: l10n.language,
                   children: [
                     _ArrowRow(
-                      label: {
-                        'zh': '🇨🇳 中文简体',
-                        'en': '🇺🇸 English',
-                        'es': '🇪🇸 Español',
-                        'ja': '🇯🇵 日本語',
-                      }[LocaleService.instance.localeCode] ?? '🇺🇸 English',
+                      label:
+                          {
+                            'zh': '🇨🇳 中文简体',
+                            'en': '🇺🇸 English',
+                            'es': '🇪🇸 Español',
+                            'ja': '🇯🇵 日本語',
+                          }[LocaleService.instance.localeCode] ??
+                          '🇺🇸 English',
                       onTap: _pickLanguage,
                     ),
                   ],
                 ),
                 const SizedBox(height: 10),
                 _Section(
-                  title: LocaleService.instance.isChinese ? '主题配色' : 'Theme Color',
+                  title: LocaleService.instance.isChinese
+                      ? '主题配色'
+                      : 'Theme Color',
                   accentColor: AppColors.accent,
                   icon: Icons.palette_outlined,
                   children: [
                     Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 14,
+                        horizontal: 16,
+                      ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          _buildThemeSelectorItem(AppThemeMode.defaultClassic, const Color(0xFFB85C4A), LocaleService.instance.isChinese ? '红棕' : 'Classic'),
-                          _buildThemeSelectorItem(AppThemeMode.blueWhite, const Color(0xFF007AFF), LocaleService.instance.isChinese ? '经典蓝' : 'Blue'),
-                          _buildThemeSelectorItem(AppThemeMode.blackWhite, const Color(0xFF1C1C1E), LocaleService.instance.isChinese ? '曜石黑' : 'Obsidian'),
-                          _buildThemeSelectorItem(AppThemeMode.pinkWhite, const Color(0xFFE07A94), LocaleService.instance.isChinese ? '樱花粉' : 'Sakura'),
+                          _buildThemeSelectorItem(
+                            AppThemeMode.defaultClassic,
+                            const Color(0xFFB85C4A),
+                            LocaleService.instance.isChinese ? '红棕' : 'Classic',
+                          ),
+                          _buildThemeSelectorItem(
+                            AppThemeMode.blueWhite,
+                            const Color(0xFF007AFF),
+                            LocaleService.instance.isChinese ? '经典蓝' : 'Blue',
+                          ),
+                          _buildThemeSelectorItem(
+                            AppThemeMode.blackWhite,
+                            const Color(0xFF1C1C1E),
+                            LocaleService.instance.isChinese
+                                ? '曜石黑'
+                                : 'Obsidian',
+                          ),
+                          _buildThemeSelectorItem(
+                            AppThemeMode.pinkWhite,
+                            const Color(0xFFE07A94),
+                            LocaleService.instance.isChinese ? '樱花粉' : 'Sakura',
+                          ),
                         ],
                       ),
                     ),
@@ -258,20 +315,55 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
                 const SizedBox(height: 10),
                 _Section(
-                  title: LocaleService.instance.isChinese ? '背景风格' : 'Background Style',
+                  title: LocaleService.instance.isChinese
+                      ? '背景风格'
+                      : 'Background Style',
                   accentColor: AppColors.accent,
                   icon: Icons.wallpaper_rounded,
                   children: [
                     Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 14,
+                        horizontal: 16,
+                      ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          _buildBgSelectorItem(AppBackgroundStyle.defaultGradient, LocaleService.instance.isChinese ? '默认' : 'Default', const LinearGradient(colors: [Color(0xFFE8E0F0), Color(0xFFD4E5F7)])),
-                          _buildBgSelectorItem(AppBackgroundStyle.auroraPurple, LocaleService.instance.isChinese ? '极光紫' : 'Purple', const LinearGradient(colors: [Color(0xFFE9D5FF), Color(0xFFEDF2F7)])),
-                          _buildBgSelectorItem(AppBackgroundStyle.morningMint, LocaleService.instance.isChinese ? '晨曦绿' : 'Mint', const LinearGradient(colors: [Color(0xFFECFDF5), Color(0xFFEDF2F7)])),
-                          _buildBgSelectorItem(AppBackgroundStyle.sunsetOrange, LocaleService.instance.isChinese ? '日落橙' : 'Orange', const LinearGradient(colors: [Color(0xFFFFF3E0), Color(0xFFFFE0B2)])),
-                          _buildBgSelectorItem(AppBackgroundStyle.nordicGrey, LocaleService.instance.isChinese ? '北欧灰' : 'Grey', const LinearGradient(colors: [Color(0xFFECEFF1), Color(0xFFF1F3F5)])),
+                          _buildBgSelectorItem(
+                            AppBackgroundStyle.defaultGradient,
+                            LocaleService.instance.isChinese ? '默认' : 'Default',
+                            const LinearGradient(
+                              colors: [Color(0xFFE8E0F0), Color(0xFFD4E5F7)],
+                            ),
+                          ),
+                          _buildBgSelectorItem(
+                            AppBackgroundStyle.auroraPurple,
+                            LocaleService.instance.isChinese ? '极光紫' : 'Purple',
+                            const LinearGradient(
+                              colors: [Color(0xFFE9D5FF), Color(0xFFEDF2F7)],
+                            ),
+                          ),
+                          _buildBgSelectorItem(
+                            AppBackgroundStyle.morningMint,
+                            LocaleService.instance.isChinese ? '晨曦绿' : 'Mint',
+                            const LinearGradient(
+                              colors: [Color(0xFFECFDF5), Color(0xFFEDF2F7)],
+                            ),
+                          ),
+                          _buildBgSelectorItem(
+                            AppBackgroundStyle.sunsetOrange,
+                            LocaleService.instance.isChinese ? '日落橙' : 'Orange',
+                            const LinearGradient(
+                              colors: [Color(0xFFFFF3E0), Color(0xFFFFE0B2)],
+                            ),
+                          ),
+                          _buildBgSelectorItem(
+                            AppBackgroundStyle.nordicGrey,
+                            LocaleService.instance.isChinese ? '北欧灰' : 'Grey',
+                            const LinearGradient(
+                              colors: [Color(0xFFECEFF1), Color(0xFFF1F3F5)],
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -279,12 +371,35 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
                 const SizedBox(height: 10),
                 _Section(
-                  title: LocaleService.instance.isChinese ? '使用帮助' : 'Help & Tutorial',
+                  title: LocaleService.instance.isChinese
+                      ? '锁屏实时活动'
+                      : 'Lock Screen Live Activity',
+                  accentColor: AppColors.accentBlue,
+                  icon: Icons.lock_clock_rounded,
+                  children: [
+                    _ValueRow(
+                      label: LocaleService.instance.isChinese
+                          ? '锁屏显示'
+                          : 'Lock screen display',
+                      value: _lockScreenPrivacyLabel(
+                        LockScreenLiveActivityService.instance.privacyMode,
+                      ),
+                      onTap: _pickLockScreenPrivacy,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                _Section(
+                  title: LocaleService.instance.isChinese
+                      ? '使用帮助'
+                      : 'Help & Tutorial',
                   accentColor: AppColors.accent,
                   icon: Icons.help_outline_rounded,
                   children: [
                     _ArrowRow(
-                      label: LocaleService.instance.isChinese ? '查看新手使用引导' : 'Show Tutorial Guide',
+                      label: LocaleService.instance.isChinese
+                          ? '查看新手使用引导'
+                          : 'Show Tutorial Guide',
                       onTap: () => GuideOverlay.show(context),
                     ),
                   ],
@@ -316,7 +431,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 Center(
                   child: Text(
                     l10n.appVersion,
-                    style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.muted,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 80),
@@ -336,12 +454,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
       context: context,
       builder: (_) => AlertDialog(
         title: Text(l10n.editUsername),
-        content: TextField(controller: ctrl, autofocus: false,
-            decoration: InputDecoration(hintText: l10n.newUsername)),
+        content: TextField(
+          controller: ctrl,
+          autofocus: false,
+          decoration: InputDecoration(hintText: l10n.newUsername),
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.cancel)),
-          TextButton(onPressed: () => Navigator.pop(context, ctrl.text.trim()),
-              child: Text(l10n.save)),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(l10n.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, ctrl.text.trim()),
+            child: Text(l10n.save),
+          ),
         ],
       ),
     );
@@ -354,28 +480,107 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _pickAvatarColor() async {
     if (widget.user == null) return;
     final colors = [
-      AppColors.accent, AppColors.accentRed, AppColors.accentOrange,
-      AppColors.accentGreen, AppColors.accentBlue, AppColors.accentPurple,
+      AppColors.accent,
+      AppColors.accentRed,
+      AppColors.accentOrange,
+      AppColors.accentGreen,
+      AppColors.accentBlue,
+      AppColors.accentPurple,
     ];
     final l10n = context.l10n;
     final picked = await showDialog<Color>(
       context: context,
       builder: (_) => SimpleDialog(
         title: Text(l10n.avatarColor),
-        children: colors.map((c) => SimpleDialogOption(
-          onPressed: () => Navigator.pop(context, c),
-          child: Row(children: [
-            Container(width: 24, height: 24,
-                decoration: BoxDecoration(shape: BoxShape.circle, color: c)),
-            const SizedBox(width: 12),
-          ]),
-        )).toList(),
+        children: colors
+            .map(
+              (c) => SimpleDialogOption(
+                onPressed: () => Navigator.pop(context, c),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 24,
+                      height: 24,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: c,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                  ],
+                ),
+              ),
+            )
+            .toList(),
       ),
     );
     if (picked != null) {
       await SessionService.instance.updateProfile(avatarColor: picked.value);
       widget.onProfileUpdated?.call();
     }
+  }
+
+  String _lockScreenPrivacyLabel(LockScreenPrivacyMode mode) {
+    final isChinese = LocaleService.instance.isChinese;
+    return switch (mode) {
+      LockScreenPrivacyMode.titles => isChinese ? '显示标题' : 'Show titles',
+      LockScreenPrivacyMode.countOnly => isChinese ? '仅显示数量' : 'Count only',
+      LockScreenPrivacyMode.off => isChinese ? '关闭' : 'Off',
+    };
+  }
+
+  Future<void> _pickLockScreenPrivacy() async {
+    final isChinese = LocaleService.instance.isChinese;
+    final current = LockScreenLiveActivityService.instance.privacyMode;
+    final picked = await showModalBottomSheet<LockScreenPrivacyMode>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      barrierColor: Colors.black.withValues(alpha: 0.22),
+      builder: (ctx) => Container(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 30),
+        decoration: const BoxDecoration(
+          color: Color(0xFFF8F6FA),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 36,
+              height: 5,
+              margin: const EdgeInsets.only(bottom: 18),
+              decoration: BoxDecoration(
+                color: AppColors.border,
+                borderRadius: BorderRadius.circular(3),
+              ),
+            ),
+            _LockScreenPrivacyOption(
+              label: isChinese ? '显示标题' : 'Show titles',
+              subtitle: isChinese ? '展示前三条待办' : 'Show up to 3 tasks',
+              selected: current == LockScreenPrivacyMode.titles,
+              onTap: () => Navigator.pop(ctx, LockScreenPrivacyMode.titles),
+            ),
+            const SizedBox(height: 8),
+            _LockScreenPrivacyOption(
+              label: isChinese ? '仅显示数量' : 'Count only',
+              subtitle: isChinese ? '隐藏具体待办内容' : 'Hide task titles',
+              selected: current == LockScreenPrivacyMode.countOnly,
+              onTap: () => Navigator.pop(ctx, LockScreenPrivacyMode.countOnly),
+            ),
+            const SizedBox(height: 8),
+            _LockScreenPrivacyOption(
+              label: isChinese ? '关闭' : 'Off',
+              subtitle: isChinese ? '不展示锁屏实时活动' : 'Hide Live Activity',
+              selected: current == LockScreenPrivacyMode.off,
+              onTap: () => Navigator.pop(ctx, LockScreenPrivacyMode.off),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (picked == null) return;
+    await LockScreenLiveActivityService.instance.setPrivacyMode(picked);
+    await DatabaseService.instance.refreshLockScreenLiveActivity();
   }
 
   void _showLoginSheet(BuildContext context) {
@@ -395,7 +600,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
       barrierColor: Colors.black.withValues(alpha: 0.22),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheetState) => Padding(
-          padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(ctx).viewInsets.bottom,
+          ),
           child: Container(
             padding: const EdgeInsets.all(24),
             decoration: const BoxDecoration(
@@ -406,14 +613,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Center(child: Container(width: 36, height: 5,
+                Center(
+                  child: Container(
+                    width: 36,
+                    height: 5,
                     margin: const EdgeInsets.only(bottom: 20),
-                    decoration: BoxDecoration(color: AppColors.border,
-                        borderRadius: BorderRadius.circular(3)))),
-                Text(isRegister ? l10n.createAccount : l10n.signIn,
-                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+                    decoration: BoxDecoration(
+                      color: AppColors.border,
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+                ),
+                Text(
+                  isRegister ? l10n.createAccount : l10n.signIn,
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
                 const SizedBox(height: 16),
-                if (isRegister) ...[  
+                if (isRegister) ...[
                   TextField(
                     controller: nameCtrl,
                     enabled: !isLoading,
@@ -437,7 +656,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   onChanged: (_) => setSheetState(() => sheetError = null),
                   decoration: InputDecoration(hintText: l10n.password),
                 ),
-                if (isRegister) ...[  
+                if (isRegister) ...[
                   const SizedBox(height: 12),
                   TextField(
                     controller: inviteCtrl,
@@ -455,47 +674,62 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     padding: const EdgeInsets.only(bottom: 16),
                     child: Text(
                       sheetError!,
-                      style: const TextStyle(color: AppColors.accentRed, fontSize: 13),
+                      style: const TextStyle(
+                        color: AppColors.accentRed,
+                        fontSize: 13,
+                      ),
                       textAlign: TextAlign.center,
                     ),
                   ),
                 FilledButton(
-                  onPressed: isLoading ? null : () async {
-                    final email = emailCtrl.text.trim();
-                    final pw = pwCtrl.text;
-                    if (email.isEmpty || pw.isEmpty) {
-                      setSheetState(() => sheetError = l10n.fillAllFields);
-                      return;
-                    }
-                    if (isRegister && nameCtrl.text.trim().isEmpty) {
-                      setSheetState(() => sheetError = l10n.enterUsername);
-                      return;
-                    }
-                    setSheetState(() {
-                      isLoading = true;
-                      sheetError = null;
-                    });
-                    try {
-                      if (isRegister) {
-                        await SessionService.instance.register(
-                            email,
-                            pw,
-                            nameCtrl.text.trim(),
-                            inviteCode: inviteCtrl.text.trim());
-                      } else {
-                        await SessionService.instance.login(email, pw);
-                      }
-                      widget.onProfileUpdated?.call();
-                      if (ctx.mounted) Navigator.pop(ctx);
-                    } catch (e) {
-                      setSheetState(() {
-                        sheetError = e.toString().replaceFirst('Exception: ', '');
-                        isLoading = false;
-                      });
-                    }
-                  },
-                  style: FilledButton.styleFrom(backgroundColor: AppColors.accent,
-                      padding: const EdgeInsets.symmetric(vertical: 14)),
+                  onPressed: isLoading
+                      ? null
+                      : () async {
+                          final email = emailCtrl.text.trim();
+                          final pw = pwCtrl.text;
+                          if (email.isEmpty || pw.isEmpty) {
+                            setSheetState(
+                              () => sheetError = l10n.fillAllFields,
+                            );
+                            return;
+                          }
+                          if (isRegister && nameCtrl.text.trim().isEmpty) {
+                            setSheetState(
+                              () => sheetError = l10n.enterUsername,
+                            );
+                            return;
+                          }
+                          setSheetState(() {
+                            isLoading = true;
+                            sheetError = null;
+                          });
+                          try {
+                            if (isRegister) {
+                              await SessionService.instance.register(
+                                email,
+                                pw,
+                                nameCtrl.text.trim(),
+                                inviteCode: inviteCtrl.text.trim(),
+                              );
+                            } else {
+                              await SessionService.instance.login(email, pw);
+                            }
+                            widget.onProfileUpdated?.call();
+                            if (ctx.mounted) Navigator.pop(ctx);
+                          } catch (e) {
+                            setSheetState(() {
+                              sheetError = e.toString().replaceFirst(
+                                'Exception: ',
+                                '',
+                              );
+                              isLoading = false;
+                            });
+                          }
+                        },
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.accent,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                  ),
                   child: isLoading
                       ? const SizedBox(
                           width: 20,
@@ -509,23 +743,34 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
                 const SizedBox(height: 8),
                 OutlinedButton.icon(
-                  onPressed: isLoading ? null : () async {
-                    setSheetState(() { isLoading = true; sheetError = null; });
-                    try {
-                      await SessionService.instance.loginWithGoogle();
-                      widget.onProfileUpdated?.call();
-                      if (ctx.mounted) Navigator.pop(ctx);
-                    } catch (e) {
-                      setSheetState(() {
-                        sheetError = e.toString().replaceFirst('Exception: ', '');
-                        isLoading = false;
-                      });
-                    }
-                  },
+                  onPressed: isLoading
+                      ? null
+                      : () async {
+                          setSheetState(() {
+                            isLoading = true;
+                            sheetError = null;
+                          });
+                          try {
+                            await SessionService.instance.loginWithGoogle();
+                            widget.onProfileUpdated?.call();
+                            if (ctx.mounted) Navigator.pop(ctx);
+                          } catch (e) {
+                            setSheetState(() {
+                              sheetError = e.toString().replaceFirst(
+                                'Exception: ',
+                                '',
+                              );
+                              isLoading = false;
+                            });
+                          }
+                        },
                   icon: const GoogleLogoIcon(size: 18),
                   label: Text(
                     isRegister ? 'Sign up with Google' : 'Continue with Google',
-                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 13),
@@ -534,12 +779,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
                 const SizedBox(height: 8),
                 TextButton(
-                  onPressed: isLoading ? null : () => setSheetState(() {
-                    isRegister = !isRegister;
-                    sheetError = null;
-                  }),
-                  child: Text(isRegister ? l10n.alreadyHaveAccount : l10n.createNewAccount,
-                      style: TextStyle(color: AppColors.accent, fontSize: 13)),
+                  onPressed: isLoading
+                      ? null
+                      : () => setSheetState(() {
+                          isRegister = !isRegister;
+                          sheetError = null;
+                        }),
+                  child: Text(
+                    isRegister
+                        ? l10n.alreadyHaveAccount
+                        : l10n.createNewAccount,
+                    style: TextStyle(color: AppColors.accent, fontSize: 13),
+                  ),
                 ),
               ],
             ),
@@ -601,7 +852,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _buildBgSelectorItem(AppBackgroundStyle style, String label, LinearGradient gradient) {
+  Widget _buildBgSelectorItem(
+    AppBackgroundStyle style,
+    String label,
+    LinearGradient gradient,
+  ) {
     final isSelected = ThemeService.instance.bgStyle == style;
     return GestureDetector(
       onTap: () {
@@ -642,7 +897,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ? Icon(
                       Icons.check,
                       size: 14,
-                      color: ThemeService.instance.isDarkBackground ? Colors.white : AppColors.fg,
+                      color: ThemeService.instance.isDarkBackground
+                          ? Colors.white
+                          : AppColors.fg,
                     )
                   : null,
             ),
@@ -660,7 +917,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     );
   }
-
 }
 
 class _Section extends StatelessWidget {
@@ -683,7 +939,9 @@ class _Section extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 0),
       borderRadius: 24,
       color: isAccented ? accentColor!.withValues(alpha: 0.1) : null,
-      customBorder: isAccented ? Border.all(color: accentColor!.withValues(alpha: 0.3)) : null,
+      customBorder: isAccented
+          ? Border.all(color: accentColor!.withValues(alpha: 0.3))
+          : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -718,47 +976,118 @@ class _Section extends StatelessWidget {
   }
 }
 
-class _ToggleRow extends StatelessWidget {
+class _ValueRow extends StatelessWidget {
   final String label;
-  final String? subtitle;
-  final bool value;
-  final void Function(bool) onChanged;
+  final String value;
+  final VoidCallback onTap;
 
-  const _ToggleRow({
+  const _ValueRow({
     required this.label,
     required this.value,
-    required this.onChanged,
-    this.subtitle,
+    required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label,
-                    style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.fg)),
-                if (subtitle != null)
-                  Text(subtitle!,
-                      style: const TextStyle(
-                          fontSize: 12, color: AppColors.muted)),
-              ],
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.fg,
+                ),
+              ),
             ),
+            Text(
+              value,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: AppColors.muted,
+              ),
+            ),
+            const SizedBox(width: 6),
+            const Icon(Icons.chevron_right, size: 18, color: AppColors.muted),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _LockScreenPrivacyOption extends StatelessWidget {
+  final String label;
+  final String subtitle;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _LockScreenPrivacyOption({
+    required this.label,
+    required this.subtitle,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        curve: Curves.easeOutCubic,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+        decoration: BoxDecoration(
+          color: selected
+              ? AppColors.accentBlue.withValues(alpha: 0.12)
+              : Colors.white.withValues(alpha: 0.78),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: selected
+                ? AppColors.accentBlue.withValues(alpha: 0.42)
+                : AppColors.border.withValues(alpha: 0.45),
           ),
-          Switch.adaptive(
-            value: value,
-            onChanged: onChanged,
-            activeTrackColor: AppColors.accentGreen,
-          ),
-        ],
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                      color: AppColors.fg,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.muted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (selected)
+              const Icon(
+                Icons.check_circle_rounded,
+                color: AppColors.accentBlue,
+                size: 21,
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -795,16 +1124,21 @@ class _LanguageOption extends StatelessWidget {
         child: Row(
           children: [
             Expanded(
-              child: Text(label,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                    color: selected ? AppColors.accent : AppColors.fg,
-                  )),
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                  color: selected ? AppColors.accent : AppColors.fg,
+                ),
+              ),
             ),
             if (selected)
-              Icon(Icons.check_circle_rounded,
-                  size: 20, color: AppColors.accent),
+              Icon(
+                Icons.check_circle_rounded,
+                size: 20,
+                color: AppColors.accent,
+              ),
           ],
         ),
       ),
@@ -817,11 +1151,7 @@ class _ArrowRow extends StatelessWidget {
   final Color? labelColor;
   final VoidCallback? onTap;
 
-  const _ArrowRow({
-    required this.label,
-    this.labelColor,
-    this.onTap,
-  });
+  const _ArrowRow({required this.label, this.labelColor, this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -832,14 +1162,20 @@ class _ArrowRow extends StatelessWidget {
         child: Row(
           children: [
             Expanded(
-              child: Text(label,
-                  style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                      color: labelColor ?? AppColors.fg)),
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                  color: labelColor ?? AppColors.fg,
+                ),
+              ),
             ),
-            Icon(Icons.chevron_right,
-                size: 18, color: labelColor ?? AppColors.muted),
+            Icon(
+              Icons.chevron_right,
+              size: 18,
+              color: labelColor ?? AppColors.muted,
+            ),
           ],
         ),
       ),
@@ -851,10 +1187,7 @@ class _SubscriptionCard extends StatelessWidget {
   final SubscriptionStatus status;
   final VoidCallback onUpgrade;
 
-  const _SubscriptionCard({
-    required this.status,
-    required this.onUpgrade,
-  });
+  const _SubscriptionCard({required this.status, required this.onUpgrade});
 
   @override
   Widget build(BuildContext context) {
@@ -879,7 +1212,10 @@ class _SubscriptionCard extends StatelessWidget {
             Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: isPremium
                         ? AppColors.accentGreen.withValues(alpha: 0.15)
@@ -892,17 +1228,19 @@ class _SubscriptionCard extends StatelessWidget {
                       Icon(
                         isPremium ? Icons.workspace_premium : Icons.flash_on,
                         size: 14,
-                        color: isPremium ? AppColors.accentGreen : AppColors.accentOrange,
+                        color: isPremium
+                            ? AppColors.accentGreen
+                            : AppColors.accentOrange,
                       ),
                       const SizedBox(width: 4),
                       Text(
-                        isPremium
-                            ? l10n.memberPremiumActive
-                            : l10n.memberFree,
+                        isPremium ? l10n.memberPremiumActive : l10n.memberFree,
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
-                          color: isPremium ? AppColors.accentGreen : AppColors.accentOrange,
+                          color: isPremium
+                              ? AppColors.accentGreen
+                              : AppColors.accentOrange,
                         ),
                       ),
                     ],
@@ -913,9 +1251,14 @@ class _SubscriptionCard extends StatelessWidget {
                   TextButton(
                     onPressed: onUpgrade,
                     style: TextButton.styleFrom(
-                      backgroundColor: AppColors.accentOrange.withValues(alpha: 0.12),
+                      backgroundColor: AppColors.accentOrange.withValues(
+                        alpha: 0.12,
+                      ),
                       foregroundColor: AppColors.accentOrange,
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 6,
+                      ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(20),
                       ),
@@ -923,7 +1266,10 @@ class _SubscriptionCard extends StatelessWidget {
                     ),
                     child: Text(
                       l10n.upgradeToPremium,
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
               ],
@@ -949,7 +1295,11 @@ class _SubscriptionCard extends StatelessWidget {
               const SizedBox(height: 8),
               Row(
                 children: [
-                  Icon(Icons.calendar_today_outlined, size: 14, color: AppColors.muted.withValues(alpha: 0.6)),
+                  Icon(
+                    Icons.calendar_today_outlined,
+                    size: 14,
+                    color: AppColors.muted.withValues(alpha: 0.6),
+                  ),
                   const SizedBox(width: 6),
                   Text(
                     l10n.remainingQuota(

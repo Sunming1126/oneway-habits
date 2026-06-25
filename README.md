@@ -28,3 +28,5 @@ samples, guidance on mobile development, and a full API reference.
 - pod install
 - cd ..
 - flutter run -d "模拟器型号"
+
+# ios端真机验证配置，当前包名“com.screenremind.screenremind“已被占用，改为“com.caoyuming.onesay“

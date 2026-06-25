@@ -116,6 +116,7 @@ class _MainShellState extends State<MainShell>
     // on MIUI/HyperOS. Fires every 30 s and shows immediate notifications.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       NotificationService.instance.startReminderPolling();
+      DatabaseService.instance.refreshLockScreenLiveActivity();
       GuideOverlay.checkAndShow(context);
     });
   }

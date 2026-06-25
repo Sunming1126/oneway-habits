@@ -14,6 +14,7 @@ import 'data/services/notification_service.dart';
 import 'data/services/theme_service.dart';
 import 'data/services/quota_service.dart';
 import 'data/services/subscription_manager.dart';
+import 'data/services/lock_screen_live_activity_service.dart';
 import 'presentation/screens/main_shell.dart';
 import 'presentation/screens/auth/welcome_screen.dart';
 import 'presentation/screens/auth/onboarding_welcome_screen.dart';
@@ -41,6 +42,7 @@ void main() async {
   SubscriptionManager.instance.init();
 
   await NotificationService.instance.init();
+  await LockScreenLiveActivityService.instance.init();
 
   runApp(const ChatBillApp());
 }

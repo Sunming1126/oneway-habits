@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
@@ -9,6 +10,7 @@ import '../models/journal_model.dart';
 import '../models/habit_model.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/locale/app_localizations_lookup.dart';
+import 'lock_screen_live_activity_service.dart';
 import 'package:flutter/material.dart';
 
 class DatabaseService {
@@ -509,6 +511,15 @@ class DatabaseService {
     return rows.map(_rowToTask).toList();
   }
 
+  Future<void> refreshLockScreenLiveActivity() async {
+    try {
+      final tasks = await getTasks();
+      await LockScreenLiveActivityService.instance.syncTasks(tasks);
+    } catch (error) {
+      debugPrint('[DatabaseService] refresh live activity failed: $error');
+    }
+  }
+
   Future<void> insertTask(TaskModel task) async {
     final database = await db;
     var finalTask = task;
@@ -543,6 +554,7 @@ class DatabaseService {
         [finalTask.groupId],
       );
     }
+    unawaited(refreshLockScreenLiveActivity());
   }
 
   /// Insert a task received from the server.
@@ -602,6 +614,7 @@ class DatabaseService {
         );
       }
     }
+    unawaited(refreshLockScreenLiveActivity());
   }
 
   Future<void> updateTaskStatus(String id, TaskStatus status) async {
@@ -672,11 +685,13 @@ class DatabaseService {
         'created_at': now,
       });
     }
+    unawaited(refreshLockScreenLiveActivity());
   }
 
   Future<void> deleteTask(String id) async {
     final database = await db;
     await database.delete('tasks', where: 'id = ?', whereArgs: [id]);
+    unawaited(refreshLockScreenLiveActivity());
   }
 
   // ─── Groups ──────────────────────────────────────────────
