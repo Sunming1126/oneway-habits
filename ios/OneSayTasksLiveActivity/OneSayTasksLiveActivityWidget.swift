@@ -32,8 +32,8 @@ struct OneSayTasksLiveActivityWidget: Widget {
               Spacer(minLength: 8)
               Text(first.dueLabel)
                 .lineLimit(1)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(first.isOverdue ? .red : .secondary)
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(first.isDueSoon ? .red : .primary)
             }
           } else {
             Text(countOnlyText(context.state.count))
@@ -65,6 +65,13 @@ private struct OneSayTasksLockScreenView: View {
         Text(taskCountText(state.count))
           .font(.system(size: 18, weight: .bold, design: .rounded))
           .foregroundStyle(.black)
+
+        if state.overdueCount > 0 {
+          Text(overdueText(state.overdueCount))
+            .font(.system(size: 13, weight: .semibold, design: .rounded))
+            .foregroundStyle(.red.opacity(0.72))
+            .lineLimit(1)
+        }
 
         if state.urgentCount > 0 {
           Text(urgentText(state.urgentCount))
@@ -114,15 +121,18 @@ private struct OneSayTasksLockScreenView: View {
 
 private struct OneSayTaskRow: View {
   let task: OneSayTaskItem
+  private var timeColor: Color {
+    task.isDueSoon ? .red : .black
+  }
 
   var body: some View {
     HStack(spacing: 12) {
       Circle()
-        .stroke(task.isUrgent || task.isOverdue ? Color.red : Color.blue, lineWidth: 2.4)
-        .frame(width: 24, height: 24)
+        .stroke(task.isUrgent ? Color.red : Color.red.opacity(0.72), lineWidth: 2)
+        .frame(width: 19, height: 19)
 
       Text(task.title)
-        .font(.system(size: 18, weight: .semibold, design: .rounded))
+        .font(.system(size: 17, weight: .semibold, design: .rounded))
         .foregroundStyle(.black)
         .lineLimit(1)
 
@@ -130,12 +140,12 @@ private struct OneSayTaskRow: View {
 
       HStack(spacing: 4) {
         Image(systemName: "clock")
-          .font(.system(size: 14, weight: .semibold))
+          .font(.system(size: 12, weight: .semibold))
         Text(task.dueLabel)
-          .font(.system(size: 15, weight: .bold, design: .rounded))
+          .font(.system(size: 13, weight: .semibold, design: .rounded))
           .lineLimit(1)
       }
-      .foregroundStyle(task.isOverdue ? .red : .red.opacity(0.72))
+      .foregroundStyle(timeColor)
     }
   }
 }
@@ -146,6 +156,10 @@ private func isChineseLocale() -> Bool {
 
 private func taskCountText(_ count: Int) -> String {
   isChineseLocale() ? "\(count)件待办" : "\(count) tasks"
+}
+
+private func overdueText(_ count: Int) -> String {
+  isChineseLocale() ? "\(count)件事已逾期" : "\(count) overdue"
 }
 
 private func urgentText(_ count: Int) -> String {

@@ -96,13 +96,16 @@ private enum OneSayTasksActivityManager {
         title: item["title"] as? String ?? "",
         dueLabel: item["dueLabel"] as? String ?? "",
         isUrgent: item["isUrgent"] as? Bool ?? false,
-        isOverdue: item["isOverdue"] as? Bool ?? false
+        isOverdue: item["isOverdue"] as? Bool ?? false,
+        isDueSoon: item["isDueSoon"] as? Bool ?? false
       )
     }
 
     return OneSayTasksAttributes.ContentState(
       privacyMode: payload["privacyMode"] as? String ?? "titles",
       count: payload["count"] as? Int ?? items.count,
+      activeCount: payload["activeCount"] as? Int ?? items.count,
+      overdueCount: payload["overdueCount"] as? Int ?? 0,
       urgentCount: payload["urgentCount"] as? Int ?? 0,
       tasks: items,
       updatedAt: Date()

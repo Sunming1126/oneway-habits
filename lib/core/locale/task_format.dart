@@ -68,7 +68,7 @@ class TaskFormat {
     final today = DateTime(now.year, now.month, now.day);
     final dueDay = DateTime(dt.year, dt.month, dt.day);
     final diff = dueDay.difference(today).inDays;
-    final timeStr = _timeOfDay(l10n, dt);
+    final timeStr = _dateTimePickerTimeOfDay(l10n, dt);
     if (diff == 0) return l10n.todayAt(timeStr);
     if (diff == 1) return l10n.tomorrowAt(timeStr);
     final dateStr = DateFormat.Md(l10n.localeName).format(dt);
@@ -89,6 +89,16 @@ class TaskFormat {
     final period = h >= 12 ? l10n.pm : l10n.am;
     final hour = h > 12 ? h - 12 : (h == 0 ? 12 : h);
     return '$hour:$m $period';
+  }
+
+  static String _dateTimePickerTimeOfDay(AppLocalizations l10n, DateTime dt) {
+    final locale = l10n.localeName;
+    if (locale.startsWith('zh') ||
+        locale.startsWith('ja') ||
+        locale.startsWith('es')) {
+      return _clock24(dt);
+    }
+    return _timeOfDay(l10n, dt);
   }
 
   static String priorityName(AppLocalizations l10n, TaskPriority p) {

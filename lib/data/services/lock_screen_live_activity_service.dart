@@ -62,13 +62,18 @@ class LockScreenLiveActivityService extends ChangeNotifier {
       return;
     }
 
+    final overdueCount = visibleTasks.where((task) => task.isOverdue).length;
+    final activeTasks = visibleTasks.where((task) => !task.isOverdue).toList();
+
     final payload = <String, dynamic>{
       'privacyMode': _privacyMode.storageValue,
       'count': visibleTasks.length,
-      'urgentCount': visibleTasks
+      'activeCount': activeTasks.length,
+      'overdueCount': overdueCount,
+      'urgentCount': activeTasks
           .where((task) => task.priority == TaskPriority.high)
           .length,
-      'tasks': visibleTasks.take(3).map(_taskPayload).toList(),
+      'tasks': activeTasks.take(3).map(_taskPayload).toList(),
     };
 
     await _invokeSafely('syncTasksActivity', payload);
@@ -81,12 +86,14 @@ class LockScreenLiveActivityService extends ChangeNotifier {
     }).toList();
 
     result.sort((a, b) {
+      final aOverdue = a.isOverdue ? 1 : 0;
+      final bOverdue = b.isOverdue ? 1 : 0;
+      final overdue = aOverdue.compareTo(bOverdue);
+      if (overdue != 0) return overdue;
       final priority = _priorityRank(
         a.priority,
       ).compareTo(_priorityRank(b.priority));
       if (priority != 0) return priority;
-      final overdue = (b.isOverdue ? 1 : 0).compareTo(a.isOverdue ? 1 : 0);
-      if (overdue != 0) return overdue;
       return (a.dueDate ?? a.createdAt).compareTo(b.dueDate ?? b.createdAt);
     });
     return result;
@@ -99,6 +106,7 @@ class LockScreenLiveActivityService extends ChangeNotifier {
       'dueLabel': _dueLabel(task),
       'isUrgent': task.priority == TaskPriority.high,
       'isOverdue': task.isOverdue,
+      'isDueSoon': _isDueSoon(task),
     };
   }
 
@@ -148,6 +156,15 @@ class LockScreenLiveActivityService extends ChangeNotifier {
         value.second == 0 &&
         value.millisecond == 0 &&
         value.microsecond == 0;
+  }
+
+  bool _isDueSoon(TaskModel task) {
+    final dueDate = task.dueDate;
+    if (dueDate == null || task.isOverdue || _isDateOnly(dueDate)) {
+      return false;
+    }
+    final remaining = dueDate.difference(DateTime.now());
+    return !remaining.isNegative && remaining <= const Duration(hours: 2);
   }
 
   int _priorityRank(TaskPriority priority) {
