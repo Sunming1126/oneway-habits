@@ -36,7 +36,7 @@ class DatabaseService {
     }
     return openDatabase(
       path,
-      version: 15,
+      version: 16,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
     );
@@ -487,6 +487,51 @@ class DatabaseService {
           "ALTER TABLE journals ADD COLUMN attachments TEXT NOT NULL DEFAULT '[]'",
         );
       } catch (_) {}
+    }
+    if (oldVersion < 16) {
+      // 将日记附件的旧绝对路径迁移为相对路径（journal_media/xxx），
+      // 避免 iOS 容器 UUID 变化后图片/录音失效。
+      try {
+        await _migrateJournalAttachmentsToRelative(db);
+      } catch (e) {
+        debugPrint('[DB] migrate journal attachments to relative failed: $e');
+      }
+    }
+  }
+
+  /// 把 journals.attachments 中仍是绝对路径的附件 path 改成相对路径。
+  /// 相对路径（已迁移过或新存）保持不变。
+  Future<void> _migrateJournalAttachmentsToRelative(Database db) async {
+    final rows = await db.query('journals', columns: ['id', 'attachments']);
+    for (final row in rows) {
+      final raw = row['attachments'] as String?;
+      if (raw == null || raw.isEmpty || raw == '[]') continue;
+      List<dynamic>? decoded;
+      try {
+        decoded = jsonDecode(raw) as List<dynamic>?;
+      } catch (_) {
+        continue;
+      }
+      if (decoded == null) continue;
+
+      var changed = false;
+      for (final item in decoded) {
+        if (item is! Map) continue;
+        final path = item['path'];
+        if (path is String && path.isNotEmpty && isAbsolute(path)) {
+          final base = basename(path);
+          item['path'] = join('journal_media', base);
+          changed = true;
+        }
+      }
+      if (changed) {
+        await db.update(
+          'journals',
+          {'attachments': jsonEncode(decoded)},
+          where: 'id = ?',
+          whereArgs: [row['id']],
+        );
+      }
     }
   }
 

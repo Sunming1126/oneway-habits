@@ -4,6 +4,8 @@ import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import '../../core/constants/app_colors.dart';
@@ -3007,10 +3009,10 @@ class _JournalImageStrip extends StatelessWidget {
                     child: SizedBox(
                       width: tileSize,
                       height: tileSize,
-                      child: Image.file(
-                        File(image.path),
+                      child: _JournalImage(
+                        path: image.path,
                         fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) =>
+                        errorBuilder: (_) =>
                             _JournalImageFallback(index: index),
                       ),
                     ),
@@ -3020,6 +3022,78 @@ class _JournalImageStrip extends StatelessWidget {
             ),
           ),
         );
+      },
+    );
+  }
+}
+
+/// 解析日记附件路径并显示图片。
+///
+/// attachment.path 存的是相对路径（journal_media/xxx.jpg），避免 iOS 容器
+/// UUID 变化导致绝对路径失效。兼容旧的绝对路径（迁移前存量）。
+class _JournalImage extends StatefulWidget {
+  final String path;
+  final BoxFit fit;
+  final WidgetBuilder? errorBuilder;
+
+  const _JournalImage({
+    required this.path,
+    this.fit = BoxFit.cover,
+    this.errorBuilder,
+  });
+
+  @override
+  State<_JournalImage> createState() => _JournalImageState();
+}
+
+class _JournalImageState extends State<_JournalImage> {
+  String? _resolved;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _resolve();
+  }
+
+  @override
+  void didUpdateWidget(_JournalImage old) {
+    super.didUpdateWidget(old);
+    if (old.path != widget.path) _resolve();
+  }
+
+  Future<void> _resolve() async {
+    final path = widget.path;
+    // 已是绝对路径（旧存量或迁移后仍存的绝对路径）直接用。
+    if (p.isAbsolute(path)) {
+      if (mounted) setState(() => _resolved = path);
+      return;
+    }
+    // 相对路径：拼上当前容器 Documents 目录。
+    final docs = await getApplicationDocumentsDirectory();
+    final full = p.join(docs.path, path);
+    if (mounted) setState(() => _resolved = full);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final resolved = _resolved;
+    if (resolved == null) {
+      // 解析中：占位，不触发 errorBuilder。
+      return const SizedBox.shrink();
+    }
+    return Image.file(
+      File(resolved),
+      fit: widget.fit,
+      errorBuilder: (context, error, stack) {
+        if (!_failed) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) setState(() => _failed = true);
+          });
+        }
+        return _failed && widget.errorBuilder != null
+            ? widget.errorBuilder!(context)
+            : const SizedBox.shrink();
       },
     );
   }
@@ -3308,10 +3382,10 @@ class _JournalDetailSheetState extends State<_JournalDetailSheet> {
                     minScale: 0.8,
                     maxScale: 4,
                     child: Center(
-                      child: Image.file(
-                        File(image.path),
+                      child: _JournalImage(
+                        path: image.path,
                         fit: BoxFit.contain,
-                        errorBuilder: (_, __, ___) => const Icon(
+                        errorBuilder: (_) => const Icon(
                           Icons.broken_image_outlined,
                           color: Colors.white,
                           size: 42,
@@ -3505,19 +3579,21 @@ class _JournalDetailSheetState extends State<_JournalDetailSheet> {
               onTap: () => _openImageViewer(image),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(12),
-                child: Image.file(
-                  File(image.path),
+                child: SizedBox(
                   width: 104,
                   height: 104,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => Container(
-                    width: 104,
-                    height: 104,
-                    color: AppColors.bg,
-                    alignment: Alignment.center,
-                    child: Icon(
-                      Icons.broken_image_outlined,
-                      color: AppColors.muted,
+                  child: _JournalImage(
+                    path: image.path,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_) => Container(
+                      width: 104,
+                      height: 104,
+                      color: AppColors.bg,
+                      alignment: Alignment.center,
+                      child: Icon(
+                        Icons.broken_image_outlined,
+                        color: AppColors.muted,
+                      ),
                     ),
                   ),
                 ),

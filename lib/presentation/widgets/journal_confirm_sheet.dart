@@ -152,15 +152,17 @@ class _JournalConfirmSheetState extends State<JournalConfirmSheet> {
       final now = DateTime.now();
       final id = 'img_${now.microsecondsSinceEpoch}';
       final ext = p.extension(picked.path).toLowerCase();
-      final targetPath = p.join(dir.path, '$id${ext.isEmpty ? '.jpg' : ext}');
+      final fileName = '$id${ext.isEmpty ? '.jpg' : ext}';
+      final targetPath = p.join(dir.path, fileName);
       await File(picked.path).copy(targetPath);
       if (!mounted) return;
+      // 存相对路径（journal_media/xxx.jpg），避免 iOS 容器 UUID 变化后绝对路径失效。
       setState(() {
         _attachments.add(
           JournalAttachment(
             id: 'att_${now.microsecondsSinceEpoch}',
             type: 'image',
-            path: targetPath,
+            path: p.join('journal_media', fileName),
             label: source == ImageSource.camera ? '拍照' : '照片',
             createdAt: now,
           ),
@@ -191,7 +193,8 @@ class _JournalConfirmSheetState extends State<JournalConfirmSheet> {
       }
       final dir = await _mediaDir();
       final id = 'aud_${DateTime.now().millisecondsSinceEpoch}';
-      final path = p.join(dir.path, '$id.m4a');
+      final fileName = '$id.m4a';
+      final path = p.join(dir.path, fileName);
       await _audioRecorder.start(
         const RecordConfig(encoder: AudioEncoder.aacLc),
         path: path,
@@ -220,11 +223,12 @@ class _JournalConfirmSheetState extends State<JournalConfirmSheet> {
         _recordingStartedAt = null;
         if (path != null && path.isNotEmpty) {
           final id = 'att_${DateTime.now().millisecondsSinceEpoch}';
+          // recorder 返回的是容器绝对路径，存相对路径避免 UUID 变化后失效。
           _attachments.add(
             JournalAttachment(
               id: id,
               type: 'audio',
-              path: path,
+              path: p.join('journal_media', p.basename(path)),
               label: '录音',
               durationMs: startedAt == null
                   ? null
