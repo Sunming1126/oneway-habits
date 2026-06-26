@@ -3049,6 +3049,29 @@ class _JournalImageFallback extends StatelessWidget {
   }
 }
 
+/// 单个心情的身份：emoji + 一抹 muted 专属色。
+/// 关键克制 —— [color] 是淡色（做底），[ink] 是深色（做字/边），
+/// 全为低彩度；同一时刻只有被选中的心情才会显色，其余保持中性玻璃态。
+class _MoodDef {
+  final String emoji;
+  final Color color;
+  final Color ink;
+
+  const _MoodDef(this.emoji, this.color, this.ink);
+}
+
+/// 8 个心情，按「积极 → 平静 → 低落」的情绪梯度排列（排列本身即信息）。
+const _moodDefs = <String, _MoodDef>{
+  '开心': _MoodDef('😊', Color(0xFFD9A24A), Color(0xFF8A5A12)),
+  '兴奋': _MoodDef('🤩', Color(0xFFE07A6E), Color(0xFF9A3B2E)),
+  '感恩': _MoodDef('🙏', Color(0xFFC98A9A), Color(0xFF8A4258)),
+  '平静': _MoodDef('😌', Color(0xFF7FAE9A), Color(0xFF33614F)),
+  '一般': _MoodDef('😐', Color(0xFF9A95A0), Color(0xFF56525C)),
+  '疲惫': _MoodDef('😴', Color(0xFFA392B8), Color(0xFF5A4674)),
+  '焦虑': _MoodDef('😣', Color(0xFFB8924A), Color(0xFF6E5512)),
+  '难过': _MoodDef('😢', Color(0xFF7E93B8), Color(0xFF3A5278)),
+};
+
 class _JournalAttachmentSummary extends StatelessWidget {
   final JournalModel journal;
 
@@ -3067,7 +3090,8 @@ class _JournalAttachmentSummary extends StatelessWidget {
           _JournalSummaryPill(
             icon: Icons.sentiment_satisfied_alt_rounded,
             label: journal.mood!,
-            color: AppColors.accentGreen,
+            color: _moodDefs[journal.mood!]?.ink ?? AppColors.accentGreen,
+            emoji: _moodDefs[journal.mood!]?.emoji,
           ),
         if (imageCount > 0)
           _JournalSummaryPill(
@@ -3090,11 +3114,13 @@ class _JournalSummaryPill extends StatelessWidget {
   final IconData icon;
   final String label;
   final Color color;
+  final String? emoji;
 
   const _JournalSummaryPill({
     required this.icon,
     required this.label,
     required this.color,
+    this.emoji,
   });
 
   @override
@@ -3109,7 +3135,10 @@ class _JournalSummaryPill extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 12.5, color: color),
+          if (emoji != null)
+            Text(emoji!, style: const TextStyle(fontSize: 13, height: 1))
+          else
+            Icon(icon, size: 12.5, color: color),
           const SizedBox(width: 4),
           Text(
             label,
@@ -3158,7 +3187,7 @@ class _JournalDetailSheetState extends State<_JournalDetailSheet> {
   String? _playingAudioId;
   Timer? _audioResetTimer;
 
-  static const _moods = ['开心', '平静', '疲惫', '焦虑', '难过', '兴奋', '感恩', '一般'];
+  static const _moods = ['开心', '兴奋', '感恩', '平静', '一般', '疲惫', '焦虑', '难过'];
 
   @override
   void initState() {
@@ -3556,45 +3585,69 @@ class _JournalDetailSheetState extends State<_JournalDetailSheet> {
   }
 
   Widget _buildMood() {
-    return Wrap(
-      spacing: 10,
-      runSpacing: 10,
+    return GridView.count(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      crossAxisCount: 4,
+      mainAxisSpacing: 9,
+      crossAxisSpacing: 9,
+      childAspectRatio: 0.9,
       children: _moods.map((mood) {
+        final def = _moodDefs[mood]!;
         final selected = _journal.mood == mood;
         return GestureDetector(
           onTap: _saving ? null : () => _changeMood(mood),
-          child: AnimatedContainer(
+          child: AnimatedScale(
+            scale: selected ? 1.02 : 1.0,
             duration: const Duration(milliseconds: 160),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              color: selected
-                  ? AppColors.accent.withValues(alpha: 0.14)
-                  : AppColors.bg.withValues(alpha: 0.62),
-              borderRadius: BorderRadius.circular(999),
-              border: Border.all(
+            curve: Curves.easeOut,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 160),
+              curve: Curves.easeOut,
+              padding: const EdgeInsets.symmetric(vertical: 11),
+              decoration: BoxDecoration(
                 color: selected
-                    ? AppColors.accent.withValues(alpha: 0.36)
-                    : Colors.transparent,
+                    ? def.color.withValues(alpha: 0.14)
+                    : AppColors.bg.withValues(alpha: 0.62),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: selected
+                      ? def.color.withValues(alpha: 0.34)
+                      : Colors.transparent,
+                ),
+                boxShadow: selected
+                    ? [
+                        BoxShadow(
+                          color: def.color.withValues(alpha: 0.35),
+                          blurRadius: 12,
+                          offset: const Offset(0, 4),
+                        ),
+                      ]
+                    : null,
               ),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  selected ? Icons.check_circle_rounded : Icons.mood_outlined,
-                  size: 16,
-                  color: selected ? AppColors.accent : AppColors.muted,
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  mood,
-                  style: TextStyle(
-                    color: selected ? AppColors.accent : AppColors.fg,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 14,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    def.emoji,
+                    style: TextStyle(
+                      fontSize: 27,
+                      color: selected
+                          ? def.color
+                          : AppColors.muted.withValues(alpha: 0.85),
+                    ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 6),
+                  Text(
+                    mood,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                      color: selected ? def.ink : AppColors.muted,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         );
