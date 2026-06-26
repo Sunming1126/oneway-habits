@@ -136,108 +136,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
       backgroundColor: Colors.transparent,
       body: CustomScrollView(
         slivers: [
-          SliverToBoxAdapter(
-            child: Container(
-              color: Colors.transparent,
-              padding: EdgeInsets.fromLTRB(
-                20,
-                MediaQuery.of(context).padding.top + 12,
-                20,
-                16,
-              ),
-              child: Text(
-                l10n.profile,
-                style: const TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.fg,
-                  letterSpacing: -0.5,
-                ),
-              ),
-            ),
-          ),
           SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
+            padding: EdgeInsets.fromLTRB(
+              20,
+              MediaQuery.of(context).padding.top + 14,
+              20,
+              0,
+            ),
             sliver: SliverList(
               delegate: SliverChildListDelegate([
                 // Profile card
-                Row(
-                  children: [
-                    GestureDetector(
-                      onTap: () => _pickAvatarColor(),
-                      child: Container(
-                        width: 72,
-                        height: 72,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: user?.avatarColor ?? AppColors.accent,
-                          gradient: user == null
-                              ? LinearGradient(
-                                  colors: [
-                                    AppColors.accent,
-                                    AppColors.accentPurple,
-                                  ],
-                                )
-                              : null,
-                        ),
-                        alignment: Alignment.center,
-                        child: Text(
-                          user?.initial ?? '?',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 30,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          GestureDetector(
-                            onTap: () => _editUsername(),
-                            child: Row(
-                              children: [
-                                Text(
-                                  user?.username ?? l10n.notSignedIn,
-                                  style: const TextStyle(
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.fg,
-                                  ),
-                                ),
-                                if (user != null) ...[
-                                  const SizedBox(width: 6),
-                                  const Icon(
-                                    Icons.edit,
-                                    size: 14,
-                                    color: AppColors.muted,
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                          Text(
-                            user?.email ?? l10n.signInToCustomize,
-                            style: const TextStyle(
-                              fontSize: 13,
-                              color: AppColors.muted,
-                            ),
-                          ),
-                          if (user != null)
-                            Text(
-                              l10n.userId(user.id),
-                              style: const TextStyle(
-                                fontSize: 11,
-                                color: AppColors.muted,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ],
+                _ProfileIdentityCard(
+                  user: user,
+                  notSignedInLabel: l10n.notSignedIn,
+                  signInHint: l10n.signInToCustomize,
+                  userIdBuilder: l10n.userId,
+                  onPickAvatar: _pickAvatarColor,
+                  onEditUsername: _editUsername,
                 ),
                 const SizedBox(height: 12),
 
@@ -256,6 +171,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 const SizedBox(height: 10),
                 _Section(
                   title: l10n.language,
+                  accentColor: AppColors.accent,
+                  icon: Icons.language_rounded,
                   children: [
                     _ArrowRow(
                       label:
@@ -272,17 +189,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
                 const SizedBox(height: 10),
                 _Section(
-                  title: LocaleService.instance.isChinese
-                      ? '主题配色'
-                      : 'Theme Color',
+                  title: LocaleService.instance.isChinese ? '外观' : 'Appearance',
                   accentColor: AppColors.accent,
                   icon: Icons.palette_outlined,
                   children: [
+                    _AppearanceGroupLabel(
+                      label: LocaleService.instance.isChinese
+                          ? '主题配色'
+                          : 'Theme Color',
+                    ),
                     Padding(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: 14,
-                        horizontal: 16,
-                      ),
+                      padding: const EdgeInsets.only(top: 10, bottom: 14),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
@@ -311,60 +228,70 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ],
                       ),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                _Section(
-                  title: LocaleService.instance.isChinese
-                      ? '背景风格'
-                      : 'Background Style',
-                  accentColor: AppColors.accent,
-                  icon: Icons.wallpaper_rounded,
-                  children: [
+                    Divider(
+                      height: 1,
+                      color: AppColors.accent.withValues(alpha: 0.14),
+                    ),
+                    const SizedBox(height: 12),
+                    _AppearanceGroupLabel(
+                      label: LocaleService.instance.isChinese
+                          ? '背景风格'
+                          : 'Background Style',
+                    ),
                     Padding(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: 14,
-                        horizontal: 16,
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          _buildBgSelectorItem(
-                            AppBackgroundStyle.defaultGradient,
-                            LocaleService.instance.isChinese ? '默认' : 'Default',
-                            const LinearGradient(
-                              colors: [Color(0xFFE8E0F0), Color(0xFFD4E5F7)],
+                      padding: const EdgeInsets.only(top: 10, bottom: 4),
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        clipBehavior: Clip.none,
+                        child: Row(
+                          children: [
+                            _buildBgSelectorItem(
+                              AppBackgroundStyle.defaultGradient,
+                              LocaleService.instance.isChinese
+                                  ? '默认'
+                                  : 'Default',
+                              const LinearGradient(
+                                colors: [Color(0xFFE8E0F0), Color(0xFFD4E5F7)],
+                              ),
                             ),
-                          ),
-                          _buildBgSelectorItem(
-                            AppBackgroundStyle.auroraPurple,
-                            LocaleService.instance.isChinese ? '极光紫' : 'Purple',
-                            const LinearGradient(
-                              colors: [Color(0xFFE9D5FF), Color(0xFFEDF2F7)],
+                            const SizedBox(width: 18),
+                            _buildBgSelectorItem(
+                              AppBackgroundStyle.auroraPurple,
+                              LocaleService.instance.isChinese
+                                  ? '极光紫'
+                                  : 'Purple',
+                              const LinearGradient(
+                                colors: [Color(0xFFE9D5FF), Color(0xFFEDF2F7)],
+                              ),
                             ),
-                          ),
-                          _buildBgSelectorItem(
-                            AppBackgroundStyle.morningMint,
-                            LocaleService.instance.isChinese ? '晨曦绿' : 'Mint',
-                            const LinearGradient(
-                              colors: [Color(0xFFECFDF5), Color(0xFFEDF2F7)],
+                            const SizedBox(width: 18),
+                            _buildBgSelectorItem(
+                              AppBackgroundStyle.morningMint,
+                              LocaleService.instance.isChinese ? '晨曦绿' : 'Mint',
+                              const LinearGradient(
+                                colors: [Color(0xFFECFDF5), Color(0xFFEDF2F7)],
+                              ),
                             ),
-                          ),
-                          _buildBgSelectorItem(
-                            AppBackgroundStyle.sunsetOrange,
-                            LocaleService.instance.isChinese ? '日落橙' : 'Orange',
-                            const LinearGradient(
-                              colors: [Color(0xFFFFF3E0), Color(0xFFFFE0B2)],
+                            const SizedBox(width: 18),
+                            _buildBgSelectorItem(
+                              AppBackgroundStyle.sunsetOrange,
+                              LocaleService.instance.isChinese
+                                  ? '日落橙'
+                                  : 'Orange',
+                              const LinearGradient(
+                                colors: [Color(0xFFFFF3E0), Color(0xFFFFE0B2)],
+                              ),
                             ),
-                          ),
-                          _buildBgSelectorItem(
-                            AppBackgroundStyle.nordicGrey,
-                            LocaleService.instance.isChinese ? '北欧灰' : 'Grey',
-                            const LinearGradient(
-                              colors: [Color(0xFFECEFF1), Color(0xFFF1F3F5)],
+                            const SizedBox(width: 18),
+                            _buildBgSelectorItem(
+                              AppBackgroundStyle.nordicGrey,
+                              LocaleService.instance.isChinese ? '北欧灰' : 'Grey',
+                              const LinearGradient(
+                                colors: [Color(0xFFECEFF1), Color(0xFFF1F3F5)],
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ],
@@ -374,7 +301,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   title: LocaleService.instance.isChinese
                       ? '锁屏实时活动'
                       : 'Lock Screen Live Activity',
-                  accentColor: AppColors.accentBlue,
+                  accentColor: AppColors.accent,
                   icon: Icons.lock_clock_rounded,
                   children: [
                     _ValueRow(
@@ -408,6 +335,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 // Account
                 _Section(
                   title: l10n.account,
+                  accentColor: AppColors.accent,
+                  icon: Icons.person_outline_rounded,
                   children: [
                     if (!widget.isLoggedIn)
                       _ArrowRow(
@@ -515,7 +444,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     );
     if (picked != null) {
-      await SessionService.instance.updateProfile(avatarColor: picked.value);
+      await SessionService.instance.updateProfile(
+        avatarColor: picked.toARGB32(),
+      );
       widget.onProfileUpdated?.call();
     }
   }
@@ -919,6 +850,132 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 }
 
+class _ProfileIdentityCard extends StatelessWidget {
+  final UserModel? user;
+  final String notSignedInLabel;
+  final String signInHint;
+  final String Function(Object id) userIdBuilder;
+  final VoidCallback onPickAvatar;
+  final VoidCallback onEditUsername;
+
+  const _ProfileIdentityCard({
+    required this.user,
+    required this.notSignedInLabel,
+    required this.signInHint,
+    required this.userIdBuilder,
+    required this.onPickAvatar,
+    required this.onEditUsername,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        GestureDetector(
+          onTap: onPickAvatar,
+          child: Container(
+            width: 72,
+            height: 72,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: user?.avatarColor ?? AppColors.accent,
+              gradient: user == null
+                  ? LinearGradient(
+                      colors: [AppColors.accent, AppColors.accentPurple],
+                    )
+                  : null,
+            ),
+            alignment: Alignment.center,
+            child: Text(
+              user?.initial ?? '?',
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w700,
+                fontSize: 30,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              GestureDetector(
+                onTap: onEditUsername,
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        user?.username ?? notSignedInLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.fg,
+                        ),
+                      ),
+                    ),
+                    if (user != null) ...[
+                      const SizedBox(width: 6),
+                      const Icon(Icons.edit, size: 14, color: AppColors.muted),
+                    ],
+                  ],
+                ),
+              ),
+              Text(
+                user?.email ?? signInHint,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 13, color: AppColors.muted),
+              ),
+              if (user != null)
+                Text(
+                  userIdBuilder(user!.id),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 11, color: AppColors.muted),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _AppearanceGroupLabel extends StatelessWidget {
+  final String label;
+
+  const _AppearanceGroupLabel({required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          width: 5,
+          height: 5,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: AppColors.accent.withValues(alpha: 0.72),
+          ),
+        ),
+        const SizedBox(width: 7),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w800,
+            color: AppColors.fg.withValues(alpha: 0.68),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _Section extends StatelessWidget {
   final String title;
   final List<Widget> children;
@@ -934,42 +991,51 @@ class _Section extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isAccented = accentColor != null;
+    final accent = accentColor ?? AppColors.accent;
     return GlassContainer(
       margin: const EdgeInsets.only(bottom: 0),
       borderRadius: 24,
-      color: isAccented ? accentColor!.withValues(alpha: 0.1) : null,
-      customBorder: isAccented
-          ? Border.all(color: accentColor!.withValues(alpha: 0.3))
-          : null,
+      color: accent.withValues(alpha: 0.075),
+      customBorder: Border.all(color: accent.withValues(alpha: 0.22)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
             child: Row(
               children: [
                 if (icon != null) ...[
-                  Icon(icon, size: 16, color: accentColor ?? AppColors.muted),
-                  const SizedBox(width: 6),
+                  Container(
+                    width: 24,
+                    height: 24,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: accent.withValues(alpha: 0.12),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.48),
+                      ),
+                    ),
+                    child: Icon(icon, size: 14, color: accent),
+                  ),
+                  const SizedBox(width: 8),
                 ],
                 Text(
                   title.toUpperCase(),
                   style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: accentColor ?? AppColors.muted,
-                    letterSpacing: 0.5,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: accent.withValues(alpha: 0.86),
+                    letterSpacing: 0.2,
                   ),
                 ),
               ],
             ),
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
             child: Column(children: children),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
         ],
       ),
     );
@@ -990,33 +1056,45 @@ class _ValueRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
+      padding: const EdgeInsets.symmetric(vertical: 4),
       child: GestureDetector(
         onTap: onTap,
         behavior: HitTestBehavior.opaque,
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.fg,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.42),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.54)),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.fg,
+                  ),
                 ),
               ),
-            ),
-            Text(
-              value,
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: AppColors.muted,
+              Text(
+                value,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.accent.withValues(alpha: 0.78),
+                ),
               ),
-            ),
-            const SizedBox(width: 6),
-            const Icon(Icons.chevron_right, size: 18, color: AppColors.muted),
-          ],
+              const SizedBox(width: 6),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 19,
+                color: AppColors.accent.withValues(alpha: 0.62),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -1046,12 +1124,12 @@ class _LockScreenPrivacyOption extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
         decoration: BoxDecoration(
           color: selected
-              ? AppColors.accentBlue.withValues(alpha: 0.12)
+              ? AppColors.accent.withValues(alpha: 0.13)
               : Colors.white.withValues(alpha: 0.78),
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: selected
-                ? AppColors.accentBlue.withValues(alpha: 0.42)
+                ? AppColors.accent.withValues(alpha: 0.42)
                 : AppColors.border.withValues(alpha: 0.45),
           ),
         ),
@@ -1081,9 +1159,9 @@ class _LockScreenPrivacyOption extends StatelessWidget {
               ),
             ),
             if (selected)
-              const Icon(
+              Icon(
                 Icons.check_circle_rounded,
-                color: AppColors.accentBlue,
+                color: AppColors.accent,
                 size: 21,
               ),
           ],
@@ -1156,27 +1234,36 @@ class _ArrowRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
+      padding: const EdgeInsets.symmetric(vertical: 4),
       child: GestureDetector(
         onTap: onTap,
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                label,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                  color: labelColor ?? AppColors.fg,
+        behavior: HitTestBehavior.opaque,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.42),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.54)),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: labelColor ?? AppColors.fg,
+                  ),
                 ),
               ),
-            ),
-            Icon(
-              Icons.chevron_right,
-              size: 18,
-              color: labelColor ?? AppColors.muted,
-            ),
-          ],
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 19,
+                color: labelColor ?? AppColors.accent.withValues(alpha: 0.62),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -1193,17 +1280,12 @@ class _SubscriptionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final isPremium = status.isPremium;
+    final accent = AppColors.accent;
 
     return GlassContainer(
       borderRadius: 24,
-      color: isPremium
-          ? AppColors.accentGreen.withValues(alpha: 0.08)
-          : AppColors.accentOrange.withValues(alpha: 0.08),
-      customBorder: Border.all(
-        color: isPremium
-            ? AppColors.accentGreen.withValues(alpha: 0.3)
-            : AppColors.accentOrange.withValues(alpha: 0.3),
-      ),
+      color: accent.withValues(alpha: 0.085),
+      customBorder: Border.all(color: accent.withValues(alpha: 0.24)),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -1217,10 +1299,11 @@ class _SubscriptionCard extends StatelessWidget {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: isPremium
-                        ? AppColors.accentGreen.withValues(alpha: 0.15)
-                        : AppColors.accentOrange.withValues(alpha: 0.15),
+                    color: accent.withValues(alpha: 0.14),
                     borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.48),
+                    ),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -1228,9 +1311,7 @@ class _SubscriptionCard extends StatelessWidget {
                       Icon(
                         isPremium ? Icons.workspace_premium : Icons.flash_on,
                         size: 14,
-                        color: isPremium
-                            ? AppColors.accentGreen
-                            : AppColors.accentOrange,
+                        color: accent,
                       ),
                       const SizedBox(width: 4),
                       Text(
@@ -1238,9 +1319,7 @@ class _SubscriptionCard extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
-                          color: isPremium
-                              ? AppColors.accentGreen
-                              : AppColors.accentOrange,
+                          color: accent,
                         ),
                       ),
                     ],
@@ -1251,10 +1330,8 @@ class _SubscriptionCard extends StatelessWidget {
                   TextButton(
                     onPressed: onUpgrade,
                     style: TextButton.styleFrom(
-                      backgroundColor: AppColors.accentOrange.withValues(
-                        alpha: 0.12,
-                      ),
-                      foregroundColor: AppColors.accentOrange,
+                      backgroundColor: accent.withValues(alpha: 0.13),
+                      foregroundColor: accent,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 14,
                         vertical: 6,
@@ -1280,7 +1357,7 @@ class _SubscriptionCard extends StatelessWidget {
                 Icon(
                   isPremium ? Icons.mic : Icons.mic_none_outlined,
                   size: 16,
-                  color: AppColors.muted,
+                  color: accent.withValues(alpha: 0.72),
                 ),
                 const SizedBox(width: 6),
                 Text(
@@ -1320,9 +1397,7 @@ class _SubscriptionCard extends StatelessWidget {
                   value: status.monthCount / status.monthlyLimit,
                   backgroundColor: AppColors.muted.withValues(alpha: 0.15),
                   valueColor: AlwaysStoppedAnimation(
-                    status.remainingFree == 0
-                        ? AppColors.accentRed
-                        : AppColors.accentOrange,
+                    status.remainingFree == 0 ? AppColors.accentRed : accent,
                   ),
                   minHeight: 4,
                 ),

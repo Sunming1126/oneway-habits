@@ -159,6 +159,7 @@ class DashScopeLlmService implements LlmService {
 规则：
 - 解析「半小时后」「30分钟后」「2小时后」「今晚」「明早」等相对时间时，必须以“当前本地时间”为基准计算 due。
 - 用户说「提醒我……」时，due 字段填写用户希望被提醒的准确时间，而不是随意推测的下午或晚上时间。
+- title 只保留用户要做的事，不要包含日期、时间、“提醒我”“记得”等触发词；例如「下午6:10提醒我去打球」的 title 应为「去打球」。
 - 若用户说「在XX群」「XX组里」「给XX群」「XX小组」「XX组」等，group 字段填对应群组名，名称必须与列表中完全一致（包括纯数字名如 "12"、"123"）。
 - 未明确提及任何群组名则 group 填 null。
 - 优先使用精确匹配，群组名可能是纯数字或极短字符，不要随意忽略。
@@ -440,13 +441,79 @@ Return JSON only, no markdown.
       groupName = rawGroup.toString().trim();
     }
 
+    final parsedDue = localRelativeDue ?? due;
     return ParsedMemo(
-      title: (result['title'] as String?) ?? transcript,
-      dueDate: localRelativeDue ?? due,
+      title: _cleanMemoTitle(
+        transcript: transcript,
+        rawTitle: result['title'] as String?,
+        dueDate: parsedDue,
+      ),
+      dueDate: parsedDue,
       priority: priority,
       groupName: groupName,
       notes: transcript,
     );
+  }
+
+  String _cleanMemoTitle({
+    required String transcript,
+    required String? rawTitle,
+    required DateTime? dueDate,
+  }) {
+    final source = rawTitle?.trim().isNotEmpty == true
+        ? rawTitle!.trim()
+        : transcript.trim();
+    final fallback = _stripMemoTriggerWords(source);
+    var title = fallback;
+    if (dueDate != null) {
+      title = _stripMemoTimePhrases(title);
+    }
+    title = _stripMemoTriggerWords(title);
+    return title.isEmpty ? fallback : title;
+  }
+
+  String _stripMemoTriggerWords(String value) {
+    var text = value
+        .replaceAll(RegExp(r'[，,。；;！!？?]+'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    text = text.replaceFirst(RegExp(r'^(那个|呃|嗯|啊|哈|请|麻烦|帮我|给我)\s*'), '');
+    text = text.replaceAll(
+      RegExp(r'(提醒一下我|提醒我|帮我提醒|叫我|通知我|记得|待办|安排一下)\s*'),
+      '',
+    );
+    return text.replaceAll(RegExp(r'\s+'), ' ').trim();
+  }
+
+  String _stripMemoTimePhrases(String value) {
+    var text = value;
+    text = text.replaceAll(
+      RegExp(
+        r'(今天|明天|后天|大后天|今晚|明早|今天早上|今天上午|今天下午|今天晚上|明天早上|明天上午|明天下午|明天晚上)\s*',
+      ),
+      ' ',
+    );
+    text = text.replaceAll(
+      RegExp(
+        r'(凌晨|早上|上午|中午|下午|晚上)?\s*([0-2]?\d|[一二两三四五六七八九十十一十二]+)\s*(点|:|：)\s*([0-5]?\d|[一二三四五六七八九十]+)?\s*(分|分钟)?',
+      ),
+      ' ',
+    );
+    text = text.replaceAll(
+      RegExp(r'(凌晨|早上|上午|中午|下午|晚上)\s*([0-2]?\d|[一二两三四五六七八九十十一十二]+)\s*'),
+      ' ',
+    );
+    text = text.replaceAll(
+      RegExp(
+        r'(过|再过)?\s*(半|半个|[0-9一二两三四五六七八九十百]+个?)\s*(小时|钟头|分钟|分)\s*(后|以后|之后)?',
+      ),
+      ' ',
+    );
+    text = text.replaceAll(RegExp(r'一刻钟\s*(后|以后|之后)?'), ' ');
+    return text
+        .replaceAll(RegExp(r'[，,。；;！!？?]+'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
   }
 
   @override

@@ -1960,7 +1960,9 @@ class _TaskList extends StatelessWidget {
   }
 
   List<TaskModel> _sectionTasks(_TaskTimeSection section) {
-    final list = tasks.where((task) => _sectionFor(task) == section).toList();
+    final list = tasks
+        .where((task) => !task.isDone && _sectionFor(task) == section)
+        .toList();
     list.sort((a, b) {
       if (section == _TaskTimeSection.noTime) {
         return b.createdAt.compareTo(a.createdAt);
@@ -1971,6 +1973,16 @@ class _TaskList extends StatelessWidget {
       if (aDate == null) return 1;
       if (bDate == null) return -1;
       return aDate.compareTo(bDate);
+    });
+    return list;
+  }
+
+  List<TaskModel> get _completedTasks {
+    final list = tasks.where((task) => task.isDone).toList();
+    list.sort((a, b) {
+      final aDate = a.dueDate ?? a.updatedAt;
+      final bDate = b.dueDate ?? b.updatedAt;
+      return bDate.compareTo(aDate);
     });
     return list;
   }
@@ -2006,6 +2018,14 @@ class _TaskList extends StatelessWidget {
     return count == 1 ? '1 item' : '$count items';
   }
 
+  String _completedTitle(BuildContext context) {
+    final locale = context.l10n.localeName;
+    if (locale.startsWith('zh')) return '今日已完成';
+    if (locale.startsWith('ja')) return '今日の完了';
+    if (locale.startsWith('es')) return 'Completado hoy';
+    return 'Completed today';
+  }
+
   @override
   Widget build(BuildContext context) {
     const sectionOrder = [
@@ -2022,6 +2042,19 @@ class _TaskList extends StatelessWidget {
           title: _sectionLabel(context, section),
           countLabel: _sectionCountLabel(context, sectionTasks.length),
           tasks: sectionTasks,
+          onTap: onTap,
+          onToggle: onToggle,
+          onDelete: onDelete,
+        ),
+      );
+    }
+    final completedTasks = _completedTasks;
+    if (completedTasks.isNotEmpty) {
+      sections.add(
+        _TaskSection(
+          title: _completedTitle(context),
+          countLabel: _sectionCountLabel(context, completedTasks.length),
+          tasks: completedTasks,
           onTap: onTap,
           onToggle: onToggle,
           onDelete: onDelete,

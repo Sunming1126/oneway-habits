@@ -7,6 +7,7 @@ class MemoTimeParser {
     if (text.isEmpty) return null;
 
     return _parseChineseRelative(text, reference) ??
+        _parseChineseExplicitTime(text, reference) ??
         _parseEnglishRelative(text, reference);
   }
 
@@ -124,6 +125,58 @@ class MemoTimeParser {
     return null;
   }
 
+  static DateTime? _parseChineseExplicitTime(String text, DateTime base) {
+    const number = r'[0-9一二两三四五六七八九十百零〇]+';
+    const day = r'(今天|今日|明天|后天|大后天)';
+    const period = r'(凌晨|早上|上午|中午|下午|傍晚|晚上|今晚|明早)';
+
+    final match = RegExp(
+      '(?:$day\\s*)?'
+      '(?:$period\\s*)?'
+      '($number)\\s*(?:点|:|：)\\s*'
+      '(?:(半|一刻|三刻)|($number)\\s*(?:分|分钟)?)?',
+    ).firstMatch(text);
+    if (match == null) return null;
+
+    final dayToken = match.group(1);
+    final periodToken = match.group(2);
+    final rawHour = _parseNumber(match.group(3)!);
+    if (rawHour == null) return null;
+
+    final minute = _parseMinute(
+      marker: match.group(4),
+      rawMinute: match.group(5),
+    );
+    if (minute == null) return null;
+
+    final hour = _normalizeExplicitHour(rawHour, periodToken);
+    if (hour == null) return null;
+
+    final offset = _dayOffset(dayToken, periodToken);
+    final date = DateTime(
+      base.year,
+      base.month,
+      base.day,
+    ).add(Duration(days: offset));
+    var due = DateTime(date.year, date.month, date.day, hour, minute);
+
+    if (dayToken == null && due.isBefore(base)) {
+      if (periodToken == null && rawHour > 0 && rawHour <= 11) {
+        final afternoon = DateTime(
+          date.year,
+          date.month,
+          date.day,
+          rawHour + 12,
+          minute,
+        );
+        if (afternoon.isAfter(base)) return afternoon;
+      }
+      due = due.add(const Duration(days: 1));
+    }
+
+    return due;
+  }
+
   static DateTime? _parseEnglishRelative(String text, DateTime base) {
     final lower = text.toLowerCase();
     if (RegExp(r'\b(?:in\s+)?half\s+(?:an\s+)?hour\b').hasMatch(lower)) {
@@ -171,6 +224,55 @@ class MemoTimeParser {
         before.endsWith('in') ||
         after.startsWith('later') ||
         after.startsWith('from now');
+  }
+
+  static int? _parseMinute({String? marker, String? rawMinute}) {
+    if (marker == '半') return 30;
+    if (marker == '一刻') return 15;
+    if (marker == '三刻') return 45;
+    if (rawMinute == null || rawMinute.trim().isEmpty) return 0;
+    final minute = _parseNumber(rawMinute);
+    if (minute == null || minute < 0 || minute > 59) return null;
+    return minute;
+  }
+
+  static int? _normalizeExplicitHour(int hour, String? period) {
+    if (hour < 0 || hour > 23) return null;
+    switch (period) {
+      case '凌晨':
+        if (hour == 12) return 0;
+        return hour <= 5 ? hour : null;
+      case '早上':
+      case '上午':
+      case '明早':
+        if (hour == 12) return 0;
+        return hour <= 11 ? hour : null;
+      case '中午':
+        if (hour == 12) return 12;
+        return hour >= 1 && hour <= 2 ? hour + 12 : hour;
+      case '下午':
+      case '傍晚':
+      case '晚上':
+      case '今晚':
+        if (hour == 12) return 12;
+        return hour <= 11 ? hour + 12 : hour;
+      default:
+        return hour;
+    }
+  }
+
+  static int _dayOffset(String? dayToken, String? periodToken) {
+    if (periodToken == '明早') return 1;
+    switch (dayToken) {
+      case '明天':
+        return 1;
+      case '后天':
+        return 2;
+      case '大后天':
+        return 3;
+      default:
+        return 0;
+    }
   }
 
   static int? _parseNumber(String raw) {

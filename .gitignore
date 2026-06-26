@@ -46,3 +46,12 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# 仅支持 iOS / macOS —— 其他平台目录不纳入版本控制
+/android/
+/windows/
+/linux/
+/web/
+/downloads/
+google-services.json
+google下载的配置文件/

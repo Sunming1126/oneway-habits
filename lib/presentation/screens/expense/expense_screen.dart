@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -32,11 +34,7 @@ class _ExpenseScreenState extends State<ExpenseScreen>
   late final AnimationController _calendarExpandController;
   late final Animation<double> _calendarExpandAnim;
   bool _calendarMonthMode = false;
-
-  double _monthExpense = 0;
-  double _monthIncome = 0;
-  double _dayExpense = 0;
-  double _dayIncome = 0;
+  bool _categorySummaryExpenseMode = true;
 
   @override
   void initState() {
@@ -132,27 +130,7 @@ class _ExpenseScreenState extends State<ExpenseScreen>
     setState(() {
       _expenses = merged;
       if (isFirstLoad) _loading = false;
-      _recalcMonthStats();
-      _recalcDayStats();
     });
-  }
-
-  void _recalcDayStats() {
-    if (_selectedDay == null) {
-      _dayExpense = 0;
-      _dayIncome = 0;
-      return;
-    }
-    double exp = 0, inc = 0;
-    for (final e in _expensesForDay) {
-      if (e.amount < 0) {
-        exp += e.amount.abs();
-      } else {
-        inc += e.amount;
-      }
-    }
-    _dayExpense = exp;
-    _dayIncome = inc;
   }
 
   List<ExpenseModel> get _expensesForMonth {
@@ -162,44 +140,123 @@ class _ExpenseScreenState extends State<ExpenseScreen>
     }).toList();
   }
 
-  List<ExpenseModel> get _expensesForDay {
-    if (_selectedDay == null) return _expensesForMonth;
-    return _expenses.where((e) {
-      return e.expenseDate.year == _selectedDay!.year &&
-          e.expenseDate.month == _selectedDay!.month &&
-          e.expenseDate.day == _selectedDay!.day;
-    }).toList();
-  }
-
-  Map<DateTime, List<ExpenseModel>> get _groupedByDay {
-    final map = <DateTime, List<ExpenseModel>>{};
+  Map<DateTime, double> get _dailyExpenseTotals {
+    final map = <DateTime, double>{};
     for (final e in _expensesForMonth) {
+      if (e.amount >= 0) continue;
       final day = DateTime(
         e.expenseDate.year,
         e.expenseDate.month,
         e.expenseDate.day,
       );
-      map.putIfAbsent(day, () => []).add(e);
+      map[day] = (map[day] ?? 0) + e.amount.abs();
     }
     return map;
   }
 
-  void _selectDay(DateTime? day) {
-    setState(() {
-      _selectedDay = day == null
-          ? null
-          : DateTime(day.year, day.month, day.day);
-      _recalcMonthStats();
-      _recalcDayStats();
+  List<ExpenseModel> get _timelineExpenses {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final isCurrentMonth =
+        _selectedMonth.year == today.year &&
+        _selectedMonth.month == today.month;
+    final anchor =
+        _selectedDay ??
+        (isCurrentMonth
+            ? today
+            : DateTime(_selectedMonth.year, _selectedMonth.month + 1, 0));
+    final anchorDay = DateTime(anchor.year, anchor.month, anchor.day);
+    final list = _expensesForMonth.where((e) {
+      final day = DateTime(
+        e.expenseDate.year,
+        e.expenseDate.month,
+        e.expenseDate.day,
+      );
+      return !day.isAfter(anchorDay);
+    }).toList();
+    list.sort((a, b) {
+      final dayCompare = b.expenseDate.compareTo(a.expenseDate);
+      if (dayCompare != 0) return dayCompare;
+      return b.createdAt.compareTo(a.createdAt);
     });
+    return list;
+  }
+
+  List<_ExpenseDayGroup> get _timelineGroups {
+    final byDay = <DateTime, List<ExpenseModel>>{};
+    for (final expense in _timelineExpenses) {
+      final day = DateTime(
+        expense.expenseDate.year,
+        expense.expenseDate.month,
+        expense.expenseDate.day,
+      );
+      byDay.putIfAbsent(day, () => []).add(expense);
+    }
+    final groups = byDay.entries.map((entry) {
+      var expenseTotal = 0.0;
+      var incomeTotal = 0.0;
+      for (final item in entry.value) {
+        if (item.amount < 0) {
+          expenseTotal += item.amount.abs();
+        } else {
+          incomeTotal += item.amount;
+        }
+      }
+      return _ExpenseDayGroup(
+        day: entry.key,
+        items: entry.value,
+        expenseTotal: expenseTotal,
+        incomeTotal: incomeTotal,
+      );
+    }).toList();
+    groups.sort((a, b) => b.day.compareTo(a.day));
+    return groups;
+  }
+
+  List<_ExpenseCategoryShare> get _categoryShares {
+    final isExpense = _categorySummaryExpenseMode;
+    final totals = <String, double>{};
+    for (final e in _expensesForMonth) {
+      if (isExpense && e.amount >= 0) continue;
+      if (!isExpense && e.amount < 0) continue;
+      totals[e.category] = (totals[e.category] ?? 0) + e.amount.abs();
+    }
+    final entries = totals.entries.where((entry) => entry.value > 0).toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    final total = entries.fold<double>(0, (sum, entry) => sum + entry.value);
+    if (total <= 0) return const [];
+    final top = entries.take(5).toList();
+    final remaining = entries
+        .skip(5)
+        .fold<double>(0, (sum, entry) => sum + entry.value);
+    final shares = top.map((entry) {
+      final info = ExpenseCategory.findById(entry.key);
+      return _ExpenseCategoryShare(
+        id: entry.key,
+        name: _expenseCategoryName(context.l10n, entry.key),
+        amount: entry.value,
+        percent: entry.value / total,
+        color: info?.color ?? AppColors.muted,
+      );
+    }).toList();
+    if (remaining > 0) {
+      shares.add(
+        _ExpenseCategoryShare(
+          id: 'other_grouped',
+          name: context.l10n.expenseCategoryOther,
+          amount: remaining,
+          percent: remaining / total,
+          color: const Color(0xFFFF6B93),
+        ),
+      );
+    }
+    return shares;
   }
 
   void _previousMonth() {
     setState(() {
       _selectedMonth = DateTime(_selectedMonth.year, _selectedMonth.month - 1);
       _selectedDay = null;
-      _recalcMonthStats();
-      _recalcDayStats();
     });
   }
 
@@ -210,8 +267,6 @@ class _ExpenseScreenState extends State<ExpenseScreen>
       setState(() {
         _selectedMonth = next;
         _selectedDay = null;
-        _recalcMonthStats();
-        _recalcDayStats();
       });
     }
   }
@@ -228,8 +283,6 @@ class _ExpenseScreenState extends State<ExpenseScreen>
       setState(() {
         _selectedMonth = DateTime(picked.year, picked.month);
         _selectedDay = null;
-        _recalcMonthStats();
-        _recalcDayStats();
       });
     }
   }
@@ -289,8 +342,6 @@ class _ExpenseScreenState extends State<ExpenseScreen>
             if (!mounted) return;
             setState(() {
               _expenses.insert(0, newExpense);
-              _recalcDayStats();
-              _recalcMonthStats();
             });
             showAppToast(context, message: l10n.expenseRecordSaved);
           } catch (e) {
@@ -301,26 +352,11 @@ class _ExpenseScreenState extends State<ExpenseScreen>
     );
   }
 
-  void _recalcMonthStats() {
-    double expense = 0, income = 0;
-    for (final e in _expensesForMonth) {
-      if (e.amount < 0) {
-        expense += e.amount.abs();
-      } else {
-        income += e.amount;
-      }
-    }
-    _monthExpense = expense;
-    _monthIncome = income;
-  }
-
   Future<void> _deleteExpense(ExpenseModel e) async {
     await _db.deleteExpense(e.id);
     CloudService.instance.deleteExpense(e.id);
     setState(() {
       _expenses.removeWhere((x) => x.id == e.id);
-      _recalcMonthStats();
-      _recalcDayStats();
     });
   }
 
@@ -334,26 +370,27 @@ class _ExpenseScreenState extends State<ExpenseScreen>
               slivers: [
                 SliverToBoxAdapter(child: _buildHeader()),
                 SliverToBoxAdapter(child: _buildExpenseCalendarCard()),
-                if (_selectedDay != null) ...[
-                  SliverToBoxAdapter(child: _buildDayStats()),
-                ],
-                if (_expensesForDay.isEmpty)
+                if (_timelineGroups.isNotEmpty)
+                  SliverToBoxAdapter(
+                    child: _buildTimelineSummary(_timelineGroups.first),
+                  ),
+                if (_timelineGroups.isEmpty)
                   SliverFillRemaining(
                     hasScrollBody: false,
                     child: _buildEmpty(),
                   )
                 else
                   SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                     sliver: SliverList(
-                      delegate: SliverChildBuilderDelegate((ctx, i) {
-                        final e = _expensesForDay[i];
-                        return _ExpenseCard(
-                          expense: e,
-                          onDelete: () => _deleteExpense(e),
-                          onEdit: () => _openEditExpense(e),
-                        );
-                      }, childCount: _expensesForDay.length),
+                      delegate: SliverChildListDelegate([
+                        for (final group in _timelineGroups)
+                          _ExpenseDaySection(
+                            group: group,
+                            onDelete: _deleteExpense,
+                            onEdit: _openEditExpense,
+                          ),
+                      ]),
                     ),
                   ),
                 const SliverToBoxAdapter(child: SizedBox(height: 100)),
@@ -384,8 +421,6 @@ class _ExpenseScreenState extends State<ExpenseScreen>
             setState(() {
               final idx = _expenses.indexWhere((x) => x.id == updated.id);
               if (idx >= 0) _expenses[idx] = updated;
-              _recalcMonthStats();
-              _recalcDayStats();
             });
             showAppToast(context, message: l10n.expenseRecordUpdated);
           } catch (err) {
@@ -397,7 +432,6 @@ class _ExpenseScreenState extends State<ExpenseScreen>
   }
 
   Widget _buildHeader() {
-    final l10n = context.l10n;
     return Container(
       padding: EdgeInsets.fromLTRB(
         16,
@@ -405,30 +439,13 @@ class _ExpenseScreenState extends State<ExpenseScreen>
         16,
         8,
       ),
-      child: Row(
-        children: [
-          Expanded(
-            child: _StatCard(
-              label: _selectedDay != null
-                  ? l10n.expenseDayExpense
-                  : l10n.expenseMonthExpense,
-              amount: _selectedDay != null ? _dayExpense : _monthExpense,
-              isNegative: true,
-              color: AppColors.accentOrange,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: _StatCard(
-              label: _selectedDay != null
-                  ? l10n.expenseDayIncome
-                  : l10n.expenseMonthIncome,
-              amount: _selectedDay != null ? _dayIncome : _monthIncome,
-              isNegative: false,
-              color: AppColors.accentGreen,
-            ),
-          ),
-        ],
+      child: _CategoryShareCard(
+        shares: _categoryShares,
+        isExpenseMode: _categorySummaryExpenseMode,
+        onModeChanged: (value) {
+          HapticFeedback.selectionClick();
+          setState(() => _categorySummaryExpenseMode = value);
+        },
       ),
     );
   }
@@ -450,7 +467,11 @@ class _ExpenseScreenState extends State<ExpenseScreen>
     final weekRowIndex = rows.indexWhere(
       (row) => row.any((date) => _isSameDate(date, focusDay)),
     );
-    final daysWithData = _groupedByDay.keys.toSet();
+    final dailyExpenseTotals = _dailyExpenseTotals;
+    final maxDailyExpense = dailyExpenseTotals.values.fold<double>(
+      0,
+      (max, value) => math.max(max, value),
+    );
     final canGoNext =
         _selectedMonth.year < now.year ||
         (_selectedMonth.year == now.year && _selectedMonth.month < now.month);
@@ -491,9 +512,9 @@ class _ExpenseScreenState extends State<ExpenseScreen>
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        DateFormat.yMMM(l10n.localeName).format(_selectedMonth),
+                        _heatmapTitle(l10n),
                         style: const TextStyle(
-                          fontSize: 17,
+                          fontSize: 19,
                           fontWeight: FontWeight.w700,
                           color: AppColors.fg,
                           letterSpacing: -0.3,
@@ -522,8 +543,8 @@ class _ExpenseScreenState extends State<ExpenseScreen>
                     onTap: canGoNext ? _nextMonth : null,
                   ),
                 ],
-                _ExpenseCalendarIconButton(
-                  icon: Icons.calendar_view_week_rounded,
+                _ExpenseCalendarModeButton(
+                  label: '日历',
                   onTap: _toggleCalendarMode,
                 ),
                 _ExpenseCalendarIconButton(
@@ -562,12 +583,24 @@ class _ExpenseScreenState extends State<ExpenseScreen>
             weekRowIndex: weekRowIndex < 0 ? 0 : weekRowIndex,
             today: today,
             selectedDay: selectedDayKey,
-            daysWithData: daysWithData,
+            dailyExpenseTotals: dailyExpenseTotals,
+            maxDailyExpense: maxDailyExpense,
           ),
+          if (_calendarMonthMode) const SizedBox(height: 6),
+          if (_calendarMonthMode) _buildHeatLegend(),
           const SizedBox(height: 6),
         ],
       ),
     );
+  }
+
+  String _heatmapTitle(AppLocalizations l10n) {
+    final locale = l10n.localeName;
+    final month = DateFormat.M(locale).format(_selectedMonth);
+    if (locale.startsWith('zh')) return '支出热力 · $month';
+    if (locale.startsWith('ja')) return '支出ヒート · $month';
+    if (locale.startsWith('es')) return 'Calor de gasto · $month';
+    return 'Spending heat · $month';
   }
 
   Widget _buildExpenseCalendarGrid({
@@ -575,9 +608,10 @@ class _ExpenseScreenState extends State<ExpenseScreen>
     required int weekRowIndex,
     required DateTime today,
     required DateTime? selectedDay,
-    required Set<DateTime> daysWithData,
+    required Map<DateTime, double> dailyExpenseTotals,
+    required double maxDailyExpense,
   }) {
-    const rowHeight = 44.0;
+    const rowHeight = 56.0;
     final rowCount = rows.length;
 
     return AnimatedBuilder(
@@ -612,7 +646,8 @@ class _ExpenseScreenState extends State<ExpenseScreen>
                           date: date,
                           today: today,
                           selectedDay: selectedDay,
-                          daysWithData: daysWithData,
+                          dailyExpenseTotals: dailyExpenseTotals,
+                          maxDailyExpense: maxDailyExpense,
                         );
                       }).toList(),
                     ),
@@ -663,8 +698,6 @@ class _ExpenseScreenState extends State<ExpenseScreen>
         _selectedDay = normalized;
         _selectedMonth = DateTime(normalized.year, normalized.month);
       }
-      _recalcMonthStats();
-      _recalcDayStats();
     });
   }
 
@@ -672,126 +705,230 @@ class _ExpenseScreenState extends State<ExpenseScreen>
     required DateTime date,
     required DateTime today,
     required DateTime? selectedDay,
-    required Set<DateTime> daysWithData,
+    required Map<DateTime, double> dailyExpenseTotals,
+    required double maxDailyExpense,
   }) {
     final isSelected = selectedDay != null && _isSameDate(date, selectedDay);
     final isToday = _isSameDate(date, today);
     final isCurrent =
         date.year == _selectedMonth.year && date.month == _selectedMonth.month;
-    final hasData = daysWithData.contains(
-      DateTime(date.year, date.month, date.day),
-    );
+    final dayKey = DateTime(date.year, date.month, date.day);
+    final amount = dailyExpenseTotals[dayKey] ?? 0;
+    final intensity = maxDailyExpense <= 0
+        ? 0.0
+        : (amount / maxDailyExpense).clamp(0.0, 1.0);
+    final heatColor = Color.lerp(
+      const Color(0xFFF8EEF1),
+      const Color(0xFFD99A94),
+      0.20 + intensity * 0.80,
+    )!;
+    final cellColor = amount > 0
+        ? heatColor.withValues(alpha: isCurrent ? 1 : 0.28)
+        : const Color(0xFFF8F1F3).withValues(alpha: isCurrent ? 1 : 0.45);
 
     return Expanded(
       child: GestureDetector(
         onTap: () => _selectCalendarDate(date),
         behavior: HitTestBehavior.opaque,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 160),
-              width: 32,
-              height: 32,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: isSelected
-                    ? AppColors.accent
-                    : isToday
-                    ? AppColors.accent.withValues(alpha: 0.13)
-                    : Colors.transparent,
-              ),
-              alignment: Alignment.center,
-              child: Text(
-                '${date.day}',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: isSelected || isToday
-                      ? FontWeight.w700
-                      : FontWeight.w400,
-                  color: isSelected
-                      ? Colors.white
-                      : isToday
-                      ? AppColors.accent
-                      : isCurrent
-                      ? AppColors.fg
-                      : AppColors.muted.withValues(alpha: 0.35),
-                ),
-              ),
-            ),
-            const SizedBox(height: 2),
-            SizedBox(
-              height: 6,
-              child: hasData
-                  ? Center(
-                      child: Container(
-                        width: 5,
-                        height: 5,
-                        decoration: BoxDecoration(
-                          color: isSelected
-                              ? Colors.white.withValues(alpha: 0.82)
-                              : AppColors.accentOrange,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOutCubic,
+            decoration: BoxDecoration(
+              color: isSelected ? const Color(0xFFD79A93) : cellColor,
+              borderRadius: BorderRadius.circular(12),
+              border: isSelected
+                  ? Border.all(color: const Color(0xFFBF6255), width: 2)
+                  : isToday
+                  ? Border.all(
+                      color: AppColors.accent.withValues(alpha: 0.28),
+                      width: 1.2,
                     )
                   : null,
             ),
-          ],
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  '${date.day}',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: isSelected
+                        ? Colors.white
+                        : isCurrent
+                        ? AppColors.fg
+                        : AppColors.muted.withValues(alpha: 0.35),
+                  ),
+                ),
+                const SizedBox(height: 1),
+                Text(
+                  amount > 0 ? _compactMoney(amount) : '',
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                    color: isSelected
+                        ? Colors.white.withValues(alpha: 0.92)
+                        : AppColors.muted.withValues(alpha: 0.82),
+                    height: 1,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildDayStats() {
+  Widget _buildHeatLegend() {
     final l10n = context.l10n;
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      decoration: BoxDecoration(
-        color: AppColors.accent.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.accent.withValues(alpha: 0.15)),
-      ),
+    final locale = l10n.localeName;
+    final less = locale.startsWith('zh')
+        ? '少'
+        : locale.startsWith('ja')
+        ? '少'
+        : locale.startsWith('es')
+        ? 'Menos'
+        : 'Less';
+    final more = locale.startsWith('zh')
+        ? '多'
+        : locale.startsWith('ja')
+        ? '多'
+        : locale.startsWith('es')
+        ? 'Más'
+        : 'More';
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
       child: Row(
         children: [
-          GestureDetector(
-            onTap: () => _selectDay(null),
-            child: Icon(
-              Icons.arrow_back_ios,
-              size: 14,
-              color: AppColors.accent,
-            ),
-          ),
-          const SizedBox(width: 6),
           Text(
-            _dayLabel(_selectedDay!),
+            less,
             style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: AppColors.accent,
+              color: AppColors.muted.withValues(alpha: 0.76),
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
             ),
           ),
-          const Spacer(),
+          const SizedBox(width: 8),
+          for (var i = 0; i < 4; i++) ...[
+            Container(
+              width: 18,
+              height: 18,
+              decoration: BoxDecoration(
+                color: Color.lerp(
+                  const Color(0xFFF8EEF1),
+                  const Color(0xFFD99A94),
+                  0.2 + i * 0.22,
+                ),
+                borderRadius: BorderRadius.circular(5),
+              ),
+            ),
+            if (i < 3) const SizedBox(width: 5),
+          ],
+          const SizedBox(width: 8),
           Text(
-            l10n.expenseRecordsCount(_expensesForDay.length),
-            style: TextStyle(fontSize: 12, color: AppColors.muted),
+            more,
+            style: TextStyle(
+              color: AppColors.muted.withValues(alpha: 0.76),
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ],
       ),
     );
   }
 
-  String _dayLabel(DateTime d) {
+  String _compactMoney(double value) {
+    if (value >= 10000) return '${(value / 10000).toStringAsFixed(1)}w';
+    if (value >= 1000) return '${(value / 1000).toStringAsFixed(1)}k';
+    return value.toStringAsFixed(value % 1 == 0 ? 0 : 1);
+  }
+
+  String _moneyText(double value, {bool signed = false}) {
+    final prefix = signed
+        ? value >= 0
+              ? '+'
+              : '-'
+        : '';
+    final abs = value.abs();
+    return '$prefix¥${abs.toStringAsFixed(abs % 1 == 0 ? 0 : 2)}';
+  }
+
+  Widget _buildTimelineSummary(_ExpenseDayGroup group) {
     final l10n = context.l10n;
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final dayDate = DateTime(d.year, d.month, d.day);
-    if (dayDate == today) return l10n.today;
-    if (dayDate == today.subtract(const Duration(days: 1))) {
-      return l10n.yesterday;
-    }
-    return DateFormat.yMMMd(l10n.localeName).format(d);
+    final categories = group.items
+        .where((item) => item.amount < 0)
+        .map((item) => _expenseCategoryName(l10n, item.category))
+        .toSet()
+        .take(3)
+        .join(' / ');
+    final dayNumber = group.day.day;
+    final title =
+        _isSameDate(
+          group.day,
+          DateTime(
+            DateTime.now().year,
+            DateTime.now().month,
+            DateTime.now().day,
+          ),
+        )
+        ? '$dayNumber 日（${l10n.today}） 支出'
+        : '$dayNumber 日 支出';
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+      decoration: BoxDecoration(
+        color: const Color(0xFFD9B8BE).withValues(alpha: 0.38),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: const Color(0xFFC36A5E).withValues(alpha: 0.24),
+        ),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.muted.withValues(alpha: 0.92),
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  '${group.items.length} 笔${categories.isEmpty ? '' : ' · $categories'}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.muted.withValues(alpha: 0.72),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Text(
+            _moneyText(group.expenseTotal),
+            style: const TextStyle(
+              fontSize: 24,
+              fontWeight: FontWeight.w900,
+              color: Color(0xFFC05C4E),
+              letterSpacing: -0.5,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _buildEmpty() {
@@ -838,6 +975,36 @@ class _ExpenseScreenState extends State<ExpenseScreen>
   }
 }
 
+class _ExpenseDayGroup {
+  final DateTime day;
+  final List<ExpenseModel> items;
+  final double expenseTotal;
+  final double incomeTotal;
+
+  const _ExpenseDayGroup({
+    required this.day,
+    required this.items,
+    required this.expenseTotal,
+    required this.incomeTotal,
+  });
+}
+
+class _ExpenseCategoryShare {
+  final String id;
+  final String name;
+  final double amount;
+  final double percent;
+  final Color color;
+
+  const _ExpenseCategoryShare({
+    required this.id,
+    required this.name,
+    required this.amount,
+    required this.percent,
+    required this.color,
+  });
+}
+
 class _ExpenseCalendarIconButton extends StatelessWidget {
   final IconData icon;
   final VoidCallback? onTap;
@@ -863,52 +1030,321 @@ class _ExpenseCalendarIconButton extends StatelessWidget {
   }
 }
 
-class _StatCard extends StatelessWidget {
+class _ExpenseCalendarModeButton extends StatelessWidget {
   final String label;
-  final double amount;
-  final bool isNegative;
-  final Color color;
+  final VoidCallback onTap;
 
-  const _StatCard({
-    required this.label,
-    required this.amount,
-    required this.isNegative,
-    required this.color,
+  const _ExpenseCalendarModeButton({required this.label, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        height: 34,
+        padding: const EdgeInsets.symmetric(horizontal: 13),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.86),
+          borderRadius: BorderRadius.circular(13),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.06),
+              blurRadius: 10,
+              offset: const Offset(0, 3),
+            ),
+          ],
+        ),
+        child: Text(
+          label,
+          style: const TextStyle(
+            color: AppColors.fg,
+            fontSize: 13,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CategoryShareCard extends StatelessWidget {
+  final List<_ExpenseCategoryShare> shares;
+  final bool isExpenseMode;
+  final ValueChanged<bool> onModeChanged;
+
+  const _CategoryShareCard({
+    required this.shares,
+    required this.isExpenseMode,
+    required this.onModeChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final total = shares.fold<double>(0, (sum, share) => sum + share.amount);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.90),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.72)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.06),
+            blurRadius: 18,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              const Text(
+                '分类占比',
+                style: TextStyle(
+                  color: AppColors.fg,
+                  fontSize: 19,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: -0.2,
+                ),
+              ),
+              const Spacer(),
+              _ShareModeSwitch(
+                isExpenseMode: isExpenseMode,
+                onChanged: onModeChanged,
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          if (shares.isEmpty)
+            SizedBox(
+              height: 134,
+              child: Center(
+                child: Text(
+                  isExpenseMode ? '本月暂无支出' : '本月暂无收入',
+                  style: TextStyle(
+                    color: AppColors.muted.withValues(alpha: 0.78),
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            )
+          else
+            Row(
+              children: [
+                SizedBox(
+                  width: 126,
+                  height: 126,
+                  child: CustomPaint(
+                    painter: _CategoryDonutPainter(shares),
+                    child: Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            '共 ${shares.length} 类',
+                            style: TextStyle(
+                              color: AppColors.muted.withValues(alpha: 0.78),
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          Text(
+                            '¥${total.toStringAsFixed(total % 1 == 0 ? 0 : 2)}',
+                            style: const TextStyle(
+                              color: AppColors.fg,
+                              fontSize: 24,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: -0.7,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 20),
+                Expanded(
+                  child: Column(
+                    children: [
+                      for (final share in shares)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 9),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 10,
+                                height: 10,
+                                decoration: BoxDecoration(
+                                  color: share.color,
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  share.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: AppColors.fg,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                '¥${share.amount.toStringAsFixed(share.amount % 1 == 0 ? 0 : 2)}',
+                                style: const TextStyle(
+                                  color: AppColors.fg,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              SizedBox(
+                                width: 38,
+                                child: Text(
+                                  '${(share.percent * 100).round()}%',
+                                  textAlign: TextAlign.right,
+                                  style: TextStyle(
+                                    color: AppColors.muted.withValues(
+                                      alpha: 0.78,
+                                    ),
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ShareModeSwitch extends StatelessWidget {
+  final bool isExpenseMode;
+  final ValueChanged<bool> onChanged;
+
+  const _ShareModeSwitch({
+    required this.isExpenseMode,
+    required this.onChanged,
   });
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: color.withValues(alpha: 0.2)),
+        color: AppColors.muted.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(15),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: color,
-            ),
+          _ShareModeSegment(
+            label: '支出',
+            selected: isExpenseMode,
+            onTap: () => onChanged(true),
           ),
-          const SizedBox(height: 6),
-          Text(
-            '${isNegative ? '-' : '+'}¥${amount.toStringAsFixed(2)}',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
-              color: color,
-              letterSpacing: -0.5,
-            ),
+          _ShareModeSegment(
+            label: '收入',
+            selected: !isExpenseMode,
+            onTap: () => onChanged(false),
           ),
         ],
       ),
     );
+  }
+}
+
+class _ShareModeSegment extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _ShareModeSegment({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        curve: Curves.easeOutCubic,
+        padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? Colors.white : Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
+          boxShadow: selected
+              ? [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.06),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  ),
+                ]
+              : null,
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: selected ? AppColors.fg : AppColors.muted,
+            fontSize: 13.5,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CategoryDonutPainter extends CustomPainter {
+  final List<_ExpenseCategoryShare> shares;
+
+  const _CategoryDonutPainter(this.shares);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final strokeWidth = size.width * 0.24;
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth
+      ..strokeCap = StrokeCap.butt;
+    var start = -math.pi / 2;
+    for (final share in shares) {
+      final sweep = math.pi * 2 * share.percent;
+      paint.color = share.color;
+      canvas.drawArc(
+        rect.deflate(strokeWidth / 2),
+        start,
+        math.max(0.035, sweep),
+        false,
+        paint,
+      );
+      start += sweep;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _CategoryDonutPainter oldDelegate) {
+    return oldDelegate.shares != shares;
   }
 }
 
@@ -941,13 +1377,80 @@ String _expenseCategoryName(AppLocalizations l10n, String id) {
   }
 }
 
-String _expenseDateLabel(AppLocalizations l10n, DateTime date) {
-  final now = DateTime.now();
-  final today = DateTime(now.year, now.month, now.day);
-  final day = DateTime(date.year, date.month, date.day);
-  if (day == today) return l10n.today;
-  if (day == today.subtract(const Duration(days: 1))) return l10n.yesterday;
-  return DateFormat.MMMd(l10n.localeName).format(date);
+String _expenseTimeLabel(DateTime date) {
+  return '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
+}
+
+class _ExpenseDaySection extends StatelessWidget {
+  final _ExpenseDayGroup group;
+  final ValueChanged<ExpenseModel> onDelete;
+  final ValueChanged<ExpenseModel> onEdit;
+
+  const _ExpenseDaySection({
+    required this.group,
+    required this.onDelete,
+    required this.onEdit,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final incomeText = group.incomeTotal > 0
+        ? ' · 收入 ¥${group.incomeTotal.toStringAsFixed(group.incomeTotal % 1 == 0 ? 0 : 2)}'
+        : '';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(2, 4, 2, 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    _expenseGroupTitle(l10n, group.day),
+                    style: const TextStyle(
+                      color: AppColors.fg,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: -0.2,
+                    ),
+                  ),
+                ),
+                Text(
+                  '支出 ¥${group.expenseTotal.toStringAsFixed(group.expenseTotal % 1 == 0 ? 0 : 2)}$incomeText',
+                  style: TextStyle(
+                    color: AppColors.muted.withValues(alpha: 0.78),
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          for (final expense in group.items)
+            _ExpenseCard(
+              expense: expense,
+              onDelete: () => onDelete(expense),
+              onEdit: () => onEdit(expense),
+            ),
+        ],
+      ),
+    );
+  }
+
+  String _expenseGroupTitle(AppLocalizations l10n, DateTime date) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final day = DateTime(date.year, date.month, date.day);
+    final dateText = '${date.month}月${date.day}日';
+    if (day == today) return '${l10n.today} · $dateText';
+    if (day == today.subtract(const Duration(days: 1))) {
+      return '${l10n.yesterday} · $dateText';
+    }
+    return DateFormat.MMMMd(l10n.localeName).format(date);
+  }
 }
 
 class _ExpenseCard extends StatelessWidget {
@@ -1039,7 +1542,7 @@ class _ExpenseCard extends StatelessWidget {
                     Row(
                       children: [
                         Text(
-                          _expenseDateLabel(l10n, expense.expenseDate),
+                          '$categoryName · ${_expenseTimeLabel(expense.expenseDate)}',
                           style: TextStyle(
                             fontSize: 12,
                             color: AppColors.muted,

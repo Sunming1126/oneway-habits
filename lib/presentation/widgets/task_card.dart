@@ -109,12 +109,12 @@ class _TaskCardState extends State<TaskCard>
                       final progress = _checkCtrl.value;
                       // Circle fill & border animate together with the controller
                       final fillColor = Color.lerp(
-                        Colors.transparent,
+                        AppColors.accent.withValues(alpha: 0.10),
                         AppColors.accent,
                         Curves.easeOut.transform(progress),
                       )!;
                       final borderColor = Color.lerp(
-                        Colors.white.withValues(alpha: 0.55),
+                        AppColors.accent.withValues(alpha: 0.82),
                         AppColors.accent,
                         Curves.easeOut.transform(progress),
                       )!;

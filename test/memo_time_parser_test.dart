@@ -34,8 +34,23 @@ void main() {
       );
     });
 
-    test('does not treat plain absolute time as relative time', () {
-      expect(MemoTimeParser.parseDueDate('下午三点提醒我开会', now: now), isNull);
+    test('parses explicit Chinese clock times', () {
+      expect(
+        MemoTimeParser.parseDueDate('下午三点提醒我开会', now: now),
+        DateTime(2026, 6, 24, 15),
+      );
+      expect(
+        MemoTimeParser.parseDueDate('明天6:20提醒我去吃饭', now: now),
+        DateTime(2026, 6, 25, 6, 20),
+      );
+    });
+
+    test('uses the next upcoming half-day for ambiguous clock times', () {
+      final evening = DateTime(2026, 6, 25, 17, 56);
+      expect(
+        MemoTimeParser.parseDueDate('6:20提醒我去吃饭', now: evening),
+        DateTime(2026, 6, 25, 18, 20),
+      );
     });
   });
 }
