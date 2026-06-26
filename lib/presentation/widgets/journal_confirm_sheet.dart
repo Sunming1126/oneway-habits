@@ -12,6 +12,7 @@ import '../../data/services/cloud_service.dart';
 import '../../data/services/database_service.dart';
 import '../../data/services/session_service.dart';
 import 'app_toast.dart';
+import 'mood_picker.dart';
 
 class JournalConfirmSheet extends StatefulWidget {
   final String content;
@@ -249,61 +250,7 @@ class _JournalConfirmSheetState extends State<JournalConfirmSheet> {
   }
 
   void _pickMood() {
-    final moods = ['开心', '平静', '疲惫', '焦虑', '难过', '兴奋', '感恩', '一般'];
-    showModalBottomSheet<String>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
-        margin: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-        padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(22),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.10),
-              blurRadius: 24,
-              offset: const Offset(0, -4),
-            ),
-          ],
-        ),
-        child: Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          children: moods
-              .map(
-                (mood) => GestureDetector(
-                  onTap: () => Navigator.pop(ctx, mood),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 10,
-                    ),
-                    decoration: BoxDecoration(
-                      color: mood == _mood
-                          ? AppColors.accent.withValues(alpha: 0.12)
-                          : AppColors.bg,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: mood == _mood
-                            ? AppColors.accent.withValues(alpha: 0.35)
-                            : AppColors.border,
-                      ),
-                    ),
-                    child: Text(
-                      mood,
-                      style: TextStyle(
-                        color: mood == _mood ? AppColors.accent : AppColors.fg,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ),
-              )
-              .toList(),
-        ),
-      ),
-    ).then((value) {
+    showMoodPickerSheet(context, selected: _mood).then((value) {
       if (value != null && mounted) setState(() => _mood = value);
     });
   }

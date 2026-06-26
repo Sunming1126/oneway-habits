@@ -4,8 +4,10 @@ import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:record/record.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import '../../core/constants/app_colors.dart';
@@ -29,6 +31,8 @@ import '../widgets/memo_confirm_sheet.dart';
 import '../widgets/add_task_sheet.dart';
 import '../widgets/expense_confirm_sheet.dart';
 import '../widgets/journal_confirm_sheet.dart';
+import '../widgets/app_toast.dart';
+import '../widgets/mood_picker.dart';
 import '../widgets/paywall_dialog.dart';
 import '../widgets/guide_overlay.dart';
 import '../widgets/glass_container.dart';
@@ -90,11 +94,16 @@ class _MainShellState extends State<MainShell>
     });
     // 延迟 600ms 避开启动过渡动画冷启动检测
     Future.delayed(const Duration(milliseconds: 600), () {
-      _quickRecordChannel.invokeMethod<bool>('check').then((val) {
-        if (val == true) {
-          _triggerQuickRecord();
-        }
-      });
+      _quickRecordChannel
+          .invokeMethod<bool>('check')
+          .then((val) {
+            if (val == true) {
+              _triggerQuickRecord();
+            }
+          })
+          // iOS 端未实现此 channel 时会抛 MissingPluginException；忽略即可，
+          // 不要让它变成 unhandled future error 污染日志。
+          .catchError((Object _) {});
     });
   }
 
@@ -1307,20 +1316,13 @@ class _MicFabState extends State<_MicFab> with SingleTickerProviderStateMixin {
                         ),
                       ),
                       child: Center(
-                        child: AnimatedContainer(
+                        child: AnimatedSwitcher(
                           duration: const Duration(milliseconds: 140),
-                          width: 42,
-                          height: 42,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: AppColors.accent.withValues(
-                              alpha: _pressing ? 0.18 : 0.10,
-                            ),
-                          ),
                           child: Icon(
                             Icons.mic_rounded,
+                            key: ValueKey<bool>(_pressing),
                             color: AppColors.accent,
-                            size: _pressing ? 28 : 26,
+                            size: _pressing ? 30 : 28,
                           ),
                         ),
                       ),
@@ -2039,48 +2041,74 @@ class _JournalHeader extends StatelessWidget {
   }
 }
 
-class _JournalFilterButton extends StatelessWidget {
+class _JournalFilterButton extends StatefulWidget {
   final bool active;
   final VoidCallback onTap;
 
   const _JournalFilterButton({required this.active, required this.onTap});
 
   @override
+  State<_JournalFilterButton> createState() => _JournalFilterButtonState();
+}
+
+class _JournalFilterButtonState extends State<_JournalFilterButton> {
+  bool _pressed = false;
+
+  void _setPressed(bool value) {
+    if (_pressed == value) return;
+    setState(() => _pressed = value);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final color = active ? AppColors.accent : AppColors.fg;
+    final color = widget.active ? AppColors.accent : AppColors.fg;
     return GestureDetector(
-      onTap: onTap,
+      onTap: widget.onTap,
+      onTapDown: (_) {
+        HapticFeedback.lightImpact();
+        _setPressed(true);
+      },
+      onTapUp: (_) => _setPressed(false),
+      onTapCancel: () => _setPressed(false),
       behavior: HitTestBehavior.opaque,
-      child: Container(
-        width: 46,
-        height: 46,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: Colors.white.withValues(alpha: 0.72),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.78)),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.08),
-              blurRadius: 18,
-              offset: const Offset(0, 8),
-              spreadRadius: -6,
-            ),
-          ],
-        ),
-        alignment: Alignment.center,
-        child: SizedBox(
-          width: 19,
-          height: 16,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              _FilterLine(width: 19, color: color),
-              const SizedBox(height: 4.5),
-              _FilterLine(width: 12, color: color),
-              const SizedBox(height: 4.5),
-              _FilterLine(width: 5, color: color),
+      child: AnimatedScale(
+        // 按下快速缩小，松开 elasticOut 弹回——q 弹反馈
+        scale: _pressed ? 0.86 : 1.0,
+        duration: _pressed
+            ? const Duration(milliseconds: 90)
+            : const Duration(milliseconds: 320),
+        curve: _pressed ? Curves.easeOut : Curves.elasticOut,
+        child: Container(
+          width: 46,
+          height: 46,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: Colors.white.withValues(alpha: 0.72),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.78)),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.08),
+                blurRadius: 18,
+                offset: const Offset(0, 8),
+                spreadRadius: -6,
+              ),
             ],
+          ),
+          alignment: Alignment.center,
+          child: SizedBox(
+            width: 19,
+            height: 16,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                _FilterLine(width: 19, color: color),
+                const SizedBox(height: 4.5),
+                _FilterLine(width: 12, color: color),
+                const SizedBox(height: 4.5),
+                _FilterLine(width: 5, color: color),
+              ],
+            ),
           ),
         ),
       ),
@@ -2345,20 +2373,27 @@ class _JournalFilterMenu extends StatelessWidget {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(28),
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+          filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
           child: Container(
             width: 236,
             padding: const EdgeInsets.symmetric(vertical: 10),
             decoration: BoxDecoration(
-              color: const Color(0xFF18161A).withValues(alpha: 0.72),
+              // 与详情卡片同款的白毛玻璃材质
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Colors.white.withValues(alpha: 0.78),
+                  Colors.white.withValues(alpha: 0.68),
+                ],
+              ),
               borderRadius: BorderRadius.circular(28),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.55)),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.22),
-                  blurRadius: 34,
-                  offset: const Offset(0, 18),
-                  spreadRadius: -12,
+                  color: Colors.black.withValues(alpha: 0.20),
+                  blurRadius: 32,
+                  offset: const Offset(0, 12),
                 ),
               ],
             ),
@@ -2382,7 +2417,7 @@ class _JournalFilterMenu extends StatelessWidget {
                 ),
                 _JournalMenuOption(
                   icon: Icons.photo_library_outlined,
-                  label: '按有没有图片筛选',
+                  label: '按图片筛选',
                   selected: selectedFilter == _JournalFilter.images,
                   onTap: () => onSelected(_JournalFilter.images),
                 ),
@@ -2413,7 +2448,7 @@ class _JournalMenuSectionLabel extends StatelessWidget {
       child: Text(
         label,
         style: TextStyle(
-          color: Colors.white.withValues(alpha: 0.42),
+          color: AppColors.muted.withValues(alpha: 0.72),
           fontSize: 12,
           fontWeight: FontWeight.w600,
         ),
@@ -2446,14 +2481,14 @@ class _JournalMenuOption extends StatelessWidget {
             SizedBox(
               width: 22,
               child: selected
-                  ? const Icon(
+                  ? Icon(
                       Icons.check_rounded,
-                      color: Colors.white,
+                      color: AppColors.accent,
                       size: 20,
                     )
                   : Icon(
                       icon,
-                      color: Colors.white.withValues(alpha: 0.9),
+                      color: AppColors.fg.withValues(alpha: 0.78),
                       size: 20,
                     ),
             ),
@@ -2461,10 +2496,10 @@ class _JournalMenuOption extends StatelessWidget {
             Expanded(
               child: Text(
                 label,
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: selected ? AppColors.accent : AppColors.fg,
                   fontSize: 15,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
                 ),
               ),
             ),
@@ -2483,7 +2518,7 @@ class _JournalMenuDivider extends StatelessWidget {
     return Container(
       height: 1,
       margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 5),
-      color: Colors.white.withValues(alpha: 0.12),
+      color: AppColors.muted.withValues(alpha: 0.18),
     );
   }
 }
@@ -2869,108 +2904,116 @@ class _JournalCardCompact extends StatelessWidget {
       ),
       child: GestureDetector(
         onTap: onOpen,
-        child: GlassContainer(
-          margin: const EdgeInsets.only(bottom: 12),
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-          borderRadius: 20,
-          color: Colors.white.withValues(alpha: 0.78),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                journal.content,
-                style: TextStyle(
-                  fontSize: 15.5,
-                  height: 1.48,
-                  color: AppColors.fg.withValues(alpha: 0.88),
-                  fontWeight: FontWeight.w600,
-                ),
-                maxLines: images.isNotEmpty ? 4 : 6,
-                overflow: TextOverflow.ellipsis,
-              ),
-              if (images.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                _JournalImageStrip(images: images),
-              ],
-              if (journal.mood != null || journal.attachments.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                _JournalAttachmentSummary(journal: journal),
-              ],
-              const SizedBox(height: 14),
-              Row(
+        child: Hero(
+          tag: 'journal-${journal.id}',
+          // 用 Material 包一层，让飞行期间的 Text/Image 等 widget 有正确的祖先。
+          child: Material(
+            color: Colors.transparent,
+            child: GlassContainer(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+              borderRadius: 20,
+              color: Colors.white.withValues(alpha: 0.78),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    _journalTimeLabel(journal.createdAt),
+                    journal.content,
                     style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.muted.withValues(alpha: 0.66),
+                      fontSize: 15.5,
+                      height: 1.48,
+                      color: AppColors.fg.withValues(alpha: 0.88),
+                      fontWeight: FontWeight.w600,
                     ),
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  const Spacer(),
-                  PopupMenuButton<String>(
-                    icon: Icon(
-                      Icons.more_horiz_rounded,
-                      size: 23,
-                      color: AppColors.muted.withValues(alpha: 0.82),
-                    ),
-                    padding: EdgeInsets.zero,
-                    elevation: 8,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    onSelected: (val) {
-                      if (val == 'edit') onEdit();
-                      if (val == 'delete') onDelete();
-                    },
-                    itemBuilder: (_) => [
-                      PopupMenuItem(
-                        value: 'edit',
-                        height: 42,
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.edit_outlined,
-                              size: 18,
-                              color: AppColors.accentBlue,
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              '编辑',
-                              style: TextStyle(
-                                fontSize: 14,
-                                color: AppColors.fg,
-                              ),
-                            ),
-                          ],
+                  if (images.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    _JournalImageStrip(images: images),
+                  ],
+                  if (journal.mood != null ||
+                      journal.attachments.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    _JournalAttachmentSummary(journal: journal),
+                  ],
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Text(
+                        _journalTimeLabel(journal.createdAt),
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.muted.withValues(alpha: 0.66),
                         ),
                       ),
-                      PopupMenuItem(
-                        value: 'delete',
-                        height: 42,
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.delete_outline,
-                              size: 18,
-                              color: AppColors.accentRed,
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              '删除',
-                              style: TextStyle(
-                                fontSize: 14,
-                                color: AppColors.accentRed,
-                              ),
-                            ),
-                          ],
+                      const Spacer(),
+                      PopupMenuButton<String>(
+                        icon: Icon(
+                          Icons.more_horiz_rounded,
+                          size: 23,
+                          color: AppColors.muted.withValues(alpha: 0.82),
                         ),
+                        padding: EdgeInsets.zero,
+                        elevation: 8,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        onSelected: (val) {
+                          if (val == 'edit') onEdit();
+                          if (val == 'delete') onDelete();
+                        },
+                        itemBuilder: (_) => [
+                          PopupMenuItem(
+                            value: 'edit',
+                            height: 42,
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.edit_outlined,
+                                  size: 18,
+                                  color: AppColors.accentBlue,
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  '编辑',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    color: AppColors.fg,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          PopupMenuItem(
+                            value: 'delete',
+                            height: 42,
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.delete_outline,
+                                  size: 18,
+                                  color: AppColors.accentRed,
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  '删除',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    color: AppColors.accentRed,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
                 ],
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -3123,29 +3166,6 @@ class _JournalImageFallback extends StatelessWidget {
   }
 }
 
-/// 单个心情的身份：emoji + 一抹 muted 专属色。
-/// 关键克制 —— [color] 是淡色（做底），[ink] 是深色（做字/边），
-/// 全为低彩度；同一时刻只有被选中的心情才会显色，其余保持中性玻璃态。
-class _MoodDef {
-  final String emoji;
-  final Color color;
-  final Color ink;
-
-  const _MoodDef(this.emoji, this.color, this.ink);
-}
-
-/// 8 个心情，按「积极 → 平静 → 低落」的情绪梯度排列（排列本身即信息）。
-const _moodDefs = <String, _MoodDef>{
-  '开心': _MoodDef('😊', Color(0xFFD9A24A), Color(0xFF8A5A12)),
-  '兴奋': _MoodDef('🤩', Color(0xFFE07A6E), Color(0xFF9A3B2E)),
-  '感恩': _MoodDef('🙏', Color(0xFFC98A9A), Color(0xFF8A4258)),
-  '平静': _MoodDef('😌', Color(0xFF7FAE9A), Color(0xFF33614F)),
-  '一般': _MoodDef('😐', Color(0xFF9A95A0), Color(0xFF56525C)),
-  '疲惫': _MoodDef('😴', Color(0xFFA392B8), Color(0xFF5A4674)),
-  '焦虑': _MoodDef('😣', Color(0xFFB8924A), Color(0xFF6E5512)),
-  '难过': _MoodDef('😢', Color(0xFF7E93B8), Color(0xFF3A5278)),
-};
-
 class _JournalAttachmentSummary extends StatelessWidget {
   final JournalModel journal;
 
@@ -3164,8 +3184,8 @@ class _JournalAttachmentSummary extends StatelessWidget {
           _JournalSummaryPill(
             icon: Icons.sentiment_satisfied_alt_rounded,
             label: journal.mood!,
-            color: _moodDefs[journal.mood!]?.ink ?? AppColors.accentGreen,
-            emoji: _moodDefs[journal.mood!]?.emoji,
+            color: moodDefs[journal.mood!]?.ink ?? AppColors.accentGreen,
+            emoji: moodDefs[journal.mood!]?.emoji,
           ),
         if (imageCount > 0)
           _JournalSummaryPill(
@@ -3233,12 +3253,18 @@ void _showJournalDetailSheet(
   JournalModel journal, {
   required Future<void> Function(JournalModel updated) onChanged,
 }) {
-  showModalBottomSheet(
+  showGeneralDialog<void>(
     context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    barrierColor: Colors.black.withValues(alpha: 0.22),
-    builder: (_) => _JournalDetailSheet(journal: journal, onChanged: onChanged),
+    barrierDismissible: true,
+    barrierLabel: '记事详情',
+    barrierColor: Colors.black.withValues(alpha: 0.48),
+    transitionDuration: const Duration(milliseconds: 340),
+    pageBuilder: (_, __, ___) =>
+        _JournalDetailSheet(journal: journal, onChanged: onChanged),
+    transitionBuilder: (_, anim, __, child) {
+      // 仅做淡入；Hero 自动接管"从卡片飞到中央"的位置/尺寸过渡。
+      return FadeTransition(opacity: anim, child: child);
+    },
   );
 }
 
@@ -3261,7 +3287,11 @@ class _JournalDetailSheetState extends State<_JournalDetailSheet> {
   String? _playingAudioId;
   Timer? _audioResetTimer;
 
-  static const _moods = ['开心', '兴奋', '感恩', '平静', '一般', '疲惫', '焦虑', '难过'];
+  // 附件增删
+  final _imagePicker = ImagePicker();
+  final _audioRecorder = AudioRecorder();
+  bool _recordingAudio = false;
+  DateTime? _recordingStartedAt;
 
   @override
   void initState() {
@@ -3281,6 +3311,11 @@ class _JournalDetailSheetState extends State<_JournalDetailSheet> {
     _audioResetTimer?.cancel();
     _journalMediaChannel.invokeMethod<void>('stopAudio');
     _contentCtrl.dispose();
+    // 编辑中若还在录音，停止并释放
+    if (_recordingAudio) {
+      _audioRecorder.stop().catchError((_) => null);
+    }
+    _audioRecorder.dispose().catchError((_) {});
     super.dispose();
   }
 
@@ -3322,7 +3357,164 @@ class _JournalDetailSheetState extends State<_JournalDetailSheet> {
 
   Future<void> _changeMood(String mood) async {
     if (mood == _journal.mood) return;
-    await _persist(_journal.copyWith(mood: mood), message: '心情已更新');
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      final updated = _journal.copyWith(mood: mood);
+      await widget.onChanged(updated);
+      if (!mounted) return;
+      setState(() {
+        _journal = updated;
+        _saving = false;
+      });
+      // 参照新建日记的保存成功提示
+      showAppToast(context, message: '心情已更新', icon: Icons.check_rounded);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      _showMessage('保存失败：$e');
+    }
+  }
+
+  // ── 附件增删 ──────────────────────────────────────────────
+
+  Future<Directory> _mediaDir() async {
+    final docs = await getApplicationDocumentsDirectory();
+    final dir = Directory(p.join(docs.path, 'journal_media'));
+    if (!await dir.exists()) await dir.create(recursive: true);
+    return dir;
+  }
+
+  /// 将相对路径（journal_media/xxx）解析为当前容器的绝对路径。
+  /// 兼容旧绝对路径。
+  Future<String> _resolveAbsPath(String path) async {
+    if (p.isAbsolute(path)) return path;
+    final docs = await getApplicationDocumentsDirectory();
+    return p.join(docs.path, path);
+  }
+
+  Future<void> _addImage(ImageSource source) async {
+    try {
+      final picked = await _imagePicker.pickImage(
+        source: source,
+        imageQuality: 88,
+        maxWidth: 2200,
+      );
+      if (picked == null) return;
+      final dir = await _mediaDir();
+      final now = DateTime.now();
+      final id = 'img_${now.microsecondsSinceEpoch}';
+      final ext = p.extension(picked.path).toLowerCase();
+      final fileName = '$id${ext.isEmpty ? '.jpg' : ext}';
+      await File(picked.path).copy(p.join(dir.path, fileName));
+      final attachment = JournalAttachment(
+        id: 'att_${now.microsecondsSinceEpoch}',
+        type: 'image',
+        path: p.join('journal_media', fileName),
+        label: source == ImageSource.camera ? '拍照' : '照片',
+        createdAt: now,
+      );
+      await _persist(
+        _journal.copyWith(
+          attachments: [..._journal.attachments, attachment],
+        ),
+      );
+      if (mounted) showAppToast(context, message: '照片已添加');
+    } catch (e) {
+      if (!mounted) return;
+      _showMessage('照片添加失败，请稍后重试');
+    }
+  }
+
+  Future<void> _deleteAttachment(JournalAttachment attachment) async {
+    try {
+      // 删物理文件
+      final abs = await _resolveAbsPath(attachment.path);
+      final file = File(abs);
+      if (await file.exists()) await file.delete();
+    } catch (e) {
+      debugPrint('[JournalDetail] delete file failed: $e');
+    }
+    await _persist(
+      _journal.copyWith(
+        attachments:
+            _journal.attachments.where((a) => a.id != attachment.id).toList(),
+      ),
+    );
+    if (mounted) {
+      showAppToast(
+        context,
+        message: attachment.isAudio ? '录音已删除' : '照片已删除',
+        icon: Icons.check_rounded,
+      );
+    }
+  }
+
+  Future<void> _toggleAudioRecording() async {
+    if (_recordingAudio) {
+      await _stopAudioRecording();
+      return;
+    }
+    try {
+      final hasPermission = await _audioRecorder.hasPermission();
+      if (!hasPermission) {
+        if (!mounted) return;
+        _showMessage('需要麦克风权限才能添加录音');
+        return;
+      }
+      final dir = await _mediaDir();
+      final id = 'aud_${DateTime.now().millisecondsSinceEpoch}';
+      final fileName = '$id.m4a';
+      await _audioRecorder.start(
+        const RecordConfig(encoder: AudioEncoder.aacLc),
+        path: p.join(dir.path, fileName),
+      );
+      if (!mounted) return;
+      setState(() {
+        _recordingAudio = true;
+        _recordingStartedAt = DateTime.now();
+      });
+    } catch (e) {
+      if (!mounted) return;
+      _showMessage('录音启动失败，请稍后重试');
+    }
+  }
+
+  Future<void> _stopAudioRecording() async {
+    try {
+      final startedAt = _recordingStartedAt;
+      final path = await _audioRecorder.stop();
+      if (!mounted) return;
+      setState(() {
+        _recordingAudio = false;
+        _recordingStartedAt = null;
+      });
+      if (path == null || path.isEmpty) return;
+      final now = DateTime.now();
+      final attachment = JournalAttachment(
+        id: 'att_${now.millisecondsSinceEpoch}',
+        type: 'audio',
+        path: p.join('journal_media', p.basename(path)),
+        label: '录音',
+        durationMs: startedAt == null
+            ? null
+            : now.difference(startedAt).inMilliseconds,
+        createdAt: now,
+      );
+      await _persist(
+        _journal.copyWith(
+          attachments: [..._journal.attachments, attachment],
+        ),
+      );
+      if (mounted) showAppToast(context, message: '录音已添加');
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _recordingAudio = false;
+        _recordingStartedAt = null;
+      });
+      _showMessage('录音保存失败，请稍后重试');
+    }
   }
 
   Future<void> _saveImageToPhotos(JournalAttachment image) async {
@@ -3420,314 +3612,365 @@ class _JournalDetailSheetState extends State<_JournalDetailSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final tabs = const ['正文', '照片', '语音', '心情'];
-    return DraggableScrollableSheet(
-      initialChildSize: 0.68,
-      minChildSize: 0.42,
-      maxChildSize: 0.92,
-      expand: false,
-      builder: (context, controller) => Container(
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        child: Column(
-          children: [
-            const SizedBox(height: 10),
-            Container(
-              width: 40,
-              height: 4,
+    final tabs = const ['正文与照片', '语音', '心情'];
+    final media = MediaQuery.of(context);
+    // 卡片：略小，固定尺寸，切 tab 不收缩。
+    final cardWidth = math.min(580.0, media.size.width - 28);
+    final cardHeight = math.min(
+      560.0,
+      media.size.height - media.padding.vertical - 64,
+    );
+    return Hero(
+      tag: 'journal-${_journal.id}',
+      child: Material(
+        color: Colors.transparent,
+        child: Center(
+          child: SizedBox(
+            width: cardWidth,
+            height: cardHeight,
+            child: Container(
               decoration: BoxDecoration(
-                color: AppColors.border,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-              child: Row(
-                children: [
-                  const Text(
-                    '记事详情',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.fg,
-                    ),
-                  ),
-                  const Spacer(),
-                  IconButton(
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close_rounded),
+                borderRadius: BorderRadius.circular(24),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.20),
+                    blurRadius: 32,
+                    offset: const Offset(0, 12),
                   ),
                 ],
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                children: List.generate(tabs.length, (index) {
-                  final selected = _tab == index;
-                  return Expanded(
-                    child: GestureDetector(
-                      onTap: () => setState(() => _tab = index),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 160),
-                        margin: EdgeInsets.only(
-                          right: index == tabs.length - 1 ? 0 : 6,
-                        ),
-                        padding: const EdgeInsets.symmetric(vertical: 9),
-                        decoration: BoxDecoration(
-                          color: selected
-                              ? AppColors.accent.withValues(alpha: 0.12)
-                              : AppColors.bg,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        alignment: Alignment.center,
-                        child: Text(
-                          tabs[index],
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800,
-                            color: selected
-                                ? AppColors.accent
-                                : AppColors.muted,
-                          ),
-                        ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(24),
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(24),
+                      // 纯白毛玻璃：上深下浅的微微渐变，避免大块平面
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.white.withValues(alpha: 0.78),
+                          Colors.white.withValues(alpha: 0.68),
+                        ],
+                      ),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.55),
+                        width: 1,
                       ),
                     ),
-                  );
-                }),
+                    child: Column(
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 14, 8, 8),
+                          child: Row(
+                            children: [
+                              const Text(
+                                '记事详情',
+                                style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.fg,
+                                ),
+                              ),
+                              const Spacer(),
+                              IconButton(
+                                onPressed: () => Navigator.pop(context),
+                                icon: const Icon(Icons.close_rounded),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: Row(
+                            children: List.generate(tabs.length, (index) {
+                              final selected = _tab == index;
+                              return Expanded(
+                                child: GestureDetector(
+                                  onTap: () => setState(() => _tab = index),
+                                  child: AnimatedContainer(
+                                    duration:
+                                        const Duration(milliseconds: 160),
+                                    margin: EdgeInsets.only(
+                                      right:
+                                          index == tabs.length - 1 ? 0 : 6,
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 9,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: selected
+                                          ? AppColors.accent
+                                                .withValues(alpha: 0.12)
+                                          : Colors.white
+                                                .withValues(alpha: 0.45),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    alignment: Alignment.center,
+                                    child: Text(
+                                      tabs[index],
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w800,
+                                        color: selected
+                                            ? AppColors.accent
+                                            : AppColors.muted,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              );
+                            }),
+                          ),
+                        ),
+                        Expanded(
+                          // tab 0（正文与照片）有底部固定 toolbar，需要自己占满 Expanded；
+                          // 其他 tab 仍走可滚动 ListView。
+                          child: _tab == 0
+                              ? _buildTextAndImages()
+                              : ListView(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    16,
+                                    16,
+                                    16,
+                                    24,
+                                  ),
+                                  children: [
+                                    if (_tab == 1) _buildAudio(),
+                                    if (_tab == 2) _buildMood(),
+                                  ],
+                                ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ),
-            Expanded(
-              child: ListView(
-                controller: controller,
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-                children: [
-                  if (_tab == 0) _buildTextEditor(),
-                  if (_tab == 1) _buildImages(),
-                  if (_tab == 2) _buildAudio(),
-                  if (_tab == 3) _buildMood(),
-                ],
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildTextEditor() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        TextField(
-          controller: _contentCtrl,
-          minLines: 8,
-          maxLines: null,
-          keyboardType: TextInputType.multiline,
-          textInputAction: TextInputAction.newline,
-          cursorColor: AppColors.accent,
-          style: const TextStyle(
-            fontSize: 15,
-            height: 1.58,
-            color: AppColors.fg,
-            fontWeight: FontWeight.w500,
-          ),
-          decoration: InputDecoration(
-            hintText: '写点什么...',
-            filled: true,
-            fillColor: AppColors.bg.withValues(alpha: 0.55),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: BorderSide.none,
-            ),
-            contentPadding: const EdgeInsets.all(14),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Align(
-          alignment: Alignment.centerRight,
-          child: ElevatedButton(
-            onPressed: _saving || !_contentDirty ? null : _saveContent,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.accent,
-              foregroundColor: Colors.white,
-              disabledBackgroundColor: AppColors.muted.withValues(alpha: 0.16),
-              disabledForegroundColor: AppColors.muted,
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
+  Widget _buildTextAndImages() {
+    final images = _journalImageAttachments(_journal);
+    final canSave = !_saving && _contentDirty;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // 上半部分：无边框正文 + 照片网格在同一可滚动区域，视觉像一张纸。
+          Expanded(
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextField(
+                    controller: _contentCtrl,
+                    minLines: 4,
+                    maxLines: null,
+                    keyboardType: TextInputType.multiline,
+                    textInputAction: TextInputAction.newline,
+                    cursorColor: AppColors.accent,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      height: 1.58,
+                      color: AppColors.fg,
+                      fontWeight: FontWeight.w500,
+                    ),
+                    // 用 collapsed 隐藏所有边框/填充，让文字看起来直接写在卡片上。
+                    decoration: const InputDecoration.collapsed(
+                      hintText: '写点什么...',
+                    ),
+                  ),
+                  if (images.isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 10,
+                      children: images
+                          .map((image) => _buildImageTile(image))
+                          .toList(),
+                    ),
+                  ],
+                ],
               ),
             ),
-            child: Text(_saving ? '保存中...' : '保存正文'),
           ),
-        ),
-      ],
+          // 底部固定 toolbar：拍照 / 选图 / 保存正文 三件套对齐
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              _JournalDetailActionChip(
+                icon: Icons.photo_camera_outlined,
+                label: '拍照',
+                onTap: _saving ? null : () => _addImage(ImageSource.camera),
+              ),
+              const SizedBox(width: 8),
+              _JournalDetailActionChip(
+                icon: Icons.photo_library_outlined,
+                label: '选择照片',
+                onTap: _saving ? null : () => _addImage(ImageSource.gallery),
+              ),
+              const Spacer(),
+              _JournalDetailSaveChip(
+                enabled: canSave,
+                saving: _saving,
+                onTap: canSave ? _saveContent : null,
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
-  Widget _buildImages() {
-    final images = _journalImageAttachments(_journal);
-    if (images.isEmpty) return const _JournalDetailEmpty(label: '还没有照片');
-    return Wrap(
-      spacing: 10,
-      runSpacing: 10,
-      children: images
-          .map(
-            (image) => GestureDetector(
-              onTap: () => _openImageViewer(image),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: SizedBox(
+  Widget _buildImageTile(JournalAttachment image) {
+    return GestureDetector(
+      onTap: () => _openImageViewer(image),
+      child: Stack(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: SizedBox(
+              width: 104,
+              height: 104,
+              child: _JournalImage(
+                path: image.path,
+                fit: BoxFit.cover,
+                errorBuilder: (_) => Container(
                   width: 104,
                   height: 104,
-                  child: _JournalImage(
-                    path: image.path,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_) => Container(
-                      width: 104,
-                      height: 104,
-                      color: AppColors.bg,
-                      alignment: Alignment.center,
-                      child: Icon(
-                        Icons.broken_image_outlined,
-                        color: AppColors.muted,
-                      ),
-                    ),
+                  color: AppColors.bg,
+                  alignment: Alignment.center,
+                  child: Icon(
+                    Icons.broken_image_outlined,
+                    color: AppColors.muted,
                   ),
                 ),
               ),
             ),
-          )
-          .toList(),
+          ),
+          Positioned(
+            top: 4,
+            right: 4,
+            child: GestureDetector(
+              onTap: _saving ? null : () => _deleteAttachment(image),
+              child: Container(
+                width: 24,
+                height: 24,
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.55),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.close_rounded,
+                  color: Colors.white,
+                  size: 16,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
   Widget _buildAudio() {
     final audios = _journalAudioAttachments(_journal);
-    if (audios.isEmpty) return const _JournalDetailEmpty(label: '还没有录音');
     return Column(
-      children: audios.map((audio) {
-        final playing = _playingAudioId == audio.id;
-        return Container(
-          margin: const EdgeInsets.only(bottom: 10),
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: (playing ? AppColors.accent : AppColors.bg).withValues(
-              alpha: playing ? 0.10 : 0.62,
-            ),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: AppColors.accent.withValues(alpha: playing ? 0.25 : 0.10),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _JournalDetailActionChip(
+          icon: _recordingAudio
+              ? Icons.stop_circle_outlined
+              : Icons.mic_none_rounded,
+          label: _recordingAudio ? '停止录音' : '添加录音',
+          active: _recordingAudio,
+          onTap: _saving ? null : _toggleAudioRecording,
+        ),
+        const SizedBox(height: 14),
+        if (audios.isEmpty)
+          const _JournalDetailEmpty(label: '还没有录音')
+        else
+          Column(
+            children: audios.map((audio) => _buildAudioTile(audio)).toList(),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildAudioTile(JournalAttachment audio) {
+    final playing = _playingAudioId == audio.id;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: (playing ? AppColors.accent : AppColors.bg).withValues(
+          alpha: playing ? 0.10 : 0.62,
+        ),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: AppColors.accent.withValues(alpha: playing ? 0.25 : 0.10),
+        ),
+      ),
+      child: Row(
+        children: [
+          GestureDetector(
+            onTap: () => _toggleAudio(audio),
+            child: Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: AppColors.accent.withValues(alpha: 0.14),
+              ),
+              child: Icon(
+                playing ? Icons.stop_rounded : Icons.play_arrow_rounded,
+                color: AppColors.accent,
+              ),
             ),
           ),
-          child: Row(
-            children: [
-              GestureDetector(
-                onTap: () => _toggleAudio(audio),
-                child: Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: AppColors.accent.withValues(alpha: 0.14),
-                  ),
-                  child: Icon(
-                    playing ? Icons.stop_rounded : Icons.play_arrow_rounded,
-                    color: AppColors.accent,
-                  ),
-                ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              audio.label.isEmpty ? '录音' : audio.label,
+              style: const TextStyle(
+                color: AppColors.fg,
+                fontWeight: FontWeight.w700,
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  audio.label.isEmpty ? '录音' : audio.label,
-                  style: const TextStyle(
-                    color: AppColors.fg,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              Text(
-                _journalAttachmentDuration(audio.durationMs),
-                style: TextStyle(color: AppColors.muted, fontSize: 12),
-              ),
-            ],
+            ),
           ),
-        );
-      }).toList(),
+          Text(
+            _journalAttachmentDuration(audio.durationMs),
+            style: TextStyle(color: AppColors.muted, fontSize: 12),
+          ),
+          const SizedBox(width: 8),
+          GestureDetector(
+            onTap: _saving ? null : () => _deleteAttachment(audio),
+            child: Padding(
+              padding: const EdgeInsets.all(4),
+              child: Icon(
+                Icons.delete_outline_rounded,
+                color: AppColors.muted.withValues(alpha: 0.7),
+                size: 20,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
   Widget _buildMood() {
-    return GridView.count(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      crossAxisCount: 4,
-      mainAxisSpacing: 9,
-      crossAxisSpacing: 9,
-      childAspectRatio: 0.9,
-      children: _moods.map((mood) {
-        final def = _moodDefs[mood]!;
-        final selected = _journal.mood == mood;
-        return GestureDetector(
-          onTap: _saving ? null : () => _changeMood(mood),
-          child: AnimatedScale(
-            scale: selected ? 1.02 : 1.0,
-            duration: const Duration(milliseconds: 160),
-            curve: Curves.easeOut,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 160),
-              curve: Curves.easeOut,
-              padding: const EdgeInsets.symmetric(vertical: 11),
-              decoration: BoxDecoration(
-                color: selected
-                    ? def.color.withValues(alpha: 0.14)
-                    : AppColors.bg.withValues(alpha: 0.62),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: selected
-                      ? def.color.withValues(alpha: 0.34)
-                      : Colors.transparent,
-                ),
-                boxShadow: selected
-                    ? [
-                        BoxShadow(
-                          color: def.color.withValues(alpha: 0.35),
-                          blurRadius: 12,
-                          offset: const Offset(0, 4),
-                        ),
-                      ]
-                    : null,
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    def.emoji,
-                    style: TextStyle(
-                      fontSize: 27,
-                      color: selected
-                          ? def.color
-                          : AppColors.muted.withValues(alpha: 0.85),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    mood,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                      color: selected ? def.ink : AppColors.muted,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      }).toList(),
+    return MoodPickerGrid(
+      selected: _journal.mood,
+      enabled: !_saving,
+      onSelected: _changeMood,
     );
   }
 }
@@ -3768,6 +4011,106 @@ class _JournalDetailEmpty extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.only(top: 42),
         child: Text(label, style: TextStyle(color: AppColors.muted)),
+      ),
+    );
+  }
+}
+
+/// 详情页里的操作按钮（拍照 / 选照片 / 录音）。
+class _JournalDetailActionChip extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool active;
+  final VoidCallback? onTap;
+
+  const _JournalDetailActionChip({
+    required this.icon,
+    required this.label,
+    this.active = false,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+        decoration: BoxDecoration(
+          color: active
+              ? AppColors.accent.withValues(alpha: 0.12)
+              : AppColors.bg.withValues(alpha: 0.62),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 17,
+              color: active ? AppColors.accent : AppColors.muted,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: active ? AppColors.accent : AppColors.fg,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 跟 [_JournalDetailActionChip] 等高度，但用主色实底表示这是主操作。
+class _JournalDetailSaveChip extends StatelessWidget {
+  final bool enabled;
+  final bool saving;
+  final VoidCallback? onTap;
+
+  const _JournalDetailSaveChip({
+    required this.enabled,
+    required this.saving,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+        decoration: BoxDecoration(
+          color: enabled
+              ? AppColors.accent
+              : AppColors.muted.withValues(alpha: 0.16),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.check_rounded,
+              size: 17,
+              color: enabled ? Colors.white : AppColors.muted,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              saving ? '保存中' : '保存正文',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: enabled ? Colors.white : AppColors.muted,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

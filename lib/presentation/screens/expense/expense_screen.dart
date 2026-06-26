@@ -225,11 +225,8 @@ class _ExpenseScreenState extends State<ExpenseScreen>
       ..sort((a, b) => b.value.compareTo(a.value));
     final total = entries.fold<double>(0, (sum, entry) => sum + entry.value);
     if (total <= 0) return const [];
-    final top = entries.take(5).toList();
-    final remaining = entries
-        .skip(5)
-        .fold<double>(0, (sum, entry) => sum + entry.value);
-    final shares = top.map((entry) {
+    // 返回完整排序列表，由 _CategoryShareCard 自己决定折叠/展开。
+    return entries.map((entry) {
       final info = ExpenseCategory.findById(entry.key);
       return _ExpenseCategoryShare(
         id: entry.key,
@@ -239,18 +236,6 @@ class _ExpenseScreenState extends State<ExpenseScreen>
         color: info?.color ?? AppColors.muted,
       );
     }).toList();
-    if (remaining > 0) {
-      shares.add(
-        _ExpenseCategoryShare(
-          id: 'other_grouped',
-          name: context.l10n.expenseCategoryOther,
-          amount: remaining,
-          percent: remaining / total,
-          color: const Color(0xFFFF6B93),
-        ),
-      );
-    }
-    return shares;
   }
 
   void _previousMonth() {
@@ -1069,7 +1054,7 @@ class _ExpenseCalendarModeButton extends StatelessWidget {
   }
 }
 
-class _CategoryShareCard extends StatelessWidget {
+class _CategoryShareCard extends StatefulWidget {
   final List<_ExpenseCategoryShare> shares;
   final bool isExpenseMode;
   final ValueChanged<bool> onModeChanged;
@@ -1081,8 +1066,46 @@ class _CategoryShareCard extends StatelessWidget {
   });
 
   @override
+  State<_CategoryShareCard> createState() => _CategoryShareCardState();
+}
+
+class _CategoryShareCardState extends State<_CategoryShareCard> {
+  static const _collapsedLimit = 5;
+  bool _expanded = false;
+
+  /// 折叠态：前 5 类 + 把剩余合并为「其他」一行；展开态：完整列表。
+  List<_ExpenseCategoryShare> _visibleShares() {
+    final all = widget.shares;
+    if (_expanded || all.length <= _collapsedLimit + 1) return all;
+    final top = all.take(_collapsedLimit).toList();
+    final remaining = all
+        .skip(_collapsedLimit)
+        .fold<double>(0, (sum, s) => sum + s.amount);
+    final remainingPercent = all
+        .skip(_collapsedLimit)
+        .fold<double>(0, (sum, s) => sum + s.percent);
+    if (remaining > 0) {
+      top.add(
+        _ExpenseCategoryShare(
+          id: 'other_grouped',
+          name: context.l10n.expenseCategoryOther,
+          amount: remaining,
+          percent: remainingPercent,
+          color: const Color(0xFFFF6B93),
+        ),
+      );
+    }
+    return top;
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final total = shares.fold<double>(0, (sum, share) => sum + share.amount);
+    final visible = _visibleShares();
+    final total = widget.shares.fold<double>(
+      0,
+      (sum, share) => sum + share.amount,
+    );
+    final canExpand = widget.shares.length > _collapsedLimit + 1;
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
       decoration: BoxDecoration(
@@ -1112,18 +1135,18 @@ class _CategoryShareCard extends StatelessWidget {
               ),
               const Spacer(),
               _ShareModeSwitch(
-                isExpenseMode: isExpenseMode,
-                onChanged: onModeChanged,
+                isExpenseMode: widget.isExpenseMode,
+                onChanged: widget.onModeChanged,
               ),
             ],
           ),
           const SizedBox(height: 18),
-          if (shares.isEmpty)
+          if (visible.isEmpty)
             SizedBox(
               height: 134,
               child: Center(
                 child: Text(
-                  isExpenseMode ? '本月暂无支出' : '本月暂无收入',
+                  widget.isExpenseMode ? '本月暂无支出' : '本月暂无收入',
                   style: TextStyle(
                     color: AppColors.muted.withValues(alpha: 0.78),
                     fontSize: 13,
@@ -1134,18 +1157,19 @@ class _CategoryShareCard extends StatelessWidget {
             )
           else
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 SizedBox(
                   width: 126,
                   height: 126,
                   child: CustomPaint(
-                    painter: _CategoryDonutPainter(shares),
+                    painter: _CategoryDonutPainter(visible),
                     child: Center(
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            '共 ${shares.length} 类',
+                            '共 ${widget.shares.length} 类',
                             style: TextStyle(
                               color: AppColors.muted.withValues(alpha: 0.78),
                               fontSize: 12,
@@ -1170,7 +1194,7 @@ class _CategoryShareCard extends StatelessWidget {
                 Expanded(
                   child: Column(
                     children: [
-                      for (final share in shares)
+                      for (final share in visible)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 9),
                           child: Row(
@@ -1221,6 +1245,43 @@ class _CategoryShareCard extends StatelessWidget {
                                 ),
                               ),
                             ],
+                          ),
+                        ),
+                      if (canExpand)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: GestureDetector(
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              setState(() => _expanded = !_expanded);
+                            },
+                            behavior: HitTestBehavior.opaque,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 4),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    _expanded
+                                        ? '收起'
+                                        : '展开全部 ${widget.shares.length} 类',
+                                    style: TextStyle(
+                                      color: AppColors.accent,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 2),
+                                  Icon(
+                                    _expanded
+                                        ? Icons.expand_less_rounded
+                                        : Icons.expand_more_rounded,
+                                    size: 16,
+                                    color: AppColors.accent,
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
                         ),
                     ],
