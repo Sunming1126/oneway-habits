@@ -195,10 +195,66 @@ class _MainShellState extends State<MainShell>
 
   static const _maxRecordSeconds = 60;
 
+  Future<bool> _hasVoiceNetwork() async {
+    try {
+      final addresses = await InternetAddress.lookup(
+        'dashscope.aliyuncs.com',
+      ).timeout(const Duration(milliseconds: 1800));
+      return addresses.any((address) => address.rawAddress.isNotEmpty);
+    } on SocketException {
+      return false;
+    } on TimeoutException {
+      return true;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  bool _looksLikeNetworkError(Object error) {
+    final text = error.toString().toLowerCase();
+    return text.contains('socketexception') ||
+        text.contains('failed host lookup') ||
+        text.contains('network is unreachable') ||
+        text.contains('network unreachable') ||
+        text.contains('connection refused') ||
+        text.contains('connection failed') ||
+        text.contains('connection closed') ||
+        text.contains('websocket');
+  }
+
+  void _showVoiceProblemToast({
+    required String message,
+    IconData icon = Icons.error_outline_rounded,
+    Duration duration = const Duration(milliseconds: 2200),
+  }) {
+    if (!mounted) return;
+    showAppToast(context, message: message, icon: icon, duration: duration);
+  }
+
+  void _showVoiceNoNetworkToast() {
+    _showVoiceProblemToast(
+      message: context.l10n.voiceNoNetwork,
+      icon: Icons.wifi_off_rounded,
+    );
+  }
+
+  void _showRecognitionFailedToast() {
+    _showVoiceProblemToast(
+      message: context.l10n.recognitionFailed,
+      icon: Icons.error_outline_rounded,
+    );
+  }
+
   Future<void> _startRecording() async {
     final status = QuotaService.instance.status;
     if (!status.canRecord) {
       _showQuotaPaywall();
+      return;
+    }
+
+    if (!await _hasVoiceNetwork()) {
+      HapticFeedback.lightImpact();
+      if (mounted) _showVoiceNoNetworkToast();
       return;
     }
 
@@ -217,15 +273,18 @@ class _MainShellState extends State<MainShell>
       _recError = null;
     });
     _recordingStartupTimer?.cancel();
-    _recordingStartupTimer = Timer(const Duration(seconds: 12), () {
+    _recordingStartupTimer = Timer(const Duration(seconds: 12), () async {
       if (!mounted || token != _recordingToken || !_startingRecording) return;
       debugPrint('[Voice] STT startup timed out.');
       _cancelRequested = true;
       _startingRecording = false;
       _resetRecording();
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(context.l10n.recognitionFailed)));
+      if (!mounted) return;
+      if (await _hasVoiceNetwork()) {
+        if (mounted) _showRecognitionFailedToast();
+      } else if (mounted) {
+        _showVoiceNoNetworkToast();
+      }
     });
 
     final locale = LocaleService.instance.localeCode;
@@ -295,9 +354,14 @@ class _MainShellState extends State<MainShell>
       if (!mounted) return;
       _resetRecording();
       if (!wasCancelled) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(context.l10n.recognitionFailed)));
+        final isNetworkError =
+            _looksLikeNetworkError(e) || !await _hasVoiceNetwork();
+        if (!mounted) return;
+        if (isNetworkError) {
+          _showVoiceNoNetworkToast();
+        } else {
+          _showRecognitionFailedToast();
+        }
       }
     }
   }
@@ -503,16 +567,11 @@ class _MainShellState extends State<MainShell>
       // 离线弱网无感平滑降级（KISS / 离线优先最佳实践）
       if (mounted) {
         final l10n = AppLocalizations.of(context);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(l10n.networkWeakManual),
-            duration: const Duration(seconds: 2),
-            behavior: SnackBarBehavior.floating,
-            margin: const EdgeInsets.fromLTRB(16, 0, 16, 92),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
+        showAppToast(
+          context,
+          message: l10n.networkWeakManual,
+          icon: Icons.wifi_off_rounded,
+          duration: const Duration(milliseconds: 2200),
         );
 
         final userId = SessionService.instance.currentUserId;
@@ -771,8 +830,8 @@ class _MainShellState extends State<MainShell>
         ? _recError!
         : (_recText.isEmpty || _recText == '[processing]')
         ? (_isCancelZone
-            ? context.l10n.voiceCancelHint
-            : context.l10n.voiceListeningHint)
+              ? context.l10n.voiceCancelHint
+              : context.l10n.voiceListeningHint)
         : _recText;
 
     return Scaffold(
@@ -2483,11 +2542,7 @@ class _JournalMenuOption extends StatelessWidget {
             SizedBox(
               width: 22,
               child: selected
-                  ? Icon(
-                      Icons.check_rounded,
-                      color: AppColors.accent,
-                      size: 20,
-                    )
+                  ? Icon(Icons.check_rounded, color: AppColors.accent, size: 20)
                   : Icon(
                       icon,
                       color: AppColors.fg.withValues(alpha: 0.78),
@@ -3405,6 +3460,7 @@ class _JournalDetailSheetState extends State<_JournalDetailSheet> {
   }
 
   Future<void> _addImage(ImageSource source) async {
+    final l10n = context.l10n;
     try {
       final picked = await _imagePicker.pickImage(
         source: source,
@@ -3423,19 +3479,18 @@ class _JournalDetailSheetState extends State<_JournalDetailSheet> {
         type: 'image',
         path: p.join('journal_media', fileName),
         label: source == ImageSource.camera
-            ? context.l10n.cameraLabel
-            : context.l10n.photoLabel,
+            ? l10n.cameraLabel
+            : l10n.photoLabel,
         createdAt: now,
       );
       await _persist(
-        _journal.copyWith(
-          attachments: [..._journal.attachments, attachment],
-        ),
+        _journal.copyWith(attachments: [..._journal.attachments, attachment]),
       );
-      if (mounted) showAppToast(context, message: context.l10n.photoAdded);
+      if (!mounted) return;
+      showAppToast(context, message: l10n.photoAdded);
     } catch (e) {
       if (!mounted) return;
-      _showMessage(context.l10n.photoAddFailed);
+      _showMessage(l10n.photoAddFailed);
     }
   }
 
@@ -3450,8 +3505,9 @@ class _JournalDetailSheetState extends State<_JournalDetailSheet> {
     }
     await _persist(
       _journal.copyWith(
-        attachments:
-            _journal.attachments.where((a) => a.id != attachment.id).toList(),
+        attachments: _journal.attachments
+            .where((a) => a.id != attachment.id)
+            .toList(),
       ),
     );
     if (mounted) {
@@ -3517,11 +3573,10 @@ class _JournalDetailSheetState extends State<_JournalDetailSheet> {
         createdAt: now,
       );
       await _persist(
-        _journal.copyWith(
-          attachments: [..._journal.attachments, attachment],
-        ),
+        _journal.copyWith(attachments: [..._journal.attachments, attachment]),
       );
-      if (mounted) showAppToast(context, message: context.l10n.recordingAdded);
+      if (!mounted) return;
+      showAppToast(context, message: context.l10n.recordingAdded);
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -3533,18 +3588,17 @@ class _JournalDetailSheetState extends State<_JournalDetailSheet> {
   }
 
   Future<void> _saveImageToPhotos(JournalAttachment image) async {
+    final l10n = context.l10n;
     try {
       final ok = await _journalMediaChannel.invokeMethod<bool>(
         'saveImageToPhotos',
         {'path': image.path},
       );
-      _showMessage(
-        ok == true
-            ? context.l10n.imageSavedToPhotos
-            : context.l10n.savePhotoFailed,
-      );
+      if (!mounted) return;
+      _showMessage(ok == true ? l10n.imageSavedToPhotos : l10n.savePhotoFailed);
     } catch (e) {
-      _showMessage('${context.l10n.savePhotoFailed}: $e');
+      if (!mounted) return;
+      _showMessage('${l10n.savePhotoFailed}: $e');
     }
   }
 
@@ -3572,6 +3626,7 @@ class _JournalDetailSheetState extends State<_JournalDetailSheet> {
       }
       if (mounted) setState(() => _playingAudioId = audio.id);
     } catch (e) {
+      if (!mounted) return;
       _showMessage('${context.l10n.playFailedWith}: $e');
     }
   }
@@ -3714,21 +3769,21 @@ class _JournalDetailSheetState extends State<_JournalDetailSheet> {
                                 child: GestureDetector(
                                   onTap: () => setState(() => _tab = index),
                                   child: AnimatedContainer(
-                                    duration:
-                                        const Duration(milliseconds: 160),
+                                    duration: const Duration(milliseconds: 160),
                                     margin: EdgeInsets.only(
-                                      right:
-                                          index == tabs.length - 1 ? 0 : 6,
+                                      right: index == tabs.length - 1 ? 0 : 6,
                                     ),
                                     padding: const EdgeInsets.symmetric(
                                       vertical: 9,
                                     ),
                                     decoration: BoxDecoration(
                                       color: selected
-                                          ? AppColors.accent
-                                                .withValues(alpha: 0.12)
-                                          : Colors.white
-                                                .withValues(alpha: 0.45),
+                                          ? AppColors.accent.withValues(
+                                              alpha: 0.12,
+                                            )
+                                          : Colors.white.withValues(
+                                              alpha: 0.45,
+                                            ),
                                       borderRadius: BorderRadius.circular(12),
                                     ),
                                     alignment: Alignment.center,
@@ -4413,10 +4468,18 @@ class _JournalDateTabContentState extends State<_JournalDateTabContent>
 
   String _monthLabel(DateTime d, AppLocalizations l10n) {
     final monthNames = [
-      l10n.monthJanuary, l10n.monthFebruary, l10n.monthMarch,
-      l10n.monthApril, l10n.monthMay, l10n.monthJune,
-      l10n.monthJuly, l10n.monthAugust, l10n.monthSeptember,
-      l10n.monthOctober, l10n.monthNovember, l10n.monthDecember,
+      l10n.monthJanuary,
+      l10n.monthFebruary,
+      l10n.monthMarch,
+      l10n.monthApril,
+      l10n.monthMay,
+      l10n.monthJune,
+      l10n.monthJuly,
+      l10n.monthAugust,
+      l10n.monthSeptember,
+      l10n.monthOctober,
+      l10n.monthNovember,
+      l10n.monthDecember,
     ];
     final m = monthNames[d.month - 1];
     return l10n.yearMonthFormat(m, '${d.year}');

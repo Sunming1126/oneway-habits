@@ -1098,6 +1098,12 @@ abstract class AppLocalizations {
   /// **'Recognition failed.\nTap to dismiss.'**
   String get recognitionFailed;
 
+  /// No description provided for @voiceNoNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'No network connection. Please connect to the internet.'**
+  String get voiceNoNetwork;
+
   /// No description provided for @weekMon.
   ///
   /// In en, this message translates to:

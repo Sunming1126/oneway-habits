@@ -166,6 +166,7 @@
   "keepHolding": "Keep holding, speak now…",
   "noSpeechDetected": "No speech detected.\nTap to dismiss.",
   "recognitionFailed": "Recognition failed.\nTap to dismiss.",
+  "voiceNoNetwork": "No network connection. Please connect to the internet.",
   "weekMon": "Mon",
   "weekTue": "Tue",
   "weekWed": "Wed",

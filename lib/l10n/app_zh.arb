@@ -166,6 +166,7 @@
   "keepHolding": "继续按住说话…",
   "noSpeechDetected": "未检测到语音\n点击关闭",
   "recognitionFailed": "识别失败\n点击关闭",
+  "voiceNoNetwork": "没有网络连接，请连接网络",
   "weekMon": "一",
   "weekTue": "二",
   "weekWed": "三",

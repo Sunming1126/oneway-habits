@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../core/constants/app_colors.dart';
@@ -8,7 +9,7 @@ import '../../core/locale/task_format.dart';
 import '../../data/models/task_model.dart';
 import '../../data/models/group_model.dart';
 import '../../data/services/stt_service.dart';
-import 'glass_container.dart';
+import 'app_toast.dart';
 import 'sheet_surface.dart';
 
 class AddTaskSheet extends StatefulWidget {
@@ -47,6 +48,43 @@ class _AddTaskSheetState extends State<AddTaskSheet>
   StreamSubscription<String>? _textSub;
   StreamSubscription<double>? _ampSub;
 
+  Future<bool> _hasVoiceNetwork() async {
+    try {
+      final addresses = await InternetAddress.lookup(
+        'dashscope.aliyuncs.com',
+      ).timeout(const Duration(milliseconds: 1800));
+      return addresses.any((address) => address.rawAddress.isNotEmpty);
+    } on SocketException {
+      return false;
+    } on TimeoutException {
+      return true;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  bool _looksLikeNetworkError(Object error) {
+    final text = error.toString().toLowerCase();
+    return text.contains('socketexception') ||
+        text.contains('failed host lookup') ||
+        text.contains('network is unreachable') ||
+        text.contains('network unreachable') ||
+        text.contains('connection refused') ||
+        text.contains('connection failed') ||
+        text.contains('connection closed') ||
+        text.contains('websocket');
+  }
+
+  void _showVoiceToast(String message, {required IconData icon}) {
+    if (!mounted) return;
+    showAppToast(
+      context,
+      message: message,
+      icon: icon,
+      duration: const Duration(milliseconds: 2200),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -70,6 +108,17 @@ class _AddTaskSheetState extends State<AddTaskSheet>
   }
 
   Future<void> _startVoice() async {
+    if (!await _hasVoiceNetwork()) {
+      HapticFeedback.lightImpact();
+      if (mounted) {
+        _showVoiceToast(
+          context.l10n.voiceNoNetwork,
+          icon: Icons.wifi_off_rounded,
+        );
+      }
+      return;
+    }
+
     HapticFeedback.mediumImpact();
     setState(() {
       _isListening = false;
@@ -111,9 +160,17 @@ class _AddTaskSheetState extends State<AddTaskSheet>
         _isListening = false;
         _isProcessing = false;
       });
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(context.l10n.recognitionFailed)));
+      final isNetworkError =
+          _looksLikeNetworkError(e) || !await _hasVoiceNetwork();
+      if (!mounted) return;
+      _showVoiceToast(
+        isNetworkError
+            ? context.l10n.voiceNoNetwork
+            : context.l10n.recognitionFailed,
+        icon: isNetworkError
+            ? Icons.wifi_off_rounded
+            : Icons.error_outline_rounded,
+      );
     }
   }
 
@@ -145,9 +202,17 @@ class _AddTaskSheetState extends State<AddTaskSheet>
           _isListening = false;
           _isProcessing = false;
         });
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(context.l10n.recognitionFailed)));
+        final isNetworkError =
+            _looksLikeNetworkError(e) || !await _hasVoiceNetwork();
+        if (!mounted) return;
+        _showVoiceToast(
+          isNetworkError
+              ? context.l10n.voiceNoNetwork
+              : context.l10n.recognitionFailed,
+          icon: isNetworkError
+              ? Icons.wifi_off_rounded
+              : Icons.error_outline_rounded,
+        );
       }
     }
   }
@@ -169,6 +234,7 @@ class _AddTaskSheetState extends State<AddTaskSheet>
       lastDate: now.add(const Duration(days: 365)),
     );
     if (picked != null) {
+      if (!mounted) return;
       final time = await showTimePicker(
         context: context,
         initialTime: TimeOfDay.now(),

@@ -557,6 +557,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get recognitionFailed => '识别失败\n点击关闭';
 
   @override
+  String get voiceNoNetwork => '没有网络连接，请连接网络';
+
+  @override
   String get weekMon => '一';
 
   @override

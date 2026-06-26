@@ -565,6 +565,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get recognitionFailed => 'Recognition failed.\nTap to dismiss.';
 
   @override
+  String get voiceNoNetwork =>
+      'No network connection. Please connect to the internet.';
+
+  @override
   String get weekMon => 'Mon';
 
   @override

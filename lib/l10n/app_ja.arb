@@ -166,6 +166,7 @@
   "keepHolding": "長押ししたまま話してください…",
   "noSpeechDetected": "音声が検出されませんでした。\nタップして閉じる",
   "recognitionFailed": "認識に失敗しました。\nタップして閉じる",
+  "voiceNoNetwork": "ネットワークに接続されていません。接続してください。",
   "weekMon": "月",
   "weekTue": "火",
   "weekWed": "水",

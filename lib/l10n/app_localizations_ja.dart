@@ -558,6 +558,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get recognitionFailed => '認識に失敗しました。\nタップして閉じる';
 
   @override
+  String get voiceNoNetwork => 'ネットワークに接続されていません。接続してください。';
+
+  @override
   String get weekMon => '月';
 
   @override

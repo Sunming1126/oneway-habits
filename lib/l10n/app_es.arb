@@ -166,6 +166,7 @@
   "keepHolding": "Sigue presionando, habla ahora…",
   "noSpeechDetected": "No se detectó voz.\nToca para cerrar.",
   "recognitionFailed": "Error de reconocimiento.\nToca para cerrar.",
+  "voiceNoNetwork": "Sin conexión de red. Conéctate a internet.",
   "weekMon": "Lun",
   "weekTue": "Mar",
   "weekWed": "Mié",

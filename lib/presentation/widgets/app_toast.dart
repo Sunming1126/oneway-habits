@@ -116,7 +116,7 @@ class _AppToastOverlayState extends State<_AppToastOverlay>
                       child: Container(
                         constraints: const BoxConstraints(
                           minHeight: 42,
-                          maxWidth: 280,
+                          maxWidth: 320,
                         ),
                         padding: const EdgeInsets.symmetric(
                           horizontal: 14,
@@ -163,7 +163,7 @@ class _AppToastOverlayState extends State<_AppToastOverlay>
                             Flexible(
                               child: Text(
                                 widget.message,
-                                maxLines: 1,
+                                maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   color: AppColors.fg,

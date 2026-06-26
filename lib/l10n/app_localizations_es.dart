@@ -569,6 +569,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get recognitionFailed => 'Error de reconocimiento.\nToca para cerrar.';
 
   @override
+  String get voiceNoNetwork => 'Sin conexión de red. Conéctate a internet.';
+
+  @override
   String get weekMon => 'Lun';
 
   @override
