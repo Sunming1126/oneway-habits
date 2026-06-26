@@ -927,4 +927,342 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get journalTitle => 'Daily Journal';
+
+  @override
+  String get moodPickerTitle => 'How are you feeling?';
+
+  @override
+  String get moodHappy => 'Happy';
+
+  @override
+  String get moodExcited => 'Excited';
+
+  @override
+  String get moodGrateful => 'Grateful';
+
+  @override
+  String get moodCalm => 'Calm';
+
+  @override
+  String get moodMeh => 'Meh';
+
+  @override
+  String get moodTired => 'Tired';
+
+  @override
+  String get moodAnxious => 'Anxious';
+
+  @override
+  String get moodSad => 'Sad';
+
+  @override
+  String get addMood => 'Add mood';
+
+  @override
+  String get journalDetailTitle => 'Note Detail';
+
+  @override
+  String get detailTabText => 'Text & Photos';
+
+  @override
+  String get detailTabAudio => 'Audio';
+
+  @override
+  String get detailTabMood => 'Mood';
+
+  @override
+  String get writeSomething => 'Write something...';
+
+  @override
+  String get cameraLabel => 'Camera';
+
+  @override
+  String get selectPhoto => 'Choose Photo';
+
+  @override
+  String get stopRecording => 'Stop';
+
+  @override
+  String get addRecording => 'Record';
+
+  @override
+  String get noAudioYet => 'No audio yet';
+
+  @override
+  String get noPhotoYet => 'No photos yet';
+
+  @override
+  String get saveContentBtn => 'Save Text';
+
+  @override
+  String get savingContent => 'Saving';
+
+  @override
+  String get contentNotEmpty => 'Content cannot be empty';
+
+  @override
+  String get contentSaved => 'Text saved';
+
+  @override
+  String get moodUpdated => 'Mood updated';
+
+  @override
+  String get saveFailedWith => 'Save failed';
+
+  @override
+  String get photoLabel => 'Photo';
+
+  @override
+  String get recordingLabel => 'Recording';
+
+  @override
+  String get photoAdded => 'Photo added';
+
+  @override
+  String get photoAddFailed => 'Failed to add photo, please try again';
+
+  @override
+  String get photoDeleted => 'Photo deleted';
+
+  @override
+  String get recordingAdded => 'Recording added';
+
+  @override
+  String get recordingDeleted => 'Recording deleted';
+
+  @override
+  String get recordStartFailed => 'Failed to start recording, please try again';
+
+  @override
+  String get recordingSaveFailed =>
+      'Failed to save recording, please try again';
+
+  @override
+  String get micPermissionRequired =>
+      'Microphone permission required to record';
+
+  @override
+  String get imageSavedToPhotos => 'Saved to Photos';
+
+  @override
+  String get savePhotoFailed => 'Save failed';
+
+  @override
+  String get playFailedWith => 'Playback failed';
+
+  @override
+  String get imageViewerLabel => 'View image';
+
+  @override
+  String get voiceInputSemantic => 'Voice input';
+
+  @override
+  String get searchHint => 'Search';
+
+  @override
+  String get filterSearch => 'Search';
+
+  @override
+  String get filterContentTitle => 'Filter by content';
+
+  @override
+  String get filterByMood => 'By mood';
+
+  @override
+  String get filterByImage => 'With photos';
+
+  @override
+  String get filterByAudio => 'With audio';
+
+  @override
+  String get editAction => 'Edit';
+
+  @override
+  String get noteRecordSaveFailedRetry => 'Save failed, please try again';
+
+  @override
+  String get voiceProcessingFinal => 'Processing final result...';
+
+  @override
+  String get voiceCancelHint => 'Release to cancel';
+
+  @override
+  String get voiceListeningHint => 'Listening, release to finish';
+
+  @override
+  String get voiceError => 'Recognition failed';
+
+  @override
+  String get voiceCancelled => 'Cancelled';
+
+  @override
+  String get voiceHearing => 'Listening';
+
+  @override
+  String get voiceMoveBack => 'Slide back to continue';
+
+  @override
+  String voiceRemainingSec(Object sec) {
+    return '$sec sec remaining';
+  }
+
+  @override
+  String get voiceReleaseHint => 'Release to create';
+
+  @override
+  String get filterLabel => 'Filter';
+
+  @override
+  String get notesLabel => 'Notes';
+
+  @override
+  String get journalLabel => 'Journal';
+
+  @override
+  String get activityLabel => 'Activity';
+
+  @override
+  String get todayLabel => 'Today';
+
+  @override
+  String get yesterdayLabel => 'Yesterday';
+
+  @override
+  String journalCount(num count) {
+    return '$count entries';
+  }
+
+  @override
+  String imageCountLabel(Object count) {
+    return '$count photos';
+  }
+
+  @override
+  String audioCountLabel(Object count) {
+    return '$count recordings';
+  }
+
+  @override
+  String get monthJanuary => 'January';
+
+  @override
+  String get monthFebruary => 'February';
+
+  @override
+  String get monthMarch => 'March';
+
+  @override
+  String get monthApril => 'April';
+
+  @override
+  String get monthMay => 'May';
+
+  @override
+  String get monthJune => 'June';
+
+  @override
+  String get monthJuly => 'July';
+
+  @override
+  String get monthAugust => 'August';
+
+  @override
+  String get monthSeptember => 'September';
+
+  @override
+  String get monthOctober => 'October';
+
+  @override
+  String get monthNovember => 'November';
+
+  @override
+  String get monthDecember => 'December';
+
+  @override
+  String yearMonthFormat(Object month, Object year) {
+    return '$month $year';
+  }
+
+  @override
+  String get noNotesToday => 'No notes today';
+
+  @override
+  String noNotesForDate(Object date) {
+    return 'No notes for $date';
+  }
+
+  @override
+  String get noNotesRecorded => 'No notes were recorded on this day';
+
+  @override
+  String monthDayFormat(Object day, Object month) {
+    return '$month/$day';
+  }
+
+  @override
+  String yearMonthDayFormat(Object day, Object month, Object year) {
+    return '$month/$day/$year';
+  }
+
+  @override
+  String get calendarLabel => 'Calendar';
+
+  @override
+  String heatmapExpense(Object month) {
+    return 'Spending Heat · $month';
+  }
+
+  @override
+  String get heatmapLow => 'Low';
+
+  @override
+  String get heatmapHigh => 'High';
+
+  @override
+  String dayExpenseFormat(Object day) {
+    return 'Day $day';
+  }
+
+  @override
+  String transactionCount(Object cats, Object count) {
+    return '$count txn$cats';
+  }
+
+  @override
+  String get categoryShareTitle => 'Category Share';
+
+  @override
+  String get noExpenseThisMonth => 'No expenses this month';
+
+  @override
+  String get noIncomeThisMonth => 'No income this month';
+
+  @override
+  String totalCategories(Object count) {
+    return '$count categories';
+  }
+
+  @override
+  String get collapseLabel => 'Collapse';
+
+  @override
+  String expandAllCategories(Object count) {
+    return 'Show all $count categories';
+  }
+
+  @override
+  String get expenseLabel => 'Expense';
+
+  @override
+  String get incomeLabel => 'Income';
+
+  @override
+  String incomeTotalFormat(Object amount) {
+    return ' · Income ¥$amount';
+  }
+
+  @override
+  String expenseTotalFormat(Object amount, Object income) {
+    return 'Expense ¥$amount$income';
+  }
 }

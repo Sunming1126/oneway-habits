@@ -1751,6 +1751,618 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Daily Journal'**
   String get journalTitle;
+
+  /// No description provided for @moodPickerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'How are you feeling?'**
+  String get moodPickerTitle;
+
+  /// No description provided for @moodHappy.
+  ///
+  /// In en, this message translates to:
+  /// **'Happy'**
+  String get moodHappy;
+
+  /// No description provided for @moodExcited.
+  ///
+  /// In en, this message translates to:
+  /// **'Excited'**
+  String get moodExcited;
+
+  /// No description provided for @moodGrateful.
+  ///
+  /// In en, this message translates to:
+  /// **'Grateful'**
+  String get moodGrateful;
+
+  /// No description provided for @moodCalm.
+  ///
+  /// In en, this message translates to:
+  /// **'Calm'**
+  String get moodCalm;
+
+  /// No description provided for @moodMeh.
+  ///
+  /// In en, this message translates to:
+  /// **'Meh'**
+  String get moodMeh;
+
+  /// No description provided for @moodTired.
+  ///
+  /// In en, this message translates to:
+  /// **'Tired'**
+  String get moodTired;
+
+  /// No description provided for @moodAnxious.
+  ///
+  /// In en, this message translates to:
+  /// **'Anxious'**
+  String get moodAnxious;
+
+  /// No description provided for @moodSad.
+  ///
+  /// In en, this message translates to:
+  /// **'Sad'**
+  String get moodSad;
+
+  /// No description provided for @addMood.
+  ///
+  /// In en, this message translates to:
+  /// **'Add mood'**
+  String get addMood;
+
+  /// No description provided for @journalDetailTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Note Detail'**
+  String get journalDetailTitle;
+
+  /// No description provided for @detailTabText.
+  ///
+  /// In en, this message translates to:
+  /// **'Text & Photos'**
+  String get detailTabText;
+
+  /// No description provided for @detailTabAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio'**
+  String get detailTabAudio;
+
+  /// No description provided for @detailTabMood.
+  ///
+  /// In en, this message translates to:
+  /// **'Mood'**
+  String get detailTabMood;
+
+  /// No description provided for @writeSomething.
+  ///
+  /// In en, this message translates to:
+  /// **'Write something...'**
+  String get writeSomething;
+
+  /// No description provided for @cameraLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera'**
+  String get cameraLabel;
+
+  /// No description provided for @selectPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose Photo'**
+  String get selectPhoto;
+
+  /// No description provided for @stopRecording.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get stopRecording;
+
+  /// No description provided for @addRecording.
+  ///
+  /// In en, this message translates to:
+  /// **'Record'**
+  String get addRecording;
+
+  /// No description provided for @noAudioYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No audio yet'**
+  String get noAudioYet;
+
+  /// No description provided for @noPhotoYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No photos yet'**
+  String get noPhotoYet;
+
+  /// No description provided for @saveContentBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Text'**
+  String get saveContentBtn;
+
+  /// No description provided for @savingContent.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving'**
+  String get savingContent;
+
+  /// No description provided for @contentNotEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Content cannot be empty'**
+  String get contentNotEmpty;
+
+  /// No description provided for @contentSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Text saved'**
+  String get contentSaved;
+
+  /// No description provided for @moodUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Mood updated'**
+  String get moodUpdated;
+
+  /// No description provided for @saveFailedWith.
+  ///
+  /// In en, this message translates to:
+  /// **'Save failed'**
+  String get saveFailedWith;
+
+  /// No description provided for @photoLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo'**
+  String get photoLabel;
+
+  /// No description provided for @recordingLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording'**
+  String get recordingLabel;
+
+  /// No description provided for @photoAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo added'**
+  String get photoAdded;
+
+  /// No description provided for @photoAddFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to add photo, please try again'**
+  String get photoAddFailed;
+
+  /// No description provided for @photoDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo deleted'**
+  String get photoDeleted;
+
+  /// No description provided for @recordingAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording added'**
+  String get recordingAdded;
+
+  /// No description provided for @recordingDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording deleted'**
+  String get recordingDeleted;
+
+  /// No description provided for @recordStartFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to start recording, please try again'**
+  String get recordStartFailed;
+
+  /// No description provided for @recordingSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to save recording, please try again'**
+  String get recordingSaveFailed;
+
+  /// No description provided for @micPermissionRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Microphone permission required to record'**
+  String get micPermissionRequired;
+
+  /// No description provided for @imageSavedToPhotos.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved to Photos'**
+  String get imageSavedToPhotos;
+
+  /// No description provided for @savePhotoFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Save failed'**
+  String get savePhotoFailed;
+
+  /// No description provided for @playFailedWith.
+  ///
+  /// In en, this message translates to:
+  /// **'Playback failed'**
+  String get playFailedWith;
+
+  /// No description provided for @imageViewerLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'View image'**
+  String get imageViewerLabel;
+
+  /// No description provided for @voiceInputSemantic.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice input'**
+  String get voiceInputSemantic;
+
+  /// No description provided for @searchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get searchHint;
+
+  /// No description provided for @filterSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get filterSearch;
+
+  /// No description provided for @filterContentTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter by content'**
+  String get filterContentTitle;
+
+  /// No description provided for @filterByMood.
+  ///
+  /// In en, this message translates to:
+  /// **'By mood'**
+  String get filterByMood;
+
+  /// No description provided for @filterByImage.
+  ///
+  /// In en, this message translates to:
+  /// **'With photos'**
+  String get filterByImage;
+
+  /// No description provided for @filterByAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'With audio'**
+  String get filterByAudio;
+
+  /// No description provided for @editAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get editAction;
+
+  /// No description provided for @noteRecordSaveFailedRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Save failed, please try again'**
+  String get noteRecordSaveFailedRetry;
+
+  /// No description provided for @voiceProcessingFinal.
+  ///
+  /// In en, this message translates to:
+  /// **'Processing final result...'**
+  String get voiceProcessingFinal;
+
+  /// No description provided for @voiceCancelHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Release to cancel'**
+  String get voiceCancelHint;
+
+  /// No description provided for @voiceListeningHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Listening, release to finish'**
+  String get voiceListeningHint;
+
+  /// No description provided for @voiceError.
+  ///
+  /// In en, this message translates to:
+  /// **'Recognition failed'**
+  String get voiceError;
+
+  /// No description provided for @voiceCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get voiceCancelled;
+
+  /// No description provided for @voiceHearing.
+  ///
+  /// In en, this message translates to:
+  /// **'Listening'**
+  String get voiceHearing;
+
+  /// No description provided for @voiceMoveBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Slide back to continue'**
+  String get voiceMoveBack;
+
+  /// No description provided for @voiceRemainingSec.
+  ///
+  /// In en, this message translates to:
+  /// **'{sec} sec remaining'**
+  String voiceRemainingSec(Object sec);
+
+  /// No description provided for @voiceReleaseHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Release to create'**
+  String get voiceReleaseHint;
+
+  /// No description provided for @filterLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter'**
+  String get filterLabel;
+
+  /// No description provided for @notesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes'**
+  String get notesLabel;
+
+  /// No description provided for @journalLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Journal'**
+  String get journalLabel;
+
+  /// No description provided for @activityLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Activity'**
+  String get activityLabel;
+
+  /// No description provided for @todayLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get todayLabel;
+
+  /// No description provided for @yesterdayLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Yesterday'**
+  String get yesterdayLabel;
+
+  /// No description provided for @journalCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} entries'**
+  String journalCount(num count);
+
+  /// No description provided for @imageCountLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} photos'**
+  String imageCountLabel(Object count);
+
+  /// No description provided for @audioCountLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} recordings'**
+  String audioCountLabel(Object count);
+
+  /// No description provided for @monthJanuary.
+  ///
+  /// In en, this message translates to:
+  /// **'January'**
+  String get monthJanuary;
+
+  /// No description provided for @monthFebruary.
+  ///
+  /// In en, this message translates to:
+  /// **'February'**
+  String get monthFebruary;
+
+  /// No description provided for @monthMarch.
+  ///
+  /// In en, this message translates to:
+  /// **'March'**
+  String get monthMarch;
+
+  /// No description provided for @monthApril.
+  ///
+  /// In en, this message translates to:
+  /// **'April'**
+  String get monthApril;
+
+  /// No description provided for @monthMay.
+  ///
+  /// In en, this message translates to:
+  /// **'May'**
+  String get monthMay;
+
+  /// No description provided for @monthJune.
+  ///
+  /// In en, this message translates to:
+  /// **'June'**
+  String get monthJune;
+
+  /// No description provided for @monthJuly.
+  ///
+  /// In en, this message translates to:
+  /// **'July'**
+  String get monthJuly;
+
+  /// No description provided for @monthAugust.
+  ///
+  /// In en, this message translates to:
+  /// **'August'**
+  String get monthAugust;
+
+  /// No description provided for @monthSeptember.
+  ///
+  /// In en, this message translates to:
+  /// **'September'**
+  String get monthSeptember;
+
+  /// No description provided for @monthOctober.
+  ///
+  /// In en, this message translates to:
+  /// **'October'**
+  String get monthOctober;
+
+  /// No description provided for @monthNovember.
+  ///
+  /// In en, this message translates to:
+  /// **'November'**
+  String get monthNovember;
+
+  /// No description provided for @monthDecember.
+  ///
+  /// In en, this message translates to:
+  /// **'December'**
+  String get monthDecember;
+
+  /// No description provided for @yearMonthFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'{month} {year}'**
+  String yearMonthFormat(Object month, Object year);
+
+  /// No description provided for @noNotesToday.
+  ///
+  /// In en, this message translates to:
+  /// **'No notes today'**
+  String get noNotesToday;
+
+  /// No description provided for @noNotesForDate.
+  ///
+  /// In en, this message translates to:
+  /// **'No notes for {date}'**
+  String noNotesForDate(Object date);
+
+  /// No description provided for @noNotesRecorded.
+  ///
+  /// In en, this message translates to:
+  /// **'No notes were recorded on this day'**
+  String get noNotesRecorded;
+
+  /// No description provided for @monthDayFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'{month}/{day}'**
+  String monthDayFormat(Object day, Object month);
+
+  /// No description provided for @yearMonthDayFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'{month}/{day}/{year}'**
+  String yearMonthDayFormat(Object day, Object month, Object year);
+
+  /// No description provided for @calendarLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Calendar'**
+  String get calendarLabel;
+
+  /// No description provided for @heatmapExpense.
+  ///
+  /// In en, this message translates to:
+  /// **'Spending Heat · {month}'**
+  String heatmapExpense(Object month);
+
+  /// No description provided for @heatmapLow.
+  ///
+  /// In en, this message translates to:
+  /// **'Low'**
+  String get heatmapLow;
+
+  /// No description provided for @heatmapHigh.
+  ///
+  /// In en, this message translates to:
+  /// **'High'**
+  String get heatmapHigh;
+
+  /// No description provided for @dayExpenseFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'Day {day}'**
+  String dayExpenseFormat(Object day);
+
+  /// No description provided for @transactionCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} txn{cats}'**
+  String transactionCount(Object cats, Object count);
+
+  /// No description provided for @categoryShareTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Category Share'**
+  String get categoryShareTitle;
+
+  /// No description provided for @noExpenseThisMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'No expenses this month'**
+  String get noExpenseThisMonth;
+
+  /// No description provided for @noIncomeThisMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'No income this month'**
+  String get noIncomeThisMonth;
+
+  /// No description provided for @totalCategories.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} categories'**
+  String totalCategories(Object count);
+
+  /// No description provided for @collapseLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Collapse'**
+  String get collapseLabel;
+
+  /// No description provided for @expandAllCategories.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all {count} categories'**
+  String expandAllCategories(Object count);
+
+  /// No description provided for @expenseLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Expense'**
+  String get expenseLabel;
+
+  /// No description provided for @incomeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Income'**
+  String get incomeLabel;
+
+  /// No description provided for @incomeTotalFormat.
+  ///
+  /// In en, this message translates to:
+  /// **' · Income ¥{amount}'**
+  String incomeTotalFormat(Object amount);
+
+  /// No description provided for @expenseTotalFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'Expense ¥{amount}{income}'**
+  String expenseTotalFormat(Object amount, Object income);
 }
 
 class _AppLocalizationsDelegate

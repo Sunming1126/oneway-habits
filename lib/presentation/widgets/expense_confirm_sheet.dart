@@ -119,10 +119,11 @@ class _ExpenseConfirmSheetState extends State<ExpenseConfirmSheet> {
   }
 
   String get _amountLabel {
-    final absAmount = _amount.abs();
     final prefix = _amount >= 0 ? '+' : '-';
-    final sym = _currency == 'CNY' ? '¥' : _currency;
-    return '$prefix$sym${absAmount.toStringAsFixed(2)}';
+    final v = _amount.abs();
+    if (v >= 10000) return '$prefix${(v / 10000).toStringAsFixed(1)}w';
+    if (v >= 1000) return '$prefix${(v / 1000).toStringAsFixed(1)}k';
+    return '$prefix${v.toStringAsFixed(v % 1 == 0 ? 0 : 1)}';
   }
 
   Future<void> _save({bool auto = false}) async {
@@ -529,7 +530,7 @@ class _ExpenseConfirmSheetState extends State<ExpenseConfirmSheet> {
           controller: ctrl,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           decoration: InputDecoration(
-            prefixText: _currency == 'CNY' ? '¥' : '\$',
+            prefixText: null,
             border: const OutlineInputBorder(),
           ),
         ),

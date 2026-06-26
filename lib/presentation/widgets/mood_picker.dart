@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 
 import '../../core/constants/app_colors.dart';
+import '../../core/locale/l10n_extension.dart';
+import '../../l10n/app_localizations.dart';
 
 /// 单个心情的定义：emoji + 底色（淡） + 墨色（深）。
 ///
@@ -31,6 +33,33 @@ const moodDefs = <String, MoodDef>{
 
 /// 心情顺序（积极 → 平静 → 低落）。
 const moodOrder = ['开心', '兴奋', '感恩', '平静', '一般', '疲惫', '焦虑', '难过'];
+
+/// 中文 mood id（DB 存储用）→ 当前 locale 的显示文本。
+///
+/// DB / LLM 输出统一用中文 key 做 id（避免数据迁移），UI 显示通过本函数转译。
+/// 未知 mood 原样返回，向后兼容。
+String moodLabelFor(AppLocalizations l10n, String moodKey) {
+  switch (moodKey) {
+    case '开心':
+      return l10n.moodHappy;
+    case '兴奋':
+      return l10n.moodExcited;
+    case '感恩':
+      return l10n.moodGrateful;
+    case '平静':
+      return l10n.moodCalm;
+    case '一般':
+      return l10n.moodMeh;
+    case '疲惫':
+      return l10n.moodTired;
+    case '焦虑':
+      return l10n.moodAnxious;
+    case '难过':
+      return l10n.moodSad;
+    default:
+      return moodKey;
+  }
+}
 
 /// 心情选择网格。新建、语音识别、详情页共用同一套 UI。
 ///
@@ -139,7 +168,7 @@ class _MoodCardState extends State<_MoodCard> {
               ),
               const SizedBox(height: 4),
               Text(
-                widget.mood,
+                moodLabelFor(context.l10n, widget.mood),
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight:
@@ -198,9 +227,9 @@ Future<String?> showMoodPickerSheet(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            '今天的心情',
-            style: TextStyle(
+          Text(
+            ctx.l10n.moodPickerTitle,
+            style: const TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w800,
               color: AppColors.fg,

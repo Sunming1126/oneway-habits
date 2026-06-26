@@ -622,7 +622,7 @@ class _MainShellState extends State<MainShell>
         .catchError((e) {
           debugPrint('[Manual] error saving journal: $e');
           if (mounted) {
-            setState(() => _recError = '保存失败，请稍后重试');
+            setState(() => _recError = context.l10n.noteRecordSaveFailedRetry);
           }
         });
   }
@@ -766,11 +766,13 @@ class _MainShellState extends State<MainShell>
     final bottom = MediaQuery.of(context).padding.bottom;
     final finalText = _finalRecText.trim();
     final text = isFinalizing
-        ? (finalText.isEmpty ? '正在整理最终识别结果...' : finalText)
+        ? (finalText.isEmpty ? context.l10n.voiceProcessingFinal : finalText)
         : _recError != null
         ? _recError!
         : (_recText.isEmpty || _recText == '[processing]')
-        ? (_isCancelZone ? '松开立刻取消本次记录' : '正在听，松开后自动识别')
+        ? (_isCancelZone
+            ? context.l10n.voiceCancelHint
+            : context.l10n.voiceListeningHint)
         : _recText;
 
     return Scaffold(
@@ -800,19 +802,19 @@ class _MainShellState extends State<MainShell>
             child: _VoiceDockCapsule(
               text: text,
               status: _recError != null
-                  ? '识别失败'
+                  ? context.l10n.voiceError
                   : _isCancelZone
-                  ? '松开取消'
+                  ? context.l10n.voiceCancelled
                   : isFinalizing
                   ? l10n.analyzing
-                  : '正在听',
+                  : context.l10n.voiceHearing,
               hint: _recError != null
                   ? l10n.tapToDismiss
                   : _isCancelZone
-                  ? '向上移回可继续'
+                  ? context.l10n.voiceMoveBack
                   : showCountdown
-                  ? '剩余 $remain 秒'
-                  : '松开即可生成内容',
+                  ? context.l10n.voiceRemainingSec(remain)
+                  : context.l10n.voiceReleaseHint,
               amp: _amp,
               isCancel: _isCancelZone,
               isProcessing: isFinalizing,
@@ -1229,7 +1231,7 @@ class _MicFabState extends State<_MicFab> with SingleTickerProviderStateMixin {
         ignoring: !widget.visible,
         child: Semantics(
           button: true,
-          label: '语音输入',
+          label: context.l10n.voiceInputSemantic,
           child: GestureDetector(
             onLongPressStart: (_) {
               if (!widget.enabled) return;
@@ -1867,7 +1869,7 @@ class _RecordScreenState extends State<_RecordScreen> {
     showGeneralDialog<void>(
       context: context,
       barrierDismissible: true,
-      barrierLabel: '筛选',
+      barrierLabel: context.l10n.filterLabel,
       barrierColor: Colors.black.withValues(alpha: 0.08),
       transitionDuration: const Duration(milliseconds: 220),
       pageBuilder: (context, _, __) {
@@ -2025,9 +2027,9 @@ class _JournalHeader extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            '记事',
-            style: TextStyle(
+          Text(
+            context.l10n.notesLabel,
+            style: const TextStyle(
               fontSize: 30,
               fontWeight: FontWeight.w800,
               color: AppColors.fg,
@@ -2213,7 +2215,7 @@ class _JournalTopSearchBox extends StatelessWidget {
                             enabledBorder: InputBorder.none,
                             focusedBorder: InputBorder.none,
                             contentPadding: EdgeInsets.zero,
-                            hintText: '搜索',
+                            hintText: context.l10n.searchHint,
                             hintStyle: TextStyle(
                               color: AppColors.muted.withValues(alpha: 0.68),
                               fontSize: 19,
@@ -2292,13 +2294,13 @@ class _RecordSegmentedTabs extends StatelessWidget {
       child: Row(
         children: [
           _RecordSegment(
-            label: '动态',
+            label: context.l10n.activityLabel,
             selected: isTimeline,
             onTap: () => onTabSelected(0),
           ),
           const SizedBox(width: 6),
           _RecordSegment(
-            label: '日记',
+            label: context.l10n.journalLabel,
             selected: !isTimeline,
             onTap: () => onTabSelected(1),
           ),
@@ -2403,27 +2405,27 @@ class _JournalFilterMenu extends StatelessWidget {
               children: [
                 _JournalMenuOption(
                   icon: Icons.search_rounded,
-                  label: '搜索',
+                  label: context.l10n.filterSearch,
                   selected: false,
                   onTap: onSearch,
                 ),
                 const _JournalMenuDivider(),
-                const _JournalMenuSectionLabel('内容筛选'),
+                _JournalMenuSectionLabel(context.l10n.filterContentTitle),
                 _JournalMenuOption(
                   icon: Icons.sentiment_satisfied_alt_rounded,
-                  label: '按情绪筛选',
+                  label: context.l10n.filterByMood,
                   selected: selectedFilter == _JournalFilter.mood,
                   onTap: () => onSelected(_JournalFilter.mood),
                 ),
                 _JournalMenuOption(
                   icon: Icons.photo_library_outlined,
-                  label: '按图片筛选',
+                  label: context.l10n.filterByImage,
                   selected: selectedFilter == _JournalFilter.images,
                   onTap: () => onSelected(_JournalFilter.images),
                 ),
                 _JournalMenuOption(
                   icon: Icons.mic_none_rounded,
-                  label: '按录音筛选',
+                  label: context.l10n.filterByAudio,
                   selected: selectedFilter == _JournalFilter.audio,
                   onTap: () => onSelected(_JournalFilter.audio),
                 ),
@@ -2569,15 +2571,17 @@ bool _journalMatchesView(
       _journalMatchesSearch(journal, searchQuery);
 }
 
-String _journalDaySectionLabel(DateTime date) {
+String _journalDaySectionLabel(AppLocalizations l10n, DateTime date) {
   final today = _journalDayOnly(DateTime.now());
   final day = _journalDayOnly(date);
-  if (_journalSameDay(day, today)) return '今天';
+  if (_journalSameDay(day, today)) return l10n.todayLabel;
   if (_journalSameDay(day, today.subtract(const Duration(days: 1)))) {
-    return '昨天';
+    return l10n.yesterdayLabel;
   }
-  if (day.year == today.year) return '${day.month}月${day.day}日';
-  return '${day.year}年${day.month}月${day.day}日';
+  if (day.year == today.year) {
+    return l10n.monthDayFormat(day.day, day.month);
+  }
+  return l10n.yearMonthDayFormat(day.day, day.month, day.year);
 }
 
 String _journalTimeLabel(DateTime date) =>
@@ -2758,7 +2762,7 @@ class _JournalTabContentState extends State<_JournalTabContent>
   }
 
   String _dayLabel(DateTime d) {
-    return _journalDaySectionLabel(d);
+    return _journalDaySectionLabel(context.l10n, d);
   }
 
   @override
@@ -2841,7 +2845,7 @@ class _JournalDaySection extends StatelessWidget {
               ),
               const Spacer(),
               Text(
-                '${journals.length} 条',
+                context.l10n.journalCount(journals.length),
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
@@ -2977,7 +2981,7 @@ class _JournalCardCompact extends StatelessWidget {
                                 ),
                                 const SizedBox(width: 8),
                                 Text(
-                                  '编辑',
+                                  context.l10n.editAction,
                                   style: TextStyle(
                                     fontSize: 14,
                                     color: AppColors.fg,
@@ -2998,7 +3002,7 @@ class _JournalCardCompact extends StatelessWidget {
                                 ),
                                 const SizedBox(width: 8),
                                 Text(
-                                  '删除',
+                                  context.l10n.delete,
                                   style: TextStyle(
                                     fontSize: 14,
                                     color: AppColors.accentRed,
@@ -3183,20 +3187,20 @@ class _JournalAttachmentSummary extends StatelessWidget {
         if (journal.mood != null)
           _JournalSummaryPill(
             icon: Icons.sentiment_satisfied_alt_rounded,
-            label: journal.mood!,
+            label: moodLabelFor(context.l10n, journal.mood!),
             color: moodDefs[journal.mood!]?.ink ?? AppColors.accentGreen,
             emoji: moodDefs[journal.mood!]?.emoji,
           ),
         if (imageCount > 0)
           _JournalSummaryPill(
             icon: Icons.photo_camera_back_outlined,
-            label: '$imageCount 张',
+            label: context.l10n.imageCountLabel(imageCount),
             color: AppColors.accentRed,
           ),
         if (audioCount > 0)
           _JournalSummaryPill(
             icon: Icons.mic_rounded,
-            label: '$audioCount 段录音',
+            label: context.l10n.audioCountLabel(audioCount),
             color: AppColors.accentRed,
           ),
       ],
@@ -3256,7 +3260,7 @@ void _showJournalDetailSheet(
   showGeneralDialog<void>(
     context: context,
     barrierDismissible: true,
-    barrierLabel: '记事详情',
+    barrierLabel: context.l10n.journalDetailTitle,
     barrierColor: Colors.black.withValues(alpha: 0.48),
     transitionDuration: const Duration(milliseconds: 340),
     pageBuilder: (_, __, ___) =>
@@ -3341,18 +3345,21 @@ class _JournalDetailSheetState extends State<_JournalDetailSheet> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
-      _showMessage('保存失败：$e');
+      _showMessage('${context.l10n.savePhotoFailed}: $e');
     }
   }
 
   Future<void> _saveContent() async {
     final content = _contentCtrl.text.trim();
     if (content.isEmpty) {
-      _showMessage('正文不能为空');
+      _showMessage(context.l10n.contentNotEmpty);
       return;
     }
     if (content == _journal.content.trim()) return;
-    await _persist(_journal.copyWith(content: content), message: '正文已保存');
+    await _persist(
+      _journal.copyWith(content: content),
+      message: context.l10n.contentSaved,
+    );
   }
 
   Future<void> _changeMood(String mood) async {
@@ -3368,11 +3375,15 @@ class _JournalDetailSheetState extends State<_JournalDetailSheet> {
         _saving = false;
       });
       // 参照新建日记的保存成功提示
-      showAppToast(context, message: '心情已更新', icon: Icons.check_rounded);
+      showAppToast(
+        context,
+        message: context.l10n.moodUpdated,
+        icon: Icons.check_rounded,
+      );
     } catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
-      _showMessage('保存失败：$e');
+      _showMessage('${context.l10n.savePhotoFailed}: $e');
     }
   }
 
@@ -3411,7 +3422,9 @@ class _JournalDetailSheetState extends State<_JournalDetailSheet> {
         id: 'att_${now.microsecondsSinceEpoch}',
         type: 'image',
         path: p.join('journal_media', fileName),
-        label: source == ImageSource.camera ? '拍照' : '照片',
+        label: source == ImageSource.camera
+            ? context.l10n.cameraLabel
+            : context.l10n.photoLabel,
         createdAt: now,
       );
       await _persist(
@@ -3419,10 +3432,10 @@ class _JournalDetailSheetState extends State<_JournalDetailSheet> {
           attachments: [..._journal.attachments, attachment],
         ),
       );
-      if (mounted) showAppToast(context, message: '照片已添加');
+      if (mounted) showAppToast(context, message: context.l10n.photoAdded);
     } catch (e) {
       if (!mounted) return;
-      _showMessage('照片添加失败，请稍后重试');
+      _showMessage(context.l10n.photoAddFailed);
     }
   }
 
@@ -3444,7 +3457,9 @@ class _JournalDetailSheetState extends State<_JournalDetailSheet> {
     if (mounted) {
       showAppToast(
         context,
-        message: attachment.isAudio ? '录音已删除' : '照片已删除',
+        message: attachment.isAudio
+            ? context.l10n.recordingDeleted
+            : context.l10n.photoDeleted,
         icon: Icons.check_rounded,
       );
     }
@@ -3459,7 +3474,7 @@ class _JournalDetailSheetState extends State<_JournalDetailSheet> {
       final hasPermission = await _audioRecorder.hasPermission();
       if (!hasPermission) {
         if (!mounted) return;
-        _showMessage('需要麦克风权限才能添加录音');
+        _showMessage(context.l10n.micPermissionRequired);
         return;
       }
       final dir = await _mediaDir();
@@ -3476,7 +3491,7 @@ class _JournalDetailSheetState extends State<_JournalDetailSheet> {
       });
     } catch (e) {
       if (!mounted) return;
-      _showMessage('录音启动失败，请稍后重试');
+      _showMessage(context.l10n.recordStartFailed);
     }
   }
 
@@ -3495,7 +3510,7 @@ class _JournalDetailSheetState extends State<_JournalDetailSheet> {
         id: 'att_${now.millisecondsSinceEpoch}',
         type: 'audio',
         path: p.join('journal_media', p.basename(path)),
-        label: '录音',
+        label: context.l10n.recordingLabel,
         durationMs: startedAt == null
             ? null
             : now.difference(startedAt).inMilliseconds,
@@ -3506,14 +3521,14 @@ class _JournalDetailSheetState extends State<_JournalDetailSheet> {
           attachments: [..._journal.attachments, attachment],
         ),
       );
-      if (mounted) showAppToast(context, message: '录音已添加');
+      if (mounted) showAppToast(context, message: context.l10n.recordingAdded);
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _recordingAudio = false;
         _recordingStartedAt = null;
       });
-      _showMessage('录音保存失败，请稍后重试');
+      _showMessage(context.l10n.recordingSaveFailed);
     }
   }
 
@@ -3523,9 +3538,13 @@ class _JournalDetailSheetState extends State<_JournalDetailSheet> {
         'saveImageToPhotos',
         {'path': image.path},
       );
-      _showMessage(ok == true ? '图片已保存到相册' : '保存失败');
+      _showMessage(
+        ok == true
+            ? context.l10n.imageSavedToPhotos
+            : context.l10n.savePhotoFailed,
+      );
     } catch (e) {
-      _showMessage('保存失败：$e');
+      _showMessage('${context.l10n.savePhotoFailed}: $e');
     }
   }
 
@@ -3553,7 +3572,7 @@ class _JournalDetailSheetState extends State<_JournalDetailSheet> {
       }
       if (mounted) setState(() => _playingAudioId = audio.id);
     } catch (e) {
-      _showMessage('播放失败：$e');
+      _showMessage('${context.l10n.playFailedWith}: $e');
     }
   }
 
@@ -3561,7 +3580,7 @@ class _JournalDetailSheetState extends State<_JournalDetailSheet> {
     showGeneralDialog<void>(
       context: context,
       barrierDismissible: true,
-      barrierLabel: '查看图片',
+      barrierLabel: context.l10n.imageViewerLabel,
       barrierColor: Colors.black.withValues(alpha: 0.88),
       pageBuilder: (context, _, __) {
         return SafeArea(
@@ -3612,7 +3631,11 @@ class _JournalDetailSheetState extends State<_JournalDetailSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final tabs = const ['正文与照片', '语音', '心情'];
+    final tabs = [
+      context.l10n.detailTabText,
+      context.l10n.detailTabAudio,
+      context.l10n.detailTabMood,
+    ];
     final media = MediaQuery.of(context);
     // 卡片：略小，固定尺寸，切 tab 不收缩。
     final cardWidth = math.min(580.0, media.size.width - 28);
@@ -3666,9 +3689,9 @@ class _JournalDetailSheetState extends State<_JournalDetailSheet> {
                           padding: const EdgeInsets.fromLTRB(16, 14, 8, 8),
                           child: Row(
                             children: [
-                              const Text(
-                                '记事详情',
-                                style: TextStyle(
+                              Text(
+                                context.l10n.journalDetailTitle,
+                                style: const TextStyle(
                                   fontSize: 18,
                                   fontWeight: FontWeight.w800,
                                   color: AppColors.fg,
@@ -3783,8 +3806,8 @@ class _JournalDetailSheetState extends State<_JournalDetailSheet> {
                       fontWeight: FontWeight.w500,
                     ),
                     // 用 collapsed 隐藏所有边框/填充，让文字看起来直接写在卡片上。
-                    decoration: const InputDecoration.collapsed(
-                      hintText: '写点什么...',
+                    decoration: InputDecoration.collapsed(
+                      hintText: context.l10n.writeSomething,
                     ),
                   ),
                   if (images.isNotEmpty) ...[
@@ -3807,13 +3830,13 @@ class _JournalDetailSheetState extends State<_JournalDetailSheet> {
             children: [
               _JournalDetailActionChip(
                 icon: Icons.photo_camera_outlined,
-                label: '拍照',
+                label: context.l10n.cameraLabel,
                 onTap: _saving ? null : () => _addImage(ImageSource.camera),
               ),
               const SizedBox(width: 8),
               _JournalDetailActionChip(
                 icon: Icons.photo_library_outlined,
-                label: '选择照片',
+                label: context.l10n.selectPhoto,
                 onTap: _saving ? null : () => _addImage(ImageSource.gallery),
               ),
               const Spacer(),
@@ -3889,13 +3912,15 @@ class _JournalDetailSheetState extends State<_JournalDetailSheet> {
           icon: _recordingAudio
               ? Icons.stop_circle_outlined
               : Icons.mic_none_rounded,
-          label: _recordingAudio ? '停止录音' : '添加录音',
+          label: _recordingAudio
+              ? context.l10n.stopRecording
+              : context.l10n.addRecording,
           active: _recordingAudio,
           onTap: _saving ? null : _toggleAudioRecording,
         ),
         const SizedBox(height: 14),
         if (audios.isEmpty)
-          const _JournalDetailEmpty(label: '还没有录音')
+          _JournalDetailEmpty(label: context.l10n.noAudioYet)
         else
           Column(
             children: audios.map((audio) => _buildAudioTile(audio)).toList(),
@@ -3938,7 +3963,7 @@ class _JournalDetailSheetState extends State<_JournalDetailSheet> {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              audio.label.isEmpty ? '录音' : audio.label,
+              audio.label.isEmpty ? context.l10n.recordingLabel : audio.label,
               style: const TextStyle(
                 color: AppColors.fg,
                 fontWeight: FontWeight.w700,
@@ -4102,7 +4127,7 @@ class _JournalDetailSaveChip extends StatelessWidget {
             ),
             const SizedBox(width: 6),
             Text(
-              saving ? '保存中' : '保存正文',
+              saving ? context.l10n.savingContent : context.l10n.saveContentBtn,
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
@@ -4386,39 +4411,15 @@ class _JournalDateTabContentState extends State<_JournalDateTabContent>
 
   void _onDragEnd(DragEndDetails _) => _dragAccum = 0;
 
-  String _monthLabel(DateTime d, String locale) {
-    if (locale.startsWith('zh')) {
-      const months = [
-        '一月',
-        '二月',
-        '三月',
-        '四月',
-        '五月',
-        '六月',
-        '七月',
-        '八月',
-        '九月',
-        '十月',
-        '十一月',
-        '十二月',
-      ];
-      return '${d.year}年 ${months[d.month - 1]}';
-    }
-    const months = [
-      'January',
-      'February',
-      'March',
-      'April',
-      'May',
-      'June',
-      'July',
-      'August',
-      'September',
-      'October',
-      'November',
-      'December',
+  String _monthLabel(DateTime d, AppLocalizations l10n) {
+    final monthNames = [
+      l10n.monthJanuary, l10n.monthFebruary, l10n.monthMarch,
+      l10n.monthApril, l10n.monthMay, l10n.monthJune,
+      l10n.monthJuly, l10n.monthAugust, l10n.monthSeptember,
+      l10n.monthOctober, l10n.monthNovember, l10n.monthDecember,
     ];
-    return '${months[d.month - 1]} ${d.year}';
+    final m = monthNames[d.month - 1];
+    return l10n.yearMonthFormat(m, '${d.year}');
   }
 
   Future<void> _deleteJournal(JournalModel journal) async {
@@ -4469,11 +4470,8 @@ class _JournalDateTabContentState extends State<_JournalDateTabContent>
     );
   }
 
-  String _countLabel(String locale, int count) {
-    if (locale.startsWith('zh')) return '$count 条记事';
-    if (locale.startsWith('ja')) return '$count 件';
-    if (locale.startsWith('es')) return '$count notas';
-    return count == 1 ? '1 note' : '$count notes';
+  String _countLabel(AppLocalizations l10n, int count) {
+    return l10n.journalCount(count);
   }
 
   @override
@@ -4513,7 +4511,7 @@ class _JournalDateTabContentState extends State<_JournalDateTabContent>
                   child: Row(
                     children: [
                       Text(
-                        _monthLabel(_displayMonth, l10n.localeName),
+                        _monthLabel(_displayMonth, l10n),
                         style: const TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.w700,
@@ -4622,7 +4620,7 @@ class _JournalDateTabContentState extends State<_JournalDateTabContent>
                 _LegendDot(color: AppColors.accentOrange),
                 const SizedBox(width: 3),
                 Text(
-                  _countLabel(l10n.localeName, selectedJournals.length),
+                  _countLabel(l10n, selectedJournals.length),
                   style: TextStyle(
                     fontSize: 12,
                     color: AppColors.accentOrange,
@@ -4872,8 +4870,6 @@ class _JournalDateEmptyState extends StatelessWidget {
         date.year == today.year &&
         date.month == today.month &&
         date.day == today.day;
-    final locale = LocaleService.instance.localeCode;
-
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -4894,10 +4890,10 @@ class _JournalDateEmptyState extends StatelessWidget {
           const SizedBox(height: 16),
           Text(
             isToday
-                ? (locale.startsWith('zh') ? '今天暂无记事' : 'No notes today')
-                : (locale.startsWith('zh')
-                      ? '${TaskFormat.dateLabel(l10n, date, today)} 暂无记事'
-                      : 'No notes for ${TaskFormat.dateLabel(l10n, date, today)}'),
+                ? context.l10n.noNotesToday
+                : context.l10n.noNotesForDate(
+                    TaskFormat.dateLabel(l10n, date, today),
+                  ),
             style: const TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w500,
@@ -4907,9 +4903,7 @@ class _JournalDateEmptyState extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            locale.startsWith('zh')
-                ? '这天还没有留下记录'
-                : 'No notes were recorded on this day',
+            context.l10n.noNotesRecorded,
             style: TextStyle(fontSize: 13, color: AppColors.muted),
           ),
         ],

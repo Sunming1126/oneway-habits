@@ -387,7 +387,9 @@ class _JournalConfirmSheetState extends State<JournalConfirmSheet> {
               ),
               _JournalActionChip(
                 icon: Icons.mood_outlined,
-                label: _mood == null ? '添加心情' : _mood!,
+                label: _mood == null
+                    ? context.l10n.addMood
+                    : moodLabelFor(context.l10n, _mood!),
                 active: _mood != null,
                 onTap: _pickMood,
               ),
@@ -402,7 +404,7 @@ class _JournalConfirmSheetState extends State<JournalConfirmSheet> {
                 if (_mood != null)
                   _JournalMetaChip(
                     icon: Icons.mood_rounded,
-                    label: _mood!,
+                    label: moodLabelFor(context.l10n, _mood!),
                     onDeleted: () => setState(() => _mood = null),
                   ),
                 ..._attachments.map(

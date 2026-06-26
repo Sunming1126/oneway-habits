@@ -99,10 +99,12 @@ class ExpenseModel {
       categoryInfo?.iconData ?? Icons.more_horiz;
 
   String get amountLabel {
-    final absAmount = amount.abs();
     final prefix = amount >= 0 ? '+' : '-';
-    final sym = currency == 'CNY' ? '¥' : currency;
-    return '$prefix$sym${absAmount.toStringAsFixed(2)}';
+    final v = amount.abs();
+    // 不带货币符,由 UI 层按 locale 处理
+    if (v >= 10000) return '$prefix${(v / 10000).toStringAsFixed(1)}w';
+    if (v >= 1000) return '$prefix${(v / 1000).toStringAsFixed(1)}k';
+    return '$prefix${v.toStringAsFixed(v % 1 == 0 ? 0 : 1)}';
   }
 
   String get dateLabel {

@@ -918,4 +918,346 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get journalTitle => '每日记事';
+
+  @override
+  String get moodPickerTitle => '今天的心情';
+
+  @override
+  String get moodHappy => '开心';
+
+  @override
+  String get moodExcited => '兴奋';
+
+  @override
+  String get moodGrateful => '感恩';
+
+  @override
+  String get moodCalm => '平静';
+
+  @override
+  String get moodMeh => '一般';
+
+  @override
+  String get moodTired => '疲惫';
+
+  @override
+  String get moodAnxious => '焦虑';
+
+  @override
+  String get moodSad => '难过';
+
+  @override
+  String get addMood => '添加心情';
+
+  @override
+  String get journalDetailTitle => '记事详情';
+
+  @override
+  String get detailTabText => '正文与照片';
+
+  @override
+  String get detailTabAudio => '语音';
+
+  @override
+  String get detailTabMood => '心情';
+
+  @override
+  String get writeSomething => '写点什么...';
+
+  @override
+  String get cameraLabel => '拍照';
+
+  @override
+  String get selectPhoto => '选择照片';
+
+  @override
+  String get stopRecording => '停止录音';
+
+  @override
+  String get addRecording => '添加录音';
+
+  @override
+  String get noAudioYet => '还没有录音';
+
+  @override
+  String get noPhotoYet => '还没有照片';
+
+  @override
+  String get saveContentBtn => '保存正文';
+
+  @override
+  String get savingContent => '保存中';
+
+  @override
+  String get contentNotEmpty => '正文不能为空';
+
+  @override
+  String get contentSaved => '正文已保存';
+
+  @override
+  String get moodUpdated => '心情已更新';
+
+  @override
+  String get saveFailedWith => '保存失败';
+
+  @override
+  String get photoLabel => '照片';
+
+  @override
+  String get recordingLabel => '录音';
+
+  @override
+  String get photoAdded => '照片已添加';
+
+  @override
+  String get photoAddFailed => '照片添加失败，请稍后重试';
+
+  @override
+  String get photoDeleted => '照片已删除';
+
+  @override
+  String get recordingAdded => '录音已添加';
+
+  @override
+  String get recordingDeleted => '录音已删除';
+
+  @override
+  String get recordStartFailed => '录音启动失败，请稍后重试';
+
+  @override
+  String get recordingSaveFailed => '录音保存失败，请稍后重试';
+
+  @override
+  String get micPermissionRequired => '需要麦克风权限才能添加录音';
+
+  @override
+  String get imageSavedToPhotos => '图片已保存到相册';
+
+  @override
+  String get savePhotoFailed => '保存失败';
+
+  @override
+  String get playFailedWith => '播放失败';
+
+  @override
+  String get imageViewerLabel => '查看图片';
+
+  @override
+  String get voiceInputSemantic => '语音输入';
+
+  @override
+  String get searchHint => '搜索';
+
+  @override
+  String get filterSearch => '搜索';
+
+  @override
+  String get filterContentTitle => '内容筛选';
+
+  @override
+  String get filterByMood => '按情绪筛选';
+
+  @override
+  String get filterByImage => '按图片筛选';
+
+  @override
+  String get filterByAudio => '按录音筛选';
+
+  @override
+  String get editAction => '编辑';
+
+  @override
+  String get noteRecordSaveFailedRetry => '保存失败，请稍后重试';
+
+  @override
+  String get voiceProcessingFinal => '正在整理最终识别结果...';
+
+  @override
+  String get voiceCancelHint => '松开立刻取消本次记录';
+
+  @override
+  String get voiceListeningHint => '正在听，松开后自动识别';
+
+  @override
+  String get voiceError => '识别失败';
+
+  @override
+  String get voiceCancelled => '松开取消';
+
+  @override
+  String get voiceHearing => '正在听';
+
+  @override
+  String get voiceMoveBack => '向上移回可继续';
+
+  @override
+  String voiceRemainingSec(Object sec) {
+    return '剩余 $sec 秒';
+  }
+
+  @override
+  String get voiceReleaseHint => '松开即可生成内容';
+
+  @override
+  String get filterLabel => '筛选';
+
+  @override
+  String get notesLabel => '记事';
+
+  @override
+  String get journalLabel => '日记';
+
+  @override
+  String get activityLabel => '动态';
+
+  @override
+  String get todayLabel => '今天';
+
+  @override
+  String get yesterdayLabel => '昨天';
+
+  @override
+  String journalCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 条',
+      one: '1 条',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String imageCountLabel(Object count) {
+    return '$count 张';
+  }
+
+  @override
+  String audioCountLabel(Object count) {
+    return '$count 段录音';
+  }
+
+  @override
+  String get monthJanuary => '一月';
+
+  @override
+  String get monthFebruary => '二月';
+
+  @override
+  String get monthMarch => '三月';
+
+  @override
+  String get monthApril => '四月';
+
+  @override
+  String get monthMay => '五月';
+
+  @override
+  String get monthJune => '六月';
+
+  @override
+  String get monthJuly => '七月';
+
+  @override
+  String get monthAugust => '八月';
+
+  @override
+  String get monthSeptember => '九月';
+
+  @override
+  String get monthOctober => '十月';
+
+  @override
+  String get monthNovember => '十一月';
+
+  @override
+  String get monthDecember => '十二月';
+
+  @override
+  String yearMonthFormat(Object month, Object year) {
+    return '$year年 $month';
+  }
+
+  @override
+  String get noNotesToday => '今天暂无记事';
+
+  @override
+  String noNotesForDate(Object date) {
+    return '$date 暂无记事';
+  }
+
+  @override
+  String get noNotesRecorded => '这天还没有留下记录';
+
+  @override
+  String monthDayFormat(Object day, Object month) {
+    return '$month月$day日';
+  }
+
+  @override
+  String yearMonthDayFormat(Object day, Object month, Object year) {
+    return '$year年$month月$day日';
+  }
+
+  @override
+  String get calendarLabel => '日历';
+
+  @override
+  String heatmapExpense(Object month) {
+    return '支出热力 · $month';
+  }
+
+  @override
+  String get heatmapLow => '少';
+
+  @override
+  String get heatmapHigh => '多';
+
+  @override
+  String dayExpenseFormat(Object day) {
+    return '$day日 支出';
+  }
+
+  @override
+  String transactionCount(Object cats, Object count) {
+    return '$count 笔$cats';
+  }
+
+  @override
+  String get categoryShareTitle => '分类占比';
+
+  @override
+  String get noExpenseThisMonth => '本月暂无支出';
+
+  @override
+  String get noIncomeThisMonth => '本月暂无收入';
+
+  @override
+  String totalCategories(Object count) {
+    return '共 $count 类';
+  }
+
+  @override
+  String get collapseLabel => '收起';
+
+  @override
+  String expandAllCategories(Object count) {
+    return '展开全部 $count 类';
+  }
+
+  @override
+  String get expenseLabel => '支出';
+
+  @override
+  String get incomeLabel => '收入';
+
+  @override
+  String incomeTotalFormat(Object amount) {
+    return ' · 收入 ¥$amount';
+  }
+
+  @override
+  String expenseTotalFormat(Object amount, Object income) {
+    return '支出 ¥$amount$income';
+  }
 }

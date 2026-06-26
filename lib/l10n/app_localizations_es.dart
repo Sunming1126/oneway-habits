@@ -934,4 +934,344 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get journalTitle => 'Diario';
+
+  @override
+  String get moodPickerTitle => '¿Cómo te sientes?';
+
+  @override
+  String get moodHappy => 'Feliz';
+
+  @override
+  String get moodExcited => 'Emocionado';
+
+  @override
+  String get moodGrateful => 'Agradecido';
+
+  @override
+  String get moodCalm => 'Tranquilo';
+
+  @override
+  String get moodMeh => 'Normal';
+
+  @override
+  String get moodTired => 'Cansado';
+
+  @override
+  String get moodAnxious => 'Ansioso';
+
+  @override
+  String get moodSad => 'Triste';
+
+  @override
+  String get addMood => 'Añadir estado';
+
+  @override
+  String get journalDetailTitle => 'Detalle de la nota';
+
+  @override
+  String get detailTabText => 'Texto y fotos';
+
+  @override
+  String get detailTabAudio => 'Audio';
+
+  @override
+  String get detailTabMood => 'Estado';
+
+  @override
+  String get writeSomething => 'Escribe algo...';
+
+  @override
+  String get cameraLabel => 'Cámara';
+
+  @override
+  String get selectPhoto => 'Elegir foto';
+
+  @override
+  String get stopRecording => 'Detener';
+
+  @override
+  String get addRecording => 'Grabar';
+
+  @override
+  String get noAudioYet => 'Sin grabaciones todavía';
+
+  @override
+  String get noPhotoYet => 'Sin fotos todavía';
+
+  @override
+  String get saveContentBtn => 'Guardar texto';
+
+  @override
+  String get savingContent => 'Guardando';
+
+  @override
+  String get contentNotEmpty => 'El contenido no puede estar vacío';
+
+  @override
+  String get contentSaved => 'Texto guardado';
+
+  @override
+  String get moodUpdated => 'Estado actualizado';
+
+  @override
+  String get saveFailedWith => 'Error al guardar';
+
+  @override
+  String get photoLabel => 'Foto';
+
+  @override
+  String get recordingLabel => 'Grabación';
+
+  @override
+  String get photoAdded => 'Foto añadida';
+
+  @override
+  String get photoAddFailed => 'Error al añadir la foto, inténtalo de nuevo';
+
+  @override
+  String get photoDeleted => 'Foto eliminada';
+
+  @override
+  String get recordingAdded => 'Grabación añadida';
+
+  @override
+  String get recordingDeleted => 'Grabación eliminada';
+
+  @override
+  String get recordStartFailed =>
+      'Error al iniciar la grabación, inténtalo de nuevo';
+
+  @override
+  String get recordingSaveFailed =>
+      'Error al guardar la grabación, inténtalo de nuevo';
+
+  @override
+  String get micPermissionRequired =>
+      'Se necesita permiso de micrófono para grabar';
+
+  @override
+  String get imageSavedToPhotos => 'Guardada en Fotos';
+
+  @override
+  String get savePhotoFailed => 'Error al guardar';
+
+  @override
+  String get playFailedWith => 'Error al reproducir';
+
+  @override
+  String get imageViewerLabel => 'Ver imagen';
+
+  @override
+  String get voiceInputSemantic => 'Entrada de voz';
+
+  @override
+  String get searchHint => 'Buscar';
+
+  @override
+  String get filterSearch => 'Buscar';
+
+  @override
+  String get filterContentTitle => 'Filtrar por contenido';
+
+  @override
+  String get filterByMood => 'Por estado';
+
+  @override
+  String get filterByImage => 'Con fotos';
+
+  @override
+  String get filterByAudio => 'Con audio';
+
+  @override
+  String get editAction => 'Editar';
+
+  @override
+  String get noteRecordSaveFailedRetry =>
+      'Error al guardar, inténtalo de nuevo';
+
+  @override
+  String get voiceProcessingFinal => 'Procesando resultado final...';
+
+  @override
+  String get voiceCancelHint => 'Suelta para cancelar';
+
+  @override
+  String get voiceListeningHint => 'Escuchando, suelta para reconocer';
+
+  @override
+  String get voiceError => 'Error de reconocimiento';
+
+  @override
+  String get voiceCancelled => 'Cancelado';
+
+  @override
+  String get voiceHearing => 'Escuchando';
+
+  @override
+  String get voiceMoveBack => 'Desliza hacia arriba para continuar';
+
+  @override
+  String voiceRemainingSec(Object sec) {
+    return 'Quedan $sec s';
+  }
+
+  @override
+  String get voiceReleaseHint => 'Suelta para crear';
+
+  @override
+  String get filterLabel => 'Filtro';
+
+  @override
+  String get notesLabel => 'Notas';
+
+  @override
+  String get journalLabel => 'Diario';
+
+  @override
+  String get activityLabel => 'Actividad';
+
+  @override
+  String get todayLabel => 'Hoy';
+
+  @override
+  String get yesterdayLabel => 'Ayer';
+
+  @override
+  String journalCount(num count) {
+    return '$count entradas';
+  }
+
+  @override
+  String imageCountLabel(Object count) {
+    return '$count fotos';
+  }
+
+  @override
+  String audioCountLabel(Object count) {
+    return '$count grabaciones';
+  }
+
+  @override
+  String get monthJanuary => 'Enero';
+
+  @override
+  String get monthFebruary => 'Febrero';
+
+  @override
+  String get monthMarch => 'Marzo';
+
+  @override
+  String get monthApril => 'Abril';
+
+  @override
+  String get monthMay => 'Mayo';
+
+  @override
+  String get monthJune => 'Junio';
+
+  @override
+  String get monthJuly => 'Julio';
+
+  @override
+  String get monthAugust => 'Agosto';
+
+  @override
+  String get monthSeptember => 'Septiembre';
+
+  @override
+  String get monthOctober => 'Octubre';
+
+  @override
+  String get monthNovember => 'Noviembre';
+
+  @override
+  String get monthDecember => 'Diciembre';
+
+  @override
+  String yearMonthFormat(Object month, Object year) {
+    return '$month $year';
+  }
+
+  @override
+  String get noNotesToday => 'Sin notas hoy';
+
+  @override
+  String noNotesForDate(Object date) {
+    return 'Sin notas para $date';
+  }
+
+  @override
+  String get noNotesRecorded => 'No se registraron notas en este día';
+
+  @override
+  String monthDayFormat(Object day, Object month) {
+    return '$day/$month';
+  }
+
+  @override
+  String yearMonthDayFormat(Object day, Object month, Object year) {
+    return '$day/$month/$year';
+  }
+
+  @override
+  String get calendarLabel => 'Calendario';
+
+  @override
+  String heatmapExpense(Object month) {
+    return 'Gasto Mensual · $month';
+  }
+
+  @override
+  String get heatmapLow => 'Bajo';
+
+  @override
+  String get heatmapHigh => 'Alto';
+
+  @override
+  String dayExpenseFormat(Object day) {
+    return 'Día $day';
+  }
+
+  @override
+  String transactionCount(Object cats, Object count) {
+    return '$count mov$cats';
+  }
+
+  @override
+  String get categoryShareTitle => 'Participación';
+
+  @override
+  String get noExpenseThisMonth => 'Sin gastos este mes';
+
+  @override
+  String get noIncomeThisMonth => 'Sin ingresos este mes';
+
+  @override
+  String totalCategories(Object count) {
+    return '$count categorías';
+  }
+
+  @override
+  String get collapseLabel => 'Contraer';
+
+  @override
+  String expandAllCategories(Object count) {
+    return 'Ver las $count categorías';
+  }
+
+  @override
+  String get expenseLabel => 'Gasto';
+
+  @override
+  String get incomeLabel => 'Ingreso';
+
+  @override
+  String incomeTotalFormat(Object amount) {
+    return ' · Ingreso ¥$amount';
+  }
+
+  @override
+  String expenseTotalFormat(Object amount, Object income) {
+    return 'Gasto ¥$amount$income';
+  }
 }

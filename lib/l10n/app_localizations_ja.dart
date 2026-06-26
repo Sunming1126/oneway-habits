@@ -919,4 +919,340 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get journalTitle => 'デイリーノート';
+
+  @override
+  String get moodPickerTitle => '今日の気分';
+
+  @override
+  String get moodHappy => '嬉しい';
+
+  @override
+  String get moodExcited => 'ワクワク';
+
+  @override
+  String get moodGrateful => '感謝';
+
+  @override
+  String get moodCalm => '穏やか';
+
+  @override
+  String get moodMeh => '普通';
+
+  @override
+  String get moodTired => '疲れた';
+
+  @override
+  String get moodAnxious => '不安';
+
+  @override
+  String get moodSad => '悲しい';
+
+  @override
+  String get addMood => '気分を追加';
+
+  @override
+  String get journalDetailTitle => 'ノート詳細';
+
+  @override
+  String get detailTabText => '本文と写真';
+
+  @override
+  String get detailTabAudio => '音声';
+
+  @override
+  String get detailTabMood => '気分';
+
+  @override
+  String get writeSomething => '何か書きましょう...';
+
+  @override
+  String get cameraLabel => 'カメラ';
+
+  @override
+  String get selectPhoto => '写真を選択';
+
+  @override
+  String get stopRecording => '停止';
+
+  @override
+  String get addRecording => '録音';
+
+  @override
+  String get noAudioYet => '録音はまだありません';
+
+  @override
+  String get noPhotoYet => '写真はまだありません';
+
+  @override
+  String get saveContentBtn => '本文を保存';
+
+  @override
+  String get savingContent => '保存中';
+
+  @override
+  String get contentNotEmpty => '本文を入力してください';
+
+  @override
+  String get contentSaved => '本文を保存しました';
+
+  @override
+  String get moodUpdated => '気分を更新しました';
+
+  @override
+  String get saveFailedWith => '保存に失敗しました';
+
+  @override
+  String get photoLabel => '写真';
+
+  @override
+  String get recordingLabel => '録音';
+
+  @override
+  String get photoAdded => '写真を追加しました';
+
+  @override
+  String get photoAddFailed => '写真の追加に失敗しました。もう一度お試しください';
+
+  @override
+  String get photoDeleted => '写真を削除しました';
+
+  @override
+  String get recordingAdded => '録音を追加しました';
+
+  @override
+  String get recordingDeleted => '録音を削除しました';
+
+  @override
+  String get recordStartFailed => '録音の開始に失敗しました。もう一度お試しください';
+
+  @override
+  String get recordingSaveFailed => '録音の保存に失敗しました。もう一度お試しください';
+
+  @override
+  String get micPermissionRequired => '録音にはマイクの権限が必要です';
+
+  @override
+  String get imageSavedToPhotos => '写真に保存しました';
+
+  @override
+  String get savePhotoFailed => '保存に失敗しました';
+
+  @override
+  String get playFailedWith => '再生に失敗しました';
+
+  @override
+  String get imageViewerLabel => '画像を表示';
+
+  @override
+  String get voiceInputSemantic => '音声入力';
+
+  @override
+  String get searchHint => '検索';
+
+  @override
+  String get filterSearch => '検索';
+
+  @override
+  String get filterContentTitle => '内容で絞り込み';
+
+  @override
+  String get filterByMood => '気分で絞り込み';
+
+  @override
+  String get filterByImage => '写真ありで絞り込み';
+
+  @override
+  String get filterByAudio => '録音ありで絞り込み';
+
+  @override
+  String get editAction => '編集';
+
+  @override
+  String get noteRecordSaveFailedRetry => '保存に失敗しました。もう一度お試しください';
+
+  @override
+  String get voiceProcessingFinal => '最終認識結果を処理中...';
+
+  @override
+  String get voiceCancelHint => '離すとキャンセル';
+
+  @override
+  String get voiceListeningHint => '聞き取り中、離すと自動認識';
+
+  @override
+  String get voiceError => '認識失敗';
+
+  @override
+  String get voiceCancelled => 'キャンセル';
+
+  @override
+  String get voiceHearing => '聞き取り中';
+
+  @override
+  String get voiceMoveBack => '上に戻して続行';
+
+  @override
+  String voiceRemainingSec(Object sec) {
+    return '残り $sec 秒';
+  }
+
+  @override
+  String get voiceReleaseHint => '離すとコンテンツ生成';
+
+  @override
+  String get filterLabel => '絞り込み';
+
+  @override
+  String get notesLabel => 'ノート';
+
+  @override
+  String get journalLabel => '日記';
+
+  @override
+  String get activityLabel => 'アクティビティ';
+
+  @override
+  String get todayLabel => '今日';
+
+  @override
+  String get yesterdayLabel => '昨日';
+
+  @override
+  String journalCount(num count) {
+    return '$count件';
+  }
+
+  @override
+  String imageCountLabel(Object count) {
+    return '$count枚';
+  }
+
+  @override
+  String audioCountLabel(Object count) {
+    return '$count件の録音';
+  }
+
+  @override
+  String get monthJanuary => '1月';
+
+  @override
+  String get monthFebruary => '2月';
+
+  @override
+  String get monthMarch => '3月';
+
+  @override
+  String get monthApril => '4月';
+
+  @override
+  String get monthMay => '5月';
+
+  @override
+  String get monthJune => '6月';
+
+  @override
+  String get monthJuly => '7月';
+
+  @override
+  String get monthAugust => '8月';
+
+  @override
+  String get monthSeptember => '9月';
+
+  @override
+  String get monthOctober => '10月';
+
+  @override
+  String get monthNovember => '11月';
+
+  @override
+  String get monthDecember => '12月';
+
+  @override
+  String yearMonthFormat(Object month, Object year) {
+    return '$year年 $month';
+  }
+
+  @override
+  String get noNotesToday => '今日のノートはありません';
+
+  @override
+  String noNotesForDate(Object date) {
+    return '$date のノートはありません';
+  }
+
+  @override
+  String get noNotesRecorded => 'この日はまだ何も記録されていません';
+
+  @override
+  String monthDayFormat(Object day, Object month) {
+    return '$month月$day日';
+  }
+
+  @override
+  String yearMonthDayFormat(Object day, Object month, Object year) {
+    return '$year年$month月$day日';
+  }
+
+  @override
+  String get calendarLabel => 'カレンダー';
+
+  @override
+  String heatmapExpense(Object month) {
+    return '支出ヒート · $month';
+  }
+
+  @override
+  String get heatmapLow => '少';
+
+  @override
+  String get heatmapHigh => '多';
+
+  @override
+  String dayExpenseFormat(Object day) {
+    return '$day日 支出';
+  }
+
+  @override
+  String transactionCount(Object cats, Object count) {
+    return '$count件$cats';
+  }
+
+  @override
+  String get categoryShareTitle => '分類比率';
+
+  @override
+  String get noExpenseThisMonth => '今月の支出はありません';
+
+  @override
+  String get noIncomeThisMonth => '今月の収入はありません';
+
+  @override
+  String totalCategories(Object count) {
+    return '全 $count 分類';
+  }
+
+  @override
+  String get collapseLabel => '閉じる';
+
+  @override
+  String expandAllCategories(Object count) {
+    return '$count分類すべて表示';
+  }
+
+  @override
+  String get expenseLabel => '支出';
+
+  @override
+  String get incomeLabel => '収入';
+
+  @override
+  String incomeTotalFormat(Object amount) {
+    return ' · 収入 ¥$amount';
+  }
+
+  @override
+  String expenseTotalFormat(Object amount, Object income) {
+    return '支出 ¥$amount$income';
+  }
 }

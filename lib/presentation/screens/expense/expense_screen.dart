@@ -529,7 +529,7 @@ class _ExpenseScreenState extends State<ExpenseScreen>
                   ),
                 ],
                 _ExpenseCalendarModeButton(
-                  label: '日历',
+                  label: context.l10n.calendarLabel,
                   onTap: _toggleCalendarMode,
                 ),
                 _ExpenseCalendarIconButton(
@@ -580,12 +580,8 @@ class _ExpenseScreenState extends State<ExpenseScreen>
   }
 
   String _heatmapTitle(AppLocalizations l10n) {
-    final locale = l10n.localeName;
-    final month = DateFormat.M(locale).format(_selectedMonth);
-    if (locale.startsWith('zh')) return '支出热力 · $month';
-    if (locale.startsWith('ja')) return '支出ヒート · $month';
-    if (locale.startsWith('es')) return 'Calor de gasto · $month';
-    return 'Spending heat · $month';
+    final month = DateFormat.M(l10n.localeName).format(_selectedMonth);
+    return l10n.heatmapExpense(month);
   }
 
   Widget _buildExpenseCalendarGrid({
@@ -770,21 +766,8 @@ class _ExpenseScreenState extends State<ExpenseScreen>
 
   Widget _buildHeatLegend() {
     final l10n = context.l10n;
-    final locale = l10n.localeName;
-    final less = locale.startsWith('zh')
-        ? '少'
-        : locale.startsWith('ja')
-        ? '少'
-        : locale.startsWith('es')
-        ? 'Menos'
-        : 'Less';
-    final more = locale.startsWith('zh')
-        ? '多'
-        : locale.startsWith('ja')
-        ? '多'
-        : locale.startsWith('es')
-        ? 'Más'
-        : 'More';
+    final less = l10n.heatmapLow;
+    final more = l10n.heatmapHigh;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
       child: Row(
@@ -827,11 +810,6 @@ class _ExpenseScreenState extends State<ExpenseScreen>
     );
   }
 
-  String _compactMoney(double value) {
-    if (value >= 10000) return '${(value / 10000).toStringAsFixed(1)}w';
-    if (value >= 1000) return '${(value / 1000).toStringAsFixed(1)}k';
-    return value.toStringAsFixed(value % 1 == 0 ? 0 : 1);
-  }
 
   String _moneyText(double value, {bool signed = false}) {
     final prefix = signed
@@ -840,7 +818,7 @@ class _ExpenseScreenState extends State<ExpenseScreen>
               : '-'
         : '';
     final abs = value.abs();
-    return '$prefix¥${abs.toStringAsFixed(abs % 1 == 0 ? 0 : 2)}';
+    return '$prefix${_compactMoney(abs)}';
   }
 
   Widget _buildTimelineSummary(_ExpenseDayGroup group) {
@@ -1124,9 +1102,9 @@ class _CategoryShareCardState extends State<_CategoryShareCard> {
         children: [
           Row(
             children: [
-              const Text(
-                '分类占比',
-                style: TextStyle(
+              Text(
+                context.l10n.categoryShareTitle,
+                style: const TextStyle(
                   color: AppColors.fg,
                   fontSize: 19,
                   fontWeight: FontWeight.w900,
@@ -1146,7 +1124,9 @@ class _CategoryShareCardState extends State<_CategoryShareCard> {
               height: 134,
               child: Center(
                 child: Text(
-                  widget.isExpenseMode ? '本月暂无支出' : '本月暂无收入',
+                  widget.isExpenseMode
+                      ? context.l10n.noExpenseThisMonth
+                      : context.l10n.noIncomeThisMonth,
                   style: TextStyle(
                     color: AppColors.muted.withValues(alpha: 0.78),
                     fontSize: 13,
@@ -1169,7 +1149,7 @@ class _CategoryShareCardState extends State<_CategoryShareCard> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            '共 ${widget.shares.length} 类',
+                            context.l10n.totalCategories(widget.shares.length),
                             style: TextStyle(
                               color: AppColors.muted.withValues(alpha: 0.78),
                               fontSize: 12,
@@ -1177,7 +1157,7 @@ class _CategoryShareCardState extends State<_CategoryShareCard> {
                             ),
                           ),
                           Text(
-                            '¥${total.toStringAsFixed(total % 1 == 0 ? 0 : 2)}',
+                            _compactMoney(total),
                             style: const TextStyle(
                               color: AppColors.fg,
                               fontSize: 24,
@@ -1222,7 +1202,7 @@ class _CategoryShareCardState extends State<_CategoryShareCard> {
                               ),
                               const SizedBox(width: 8),
                               Text(
-                                '¥${share.amount.toStringAsFixed(share.amount % 1 == 0 ? 0 : 2)}',
+                                _compactMoney(share.amount),
                                 style: const TextStyle(
                                   color: AppColors.fg,
                                   fontSize: 14,
@@ -1263,8 +1243,8 @@ class _CategoryShareCardState extends State<_CategoryShareCard> {
                                 children: [
                                   Text(
                                     _expanded
-                                        ? '收起'
-                                        : '展开全部 ${widget.shares.length} 类',
+                                        ? context.l10n.collapseLabel
+                                        : context.l10n.expandAllCategories(widget.shares.length),
                                     style: TextStyle(
                                       color: AppColors.accent,
                                       fontSize: 12,
@@ -1315,12 +1295,12 @@ class _ShareModeSwitch extends StatelessWidget {
       child: Row(
         children: [
           _ShareModeSegment(
-            label: '支出',
+            label: context.l10n.expenseLabel,
             selected: isExpenseMode,
             onTap: () => onChanged(true),
           ),
           _ShareModeSegment(
-            label: '收入',
+            label: context.l10n.incomeLabel,
             selected: !isExpenseMode,
             onTap: () => onChanged(false),
           ),
@@ -1457,7 +1437,7 @@ class _ExpenseDaySection extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final incomeText = group.incomeTotal > 0
-        ? ' · 收入 ¥${group.incomeTotal.toStringAsFixed(group.incomeTotal % 1 == 0 ? 0 : 2)}'
+        ? ' · ${l10n.incomeLabel} ${_compactMoney(group.incomeTotal)}'
         : '';
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
@@ -1480,7 +1460,7 @@ class _ExpenseDaySection extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  '支出 ¥${group.expenseTotal.toStringAsFixed(group.expenseTotal % 1 == 0 ? 0 : 2)}$incomeText',
+                  '${l10n.expenseLabel} ${_compactMoney(group.expenseTotal)}$incomeText',
                   style: TextStyle(
                     color: AppColors.muted.withValues(alpha: 0.78),
                     fontSize: 13,
@@ -1505,7 +1485,7 @@ class _ExpenseDaySection extends StatelessWidget {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final day = DateTime(date.year, date.month, date.day);
-    final dateText = '${date.month}月${date.day}日';
+    final dateText = l10n.monthDayFormat(date.day, date.month);
     if (day == today) return '${l10n.today} · $dateText';
     if (day == today.subtract(const Duration(days: 1))) {
       return '${l10n.yesterday} · $dateText';
@@ -1680,6 +1660,13 @@ class _ExpenseCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 金额缩略显示：>=1w 用万 ,>=1k 用 k,其余原值。
+String _compactMoney(double value) {
+  if (value >= 10000) return '${(value / 10000).toStringAsFixed(1)}w';
+  if (value >= 1000) return '${(value / 1000).toStringAsFixed(1)}k';
+  return value.toStringAsFixed(value % 1 == 0 ? 0 : 1);
 }
 
 // ── Add expense sheet ─────────────────────────────────────────────────────────
@@ -1887,7 +1874,7 @@ class _AddExpenseSheetState extends State<_AddExpenseSheet> {
                 color: AppColors.fg,
               ),
               decoration: InputDecoration(
-                prefixText: _currency == 'CNY' ? '¥ ' : '\$ ',
+                prefixText: null,
                 prefixStyle: TextStyle(
                   fontSize: 28,
                   fontWeight: FontWeight.w800,
@@ -2289,7 +2276,7 @@ class _EditExpenseSheetState extends State<_EditExpenseSheet> {
                 color: AppColors.fg,
               ),
               decoration: InputDecoration(
-                prefixText: _currency == 'CNY' ? '¥ ' : '\$ ',
+                prefixText: null,
                 prefixStyle: TextStyle(
                   fontSize: 28,
                   fontWeight: FontWeight.w800,
