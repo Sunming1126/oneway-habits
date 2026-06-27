@@ -702,32 +702,46 @@ class AppLocalizationsEs extends AppLocalizations {
   String get guideStart => 'Empezar';
 
   @override
-  String get guideStep0Title => 'Tareas y agenda';
+  String get guideStep0Title => 'Pestaña Tareas';
 
   @override
   String get guideStep0Desc =>
-      'Esta es la página de \'Tareas\'. Se centra en las tareas de la fecha seleccionada. Usa el calendario semanal para cambiar de día y alterna entre la vista de lista y agenda.';
+      'Abre Tareas aquí. Revisa hoy o la fecha elegida, cambia entre lista y agenda, y gestiona recordatorios, prioridad y elementos de todo el día.';
 
   @override
-  String get guideStep1Title => 'Gastos por voz con IA';
+  String get guideStep1Title => 'Pestaña Gastos';
 
   @override
   String get guideStep1Desc =>
-      'Esta es la página de \'Gastos\'. Por ahora conecta los registros de gastos y la vista de calendario mensual. Más adelante se añadirá registro por voz para guardar ingresos y gastos con una frase.';
+      'Abre Gastos aquí. Consulta ingresos, gastos, estadísticas por categoría y registros por fecha, o añade transacciones diarias rápidamente.';
 
   @override
-  String get guideStep2Title => '✍️ Notas de Voz y Manuales';
+  String get guideStep2Title => 'Pestaña Notas';
 
   @override
   String get guideStep2Desc =>
-      'Esta es la página de \'Notas\'. Mantén presionado el micrófono para transcripción de voz en tiempo real, o toca el botón \'+\' para escribir notas manuales. Nuestra nube inteligente analiza y guarda todo de forma segura.';
+      'Abre Notas aquí. Guarda texto, fotos, grabaciones y estados de ánimo, y vuelve a ver tus días por fecha.';
 
   @override
-  String get guideStep3Title => '⚙️ Ajustes y Temas de Degradado';
+  String get guideStep3Title => 'Pestaña Perfil';
 
   @override
   String get guideStep3Desc =>
-      'Esta es la página de \'Perfil\'. Personaliza tu nombre de usuario, color de avatar, activa widgets de pantalla de bloqueo o elige entre una variedad de espectaculares temas de degradado.';
+      'Abre Perfil aquí. Gestiona tu perfil, membresía, temas, idioma y la guía para principiantes.';
+
+  @override
+  String get guideStep4Title => 'Botón de voz';
+
+  @override
+  String get guideStep4Desc =>
+      'Mantén pulsado el micrófono para hablar. La IA detecta tu intención, la dirige a tarea, gasto o nota cuando sea posible, y organiza el resultado. Suelta para crear o arrastra fuera para cancelar.';
+
+  @override
+  String get guideStep5Title => 'Botón + arrastrable';
+
+  @override
+  String get guideStep5Desc =>
+      'Arrastra este botón + a cualquiera de los bordes de la pantalla. Tócalo para añadir según la página actual: una tarea, una transacción o una nota manual.';
 
   @override
   String get speakTooShort => 'Mantén pulsado para dictar';
@@ -1086,7 +1100,22 @@ class AppLocalizationsEs extends AppLocalizations {
   String get filterByAudio => 'Con audio';
 
   @override
+  String get filterByFavorite => 'Favoritos';
+
+  @override
   String get editAction => 'Editar';
+
+  @override
+  String get favoriteAction => 'Guardar favorito';
+
+  @override
+  String get unfavoriteAction => 'Quitar favorito';
+
+  @override
+  String get favoriteAdded => 'Añadido a favoritos';
+
+  @override
+  String get favoriteRemoved => 'Eliminado de favoritos';
 
   @override
   String get noteRecordSaveFailedRetry =>

@@ -690,32 +690,46 @@ class AppLocalizationsJa extends AppLocalizations {
   String get guideStart => '体験を開始';
 
   @override
-  String get guideStep0Title => 'タスクと予定';
+  String get guideStep0Title => 'タスクタブ';
 
   @override
   String get guideStep0Desc =>
-      'こちらは「タスク」ページです。選択した日付のタスクだけを表示します。上部の週間カレンダーで日付を切り替え、リスト表示と予定表示を切り替えられます。';
+      'ここから「タスク」を開きます。今日または選択した日のタスクを確認し、リスト表示と予定表示を切り替え、リマインダー、優先度、終日項目を管理できます。';
 
   @override
-  String get guideStep1Title => 'AI 音声記帳';
+  String get guideStep1Title => '記帳タブ';
 
   @override
   String get guideStep1Desc =>
-      'こちらは「記帳」ページです。現在は記帳記録と月間カレンダー表示を接続しています。今後、音声で支出や収入を一文で記録できる機能を追加します。';
+      'ここから「記帳」を開きます。日付ごとの収支、カテゴリ統計、記録を確認し、日々の支出や収入をすばやく追加できます。';
 
   @override
-  String get guideStep2Title => '✍️ 音声メモと手動ノート';
+  String get guideStep2Title => 'メモタブ';
 
   @override
   String get guideStep2Desc =>
-      'こちらは「メモ」ページです。マイクを長押ししてリアルタイムの音声入力を行うか、「+」ボタンをタップして手動で書き留めます。クラウドAIがスマートに解析・保存します。';
+      'ここから「メモ」を開きます。テキスト、写真、録音、気分を残し、日付ごとに生活の記録を振り返れます。';
 
   @override
-  String get guideStep3Title => '⚙️ 設定とグラデーションテーマ';
+  String get guideStep3Title => 'マイタブ';
 
   @override
   String get guideStep3Desc =>
-      'こちらは「マイ」ページです。ユーザー名やアイコンカラーのカスタマイズ、ロック画面ウィジェットの切り替え、お好みの美しいグラデーションテーマの設定ができます。';
+      'ここから「マイ」を開きます。プロフィール、メンバーシップ、テーマ、言語、新手ガイドなどを管理できます。';
+
+  @override
+  String get guideStep4Title => '音声ボタン';
+
+  @override
+  String get guideStep4Desc =>
+      '下部のマイクを長押しして話します。AI が意図を判断し、タスク、記帳、メモのどれかに振り分け、内容を整理します。離すと作成、外へ動かすとキャンセルできます。';
+
+  @override
+  String get guideStep5Title => 'ドラッグできる追加ボタン';
+
+  @override
+  String get guideStep5Desc =>
+      'この追加ボタンは画面の左右端へドラッグできます。タップすると現在のページに合わせて、タスク、記帳、または手動メモを追加します。';
 
   @override
   String get speakTooShort => '長押しして音声入力';
@@ -1068,7 +1082,22 @@ class AppLocalizationsJa extends AppLocalizations {
   String get filterByAudio => '録音ありで絞り込み';
 
   @override
+  String get filterByFavorite => 'お気に入り';
+
+  @override
   String get editAction => '編集';
+
+  @override
+  String get favoriteAction => 'お気に入りに追加';
+
+  @override
+  String get unfavoriteAction => 'お気に入り解除';
+
+  @override
+  String get favoriteAdded => 'お気に入りに追加しました';
+
+  @override
+  String get favoriteRemoved => 'お気に入りを解除しました';
 
   @override
   String get noteRecordSaveFailedRetry => '保存に失敗しました。もう一度お試しください';

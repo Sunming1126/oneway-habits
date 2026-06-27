@@ -10,6 +10,7 @@ import '../../data/services/database_service.dart';
 import '../../data/services/llm_service.dart';
 import '../../data/services/session_service.dart';
 import 'app_toast.dart';
+import 'glass_datetime_picker_sheet.dart';
 import 'sheet_surface.dart';
 import '../../data/services/notification_service.dart';
 
@@ -167,29 +168,18 @@ class _MemoConfirmSheetState extends State<MemoConfirmSheet> {
 
   Future<void> _pickDate() async {
     final base = _memo.dueDate ?? DateTime.now().add(const Duration(hours: 1));
-    final date = await showDatePicker(
-      context: context,
-      initialDate: base,
+    final picked = await GlassDateTimePickerSheet.pickDateTime(
+      context,
+      initialDateTime: base,
       firstDate: DateTime.now().subtract(const Duration(days: 1)),
-      lastDate: DateTime.now().add(const Duration(days: 365)),
+      lastDate: DateTime(2040, 12, 31),
+      initialAllDay:
+          _memo.dueDate != null && TaskFormat.isDateOnly(_memo.dueDate!),
+      title: context.l10n.addDateTime,
     );
-    if (date == null || !mounted) return;
-    // ignore: use_build_context_synchronously
-    final time = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay.fromDateTime(base),
-    );
-    if (time == null || !mounted) return;
+    if (picked == null || !mounted) return;
     setState(() {
-      _memo = _memo.copyWith(
-        dueDate: DateTime(
-          date.year,
-          date.month,
-          date.day,
-          time.hour,
-          time.minute,
-        ),
-      );
+      _memo = _memo.copyWith(dueDate: picked);
     });
   }
 

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/locale/l10n_extension.dart';
+import '../../core/locale/task_format.dart';
 import '../../data/models/task_model.dart';
 import '../../data/services/cloud_service.dart';
 import '../../data/services/database_service.dart';
@@ -69,7 +70,7 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
     if (_messages.any((msg) => msg.id == msgId)) return;
 
     final rawText = (m['text'] as String?) ?? '';
-    final encKey  = widget.task.groupId ?? widget.task.id;
+    final encKey = widget.task.groupId ?? widget.task.id;
     final decrypted = session.isEncrypted(rawText)
         ? session.decryptMessage(rawText, encKey)
         : rawText;
@@ -77,26 +78,34 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
     // Persist to local DB so comments survive app restarts.
     await _db.insertMessage(
       MessageModel(
-        id: msgId, text: rawText,
+        id: msgId,
+        text: rawText,
         senderId: (m['senderId'] as String?) ?? '',
         senderName: (m['senderName'] as String?) ?? '',
         senderColor: Color((m['senderColor'] as int?) ?? 0xFF5E5CE6),
         isMe: false,
-        createdAt: DateTime.tryParse((m['createdAt'] as String?) ?? '') ?? DateTime.now(),
+        createdAt:
+            DateTime.tryParse((m['createdAt'] as String?) ?? '') ??
+            DateTime.now(),
       ),
       taskId: widget.task.id,
     );
 
     if (!mounted) return;
     setState(() {
-      _messages.add(MessageModel(
-        id: msgId, text: decrypted,
-        senderId: (m['senderId'] as String?) ?? '',
-        senderName: (m['senderName'] as String?) ?? '',
-        senderColor: Color((m['senderColor'] as int?) ?? 0xFF5E5CE6),
-        isMe: false,
-        createdAt: DateTime.tryParse((m['createdAt'] as String?) ?? '') ?? DateTime.now(),
-      ));
+      _messages.add(
+        MessageModel(
+          id: msgId,
+          text: decrypted,
+          senderId: (m['senderId'] as String?) ?? '',
+          senderName: (m['senderName'] as String?) ?? '',
+          senderColor: Color((m['senderColor'] as int?) ?? 0xFF5E5CE6),
+          isMe: false,
+          createdAt:
+              DateTime.tryParse((m['createdAt'] as String?) ?? '') ??
+              DateTime.now(),
+        ),
+      );
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scrollCtrl.hasClients) {
@@ -144,7 +153,9 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
           senderName: (r['sender_name'] as String?) ?? '',
           senderColor: Color(r['sender_color'] as int? ?? 0xFF5E5CE6),
           isMe: (r['sender_id'] as String?) == session.currentUserId,
-          createdAt: DateTime.fromMillisecondsSinceEpoch(r['created_at'] as int),
+          createdAt: DateTime.fromMillisecondsSinceEpoch(
+            r['created_at'] as int,
+          ),
         );
       }).toList();
       _loadingMessages = false;
@@ -177,9 +188,12 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
     }
     if (!mounted) return;
     final displayMsg = MessageModel(
-      id: msg.id, text: text,
-      senderId: msg.senderId, senderName: msg.senderName,
-      senderColor: msg.senderColor, isMe: true,
+      id: msg.id,
+      text: text,
+      senderId: msg.senderId,
+      senderName: msg.senderName,
+      senderColor: msg.senderColor,
+      isMe: true,
       createdAt: msg.createdAt,
     );
     setState(() {
@@ -204,235 +218,264 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
     final l10n = context.l10n;
     return SizedBox.expand(
       child: SheetSurface(
-      child: Column(
-        mainAxisSize: MainAxisSize.max,
-        children: [
-          // Handle
-          Container(
-            width: 36,
-            height: 5,
-            margin: const EdgeInsets.symmetric(vertical: 10),
-            decoration: BoxDecoration(
-              color: AppColors.border,
-              borderRadius: BorderRadius.circular(3),
+        child: Column(
+          mainAxisSize: MainAxisSize.max,
+          children: [
+            // Handle
+            Container(
+              width: 36,
+              height: 5,
+              margin: const EdgeInsets.symmetric(vertical: 10),
+              decoration: BoxDecoration(
+                color: AppColors.border,
+                borderRadius: BorderRadius.circular(3),
+              ),
             ),
-          ),
-          // Header
-          Container(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 14),
-            decoration: const BoxDecoration(
-              border: Border(bottom: BorderSide(color: AppColors.border)),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: task.groupColor,
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    task.groupInitial,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 18,
+            // Header
+            Container(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 14),
+              decoration: const BoxDecoration(
+                border: Border(bottom: BorderSide(color: AppColors.border)),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: task.groupColor,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      task.groupInitial,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 18,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        task.title,
-                        style: const TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.fg,
-                          height: 1.3,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          Text(
-                            task.groupName ?? l10n.personal,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: task.groupColor,
-                              fontWeight: FontWeight.w600,
-                            ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          task.title,
+                          style: const TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.fg,
+                            height: 1.3,
                           ),
-                          if (task.assignedTo != null) ...[
-                            const Text(' · ',
-                                style: TextStyle(color: AppColors.muted)),
-                            const Text(
-                              'from Sarah',
-                              style: TextStyle(
-                                  fontSize: 12, color: AppColors.muted),
-                            ),
-                          ],
-                          if (task.dueDate != null) ...[
-                            const Text(' · ',
-                                style: TextStyle(color: AppColors.muted)),
+                        ),
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
                             Text(
-                              DateFormat.yMMMd(l10n.localeName)
-                                  .add_jm()
-                                  .format(task.dueDate!),
+                              task.groupName ?? l10n.personal,
                               style: TextStyle(
                                 fontSize: 12,
-                                color: task.isOverdue
-                                    ? AppColors.accentRed
-                                    : AppColors.muted,
+                                color: task.groupColor,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
+                            if (task.assignedTo != null) ...[
+                              const Text(
+                                ' · ',
+                                style: TextStyle(color: AppColors.muted),
+                              ),
+                              const Text(
+                                'from Sarah',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.muted,
+                                ),
+                              ),
+                            ],
+                            if (task.dueDate != null) ...[
+                              const Text(
+                                ' · ',
+                                style: TextStyle(color: AppColors.muted),
+                              ),
+                              Text(
+                                TaskFormat.isDateOnly(task.dueDate!)
+                                    ? '${DateFormat.yMMMd(l10n.localeName).format(task.dueDate!)} ${TaskFormat.allDayLabel(l10n)}'
+                                    : DateFormat.yMMMd(
+                                        l10n.localeName,
+                                      ).add_jm().format(task.dueDate!),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: task.isOverdue
+                                      ? AppColors.accentRed
+                                      : AppColors.muted,
+                                ),
+                              ),
+                            ],
                           ],
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                GestureDetector(
-                  onTap: () {
-                    HapticFeedback.lightImpact();
-                    widget.onToggle();
-                    setState(() => _isDone = !_isDone);
-                  },
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: _isDone
-                          ? AppColors.accentGreen
-                          : Colors.transparent,
-                      border: Border.all(
-                        color: _isDone
-                            ? AppColors.accentGreen
-                            : AppColors.border,
-                        width: 2,
-                      ),
-                    ),
-                    child: _isDone
-                        ? const Icon(Icons.check,
-                            size: 18, color: Colors.white)
-                        : null,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          // Chat thread — Expanded forces it to fill remaining space so input stays at bottom
-          Expanded(
-            child: _loadingMessages
-                ? const Center(child: CircularProgressIndicator())
-                : _messages.isEmpty
-                ? Padding(
-                    padding: const EdgeInsets.all(32),
-                    child: Text(
-                      l10n.noComments,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: AppColors.muted, fontSize: 14),
-                    ),
-                  )
-                : ListView.builder(
-                    controller: _scrollCtrl,
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 20, vertical: 12),
-                    itemCount: _messages.length,
-                    itemBuilder: (_, i) {
-                      final msg = _messages[i];
-                      final showTime = i == 0 ||
-                          _messages[i].createdAt
-                                  .difference(_messages[i - 1].createdAt)
-                                  .inMinutes >
-                              10;
-                      return Column(
-                        children: [
-                          if (showTime)
-                            Padding(
-                              padding:
-                                  const EdgeInsets.symmetric(vertical: 6),
-                              child: Text(
-                                DateFormat.jm(l10n.localeName)
-                                    .format(msg.createdAt),
-                                style: const TextStyle(
-                                    fontSize: 11, color: AppColors.muted),
-                              ),
-                            ),
-                          _ChatBubble(message: msg),
-                          const SizedBox(height: 6),
-                        ],
-                      );
-                    },
-                  ),
-          ),
-          // Input bar
-          Container(
-            padding: EdgeInsets.fromLTRB(
-              14, 10, 14,
-              10 + MediaQuery.of(context).viewInsets.bottom,
-            ),
-            decoration: const BoxDecoration(
-              color: AppColors.bg,
-              border: Border(top: BorderSide(color: AppColors.border)),
-            ),
-            child: SafeArea(
-              top: false,
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _inputCtrl,
-                      onChanged: (v) =>
-                          setState(() => _canSend = v.trim().isNotEmpty),
-                      onSubmitted: (_) => _sendMessage(),
-                      style: const TextStyle(fontSize: 15),
-                      decoration: InputDecoration(
-                        hintText: l10n.addComment,
-                        hintStyle: const TextStyle(color: AppColors.muted),
-                        filled: true,
-                        fillColor: AppColors.surface,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(22),
-                          borderSide: BorderSide.none,
                         ),
-                        contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16, vertical: 10),
-                        isDense: true,
-                      ),
+                      ],
                     ),
                   ),
-                  const SizedBox(width: 8),
                   GestureDetector(
-                    onTap: _canSend ? _sendMessage : null,
+                    onTap: () {
+                      HapticFeedback.lightImpact();
+                      widget.onToggle();
+                      setState(() => _isDone = !_isDone);
+                    },
                     child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 180),
-                      width: 34,
-                      height: 34,
+                      duration: const Duration(milliseconds: 200),
+                      width: 36,
+                      height: 36,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: _canSend
-                            ? AppColors.accent
-                            : AppColors.accent.withValues(alpha: 0.3),
+                        color: _isDone
+                            ? AppColors.accentGreen
+                            : Colors.transparent,
+                        border: Border.all(
+                          color: _isDone
+                              ? AppColors.accentGreen
+                              : AppColors.border,
+                          width: 2,
+                        ),
                       ),
-                      child: const Icon(Icons.send_rounded,
-                          size: 16, color: Colors.white),
+                      child: _isDone
+                          ? const Icon(
+                              Icons.check,
+                              size: 18,
+                              color: Colors.white,
+                            )
+                          : null,
                     ),
                   ),
                 ],
               ),
             ),
-          ),
-        ],
+            // Chat thread — Expanded forces it to fill remaining space so input stays at bottom
+            Expanded(
+              child: _loadingMessages
+                  ? const Center(child: CircularProgressIndicator())
+                  : _messages.isEmpty
+                  ? Padding(
+                      padding: const EdgeInsets.all(32),
+                      child: Text(
+                        l10n.noComments,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: AppColors.muted,
+                          fontSize: 14,
+                        ),
+                      ),
+                    )
+                  : ListView.builder(
+                      controller: _scrollCtrl,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 12,
+                      ),
+                      itemCount: _messages.length,
+                      itemBuilder: (_, i) {
+                        final msg = _messages[i];
+                        final showTime =
+                            i == 0 ||
+                            _messages[i].createdAt
+                                    .difference(_messages[i - 1].createdAt)
+                                    .inMinutes >
+                                10;
+                        return Column(
+                          children: [
+                            if (showTime)
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 6,
+                                ),
+                                child: Text(
+                                  DateFormat.jm(
+                                    l10n.localeName,
+                                  ).format(msg.createdAt),
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: AppColors.muted,
+                                  ),
+                                ),
+                              ),
+                            _ChatBubble(message: msg),
+                            const SizedBox(height: 6),
+                          ],
+                        );
+                      },
+                    ),
+            ),
+            // Input bar
+            Container(
+              padding: EdgeInsets.fromLTRB(
+                14,
+                10,
+                14,
+                10 + MediaQuery.of(context).viewInsets.bottom,
+              ),
+              decoration: const BoxDecoration(
+                color: AppColors.bg,
+                border: Border(top: BorderSide(color: AppColors.border)),
+              ),
+              child: SafeArea(
+                top: false,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _inputCtrl,
+                        onChanged: (v) =>
+                            setState(() => _canSend = v.trim().isNotEmpty),
+                        onSubmitted: (_) => _sendMessage(),
+                        style: const TextStyle(fontSize: 15),
+                        decoration: InputDecoration(
+                          hintText: l10n.addComment,
+                          hintStyle: const TextStyle(color: AppColors.muted),
+                          filled: true,
+                          fillColor: AppColors.surface,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(22),
+                            borderSide: BorderSide.none,
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 10,
+                          ),
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    GestureDetector(
+                      onTap: _canSend ? _sendMessage : null,
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: _canSend
+                              ? AppColors.accent
+                              : AppColors.accent.withValues(alpha: 0.3),
+                        ),
+                        child: const Icon(
+                          Icons.send_rounded,
+                          size: 16,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
-    ));
+    );
   }
 }
 
@@ -444,8 +487,7 @@ class _ChatBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final isMe = message.isMe;
     return Row(
-      mainAxisAlignment:
-          isMe ? MainAxisAlignment.end : MainAxisAlignment.start,
+      mainAxisAlignment: isMe ? MainAxisAlignment.end : MainAxisAlignment.start,
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
         if (!isMe) ...[
@@ -455,7 +497,10 @@ class _ChatBubble extends StatelessWidget {
             child: Text(
               message.senderName[0],
               style: const TextStyle(
-                  fontSize: 10, color: Colors.white, fontWeight: FontWeight.w700),
+                fontSize: 10,
+                color: Colors.white,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
           const SizedBox(width: 6),
@@ -491,7 +536,10 @@ class _ChatBubble extends StatelessWidget {
             child: const Text(
               'M',
               style: TextStyle(
-                  fontSize: 10, color: Colors.white, fontWeight: FontWeight.w700),
+                fontSize: 10,
+                color: Colors.white,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
         ],

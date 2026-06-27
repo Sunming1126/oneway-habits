@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:uuid/uuid.dart';
 import '../../core/constants/app_colors.dart';
 import '../../data/models/habit_model.dart';
+import 'app_toast.dart';
 import 'sheet_surface.dart';
 
 class HabitCheckInSheet extends StatefulWidget {
@@ -28,11 +29,8 @@ class HabitCheckInSheet extends StatefulWidget {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       barrierColor: Colors.black.withValues(alpha: 0.22),
-      builder: (_) => HabitCheckInSheet(
-        habit: habit,
-        existing: existing,
-        date: date,
-      ),
+      builder: (_) =>
+          HabitCheckInSheet(habit: habit, existing: existing, date: date),
     );
   }
 
@@ -51,11 +49,12 @@ class _HabitCheckInSheetState extends State<HabitCheckInSheet> {
     final e = widget.existing;
     _isCompleted = e?.isCompleted ?? true;
     _quantityCtrl = TextEditingController(
-        text: e?.quantity != null
-            ? (e!.quantity! % 1 == 0
+      text: e?.quantity != null
+          ? (e!.quantity! % 1 == 0
                 ? e.quantity!.toInt().toString()
                 : e.quantity!.toStringAsFixed(1))
-            : '');
+          : '',
+    );
     _noteCtrl = TextEditingController(text: e?.note ?? '');
   }
 
@@ -72,11 +71,11 @@ class _HabitCheckInSheetState extends State<HabitCheckInSheet> {
     if (habit.type == HabitType.quantifiable) {
       final qty = double.tryParse(_quantityCtrl.text.trim());
       if (qty == null || qty <= 0) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('请输入有效的数量'),
-            behavior: SnackBarBehavior.floating,
-          ),
+        showAppToast(
+          context,
+          message: '请输入有效的数量',
+          icon: Icons.info_outline_rounded,
+          accent: AppColors.accentOrange,
         );
         return;
       }
@@ -118,7 +117,8 @@ class _HabitCheckInSheetState extends State<HabitCheckInSheet> {
             // Handle
             Center(
               child: Container(
-                width: 40, height: 4,
+                width: 40,
+                height: 4,
                 margin: const EdgeInsets.only(top: 12, bottom: 16),
                 decoration: BoxDecoration(
                   color: AppColors.muted.withValues(alpha: 0.3),
@@ -131,13 +131,17 @@ class _HabitCheckInSheetState extends State<HabitCheckInSheet> {
             Row(
               children: [
                 Container(
-                  width: 44, height: 44,
+                  width: 44,
+                  height: 44,
                   decoration: BoxDecoration(
                     color: color.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Center(
-                    child: Text(habit.emoji, style: const TextStyle(fontSize: 24)),
+                    child: Text(
+                      habit.emoji,
+                      style: const TextStyle(fontSize: 24),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -145,11 +149,14 @@ class _HabitCheckInSheetState extends State<HabitCheckInSheet> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(habit.title,
-                          style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.fg)),
+                      Text(
+                        habit.title,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.fg,
+                        ),
+                      ),
                       Text(
                         _formatDate(widget.date),
                         style: TextStyle(fontSize: 12, color: AppColors.muted),
@@ -161,16 +168,22 @@ class _HabitCheckInSheetState extends State<HabitCheckInSheet> {
                   GestureDetector(
                     onTap: () => Navigator.of(context).pop(null),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
                       decoration: BoxDecoration(
                         color: AppColors.accentRed.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: Text('撤销打卡',
-                          style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.accentRed)),
+                      child: Text(
+                        '撤销打卡',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.accentRed,
+                        ),
+                      ),
                     ),
                   ),
               ],
@@ -200,9 +213,7 @@ class _HabitCheckInSheetState extends State<HabitCheckInSheet> {
               ),
             ] else ...[
               // Quantity input
-              _SectionLabel(
-                '数量${habit.unit != null ? '（${habit.unit}）' : ''}',
-              ),
+              _SectionLabel('数量${habit.unit != null ? '（${habit.unit}）' : ''}'),
               const SizedBox(height: 10),
               Row(
                 children: [
@@ -210,11 +221,14 @@ class _HabitCheckInSheetState extends State<HabitCheckInSheet> {
                     onTap: () {
                       final v = double.tryParse(_quantityCtrl.text) ?? 0;
                       if (v > 0) {
-                        _quantityCtrl.text = (v - 1).toStringAsFixed(v - 1 % 1 == 0 ? 0 : 1);
+                        _quantityCtrl.text = (v - 1).toStringAsFixed(
+                          v - 1 % 1 == 0 ? 0 : 1,
+                        );
                       }
                     },
                     child: Container(
-                      width: 44, height: 44,
+                      width: 44,
+                      height: 44,
                       decoration: BoxDecoration(
                         color: color.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(12),
@@ -229,12 +243,17 @@ class _HabitCheckInSheetState extends State<HabitCheckInSheet> {
                       decoration: BoxDecoration(
                         color: AppColors.surface,
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: color.withValues(alpha: 0.4), width: 1.5),
+                        border: Border.all(
+                          color: color.withValues(alpha: 0.4),
+                          width: 1.5,
+                        ),
                       ),
                       child: TextField(
                         controller: _quantityCtrl,
                         textAlign: TextAlign.center,
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
                         style: TextStyle(
                           fontSize: 24,
                           fontWeight: FontWeight.w700,
@@ -242,9 +261,13 @@ class _HabitCheckInSheetState extends State<HabitCheckInSheet> {
                         ),
                         decoration: InputDecoration(
                           hintText: '0',
-                          hintStyle: TextStyle(color: color.withValues(alpha: 0.3)),
+                          hintStyle: TextStyle(
+                            color: color.withValues(alpha: 0.3),
+                          ),
                           border: InputBorder.none,
-                          contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                          contentPadding: const EdgeInsets.symmetric(
+                            vertical: 10,
+                          ),
                         ),
                       ),
                     ),
@@ -256,7 +279,8 @@ class _HabitCheckInSheetState extends State<HabitCheckInSheet> {
                       _quantityCtrl.text = (v + 1).toInt().toString();
                     },
                     child: Container(
-                      width: 44, height: 44,
+                      width: 44,
+                      height: 44,
                       decoration: BoxDecoration(
                         color: color.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(12),
@@ -294,7 +318,9 @@ class _HabitCheckInSheetState extends State<HabitCheckInSheet> {
                 style: const TextStyle(fontSize: 14, color: AppColors.fg),
                 decoration: InputDecoration(
                   hintText: '今天有什么感受？',
-                  hintStyle: TextStyle(color: AppColors.muted.withValues(alpha: 0.5)),
+                  hintStyle: TextStyle(
+                    color: AppColors.muted.withValues(alpha: 0.5),
+                  ),
                   contentPadding: const EdgeInsets.all(12),
                   border: InputBorder.none,
                 ),
@@ -359,13 +385,15 @@ class _SectionLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Align(
       alignment: Alignment.centerLeft,
-      child: Text(text,
-          style: const TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: AppColors.muted,
-            letterSpacing: 0.5,
-          )),
+      child: Text(
+        text,
+        style: const TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: AppColors.muted,
+          letterSpacing: 0.5,
+        ),
+      ),
     );
   }
 }

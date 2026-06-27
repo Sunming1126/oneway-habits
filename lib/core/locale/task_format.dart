@@ -68,11 +68,25 @@ class TaskFormat {
     final today = DateTime(now.year, now.month, now.day);
     final dueDay = DateTime(dt.year, dt.month, dt.day);
     final diff = dueDay.difference(today).inDays;
+    if (isDateOnly(dt)) {
+      if (diff == 0) return l10n.todayAt(allDayLabel(l10n));
+      if (diff == 1) return l10n.tomorrowAt(allDayLabel(l10n));
+      final dateStr = DateFormat.Md(l10n.localeName).format(dt);
+      return l10n.dateAt(dateStr, allDayLabel(l10n));
+    }
     final timeStr = _dateTimePickerTimeOfDay(l10n, dt);
     if (diff == 0) return l10n.todayAt(timeStr);
     if (diff == 1) return l10n.tomorrowAt(timeStr);
     final dateStr = DateFormat.Md(l10n.localeName).format(dt);
     return l10n.dateAt(dateStr, timeStr);
+  }
+
+  static String allDayLabel(AppLocalizations l10n) {
+    final locale = l10n.localeName;
+    if (locale.startsWith('zh')) return '全天';
+    if (locale.startsWith('ja')) return '終日';
+    if (locale.startsWith('es')) return 'Todo el día';
+    return 'All-day';
   }
 
   static String _timeOfDay(AppLocalizations l10n, DateTime dt) {

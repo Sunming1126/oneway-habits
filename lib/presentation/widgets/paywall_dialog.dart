@@ -3,6 +3,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/locale/locale_service.dart';
 import '../../data/services/quota_service.dart';
 import '../../data/services/subscription_manager.dart';
+import 'app_toast.dart';
 
 class PaywallDialog extends StatefulWidget {
   final SubscriptionManager subscriptionManager;
@@ -24,10 +25,8 @@ class PaywallDialog extends StatefulWidget {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       barrierColor: Colors.black.withValues(alpha: 0.5),
-      builder: (_) => PaywallDialog(
-        subscriptionManager: manager,
-        currentStatus: status,
-      ),
+      builder: (_) =>
+          PaywallDialog(subscriptionManager: manager, currentStatus: status),
     );
   }
 
@@ -41,11 +40,9 @@ class _PaywallDialogState extends State<PaywallDialog> {
 
   bool get isChinese => LocaleService.instance.isChinese;
 
-  String get _monthlyPrice =>
-      widget.subscriptionManager.getMonthlyPrice();
+  String get _monthlyPrice => widget.subscriptionManager.getMonthlyPrice();
 
-  String get _yearlyPrice =>
-      widget.subscriptionManager.getYearlyPrice();
+  String get _yearlyPrice => widget.subscriptionManager.getYearlyPrice();
 
   Future<void> _subscribe(String plan) async {
     if (_purchasing) return;
@@ -63,29 +60,23 @@ class _PaywallDialogState extends State<PaywallDialog> {
 
     if (!mounted) return;
     if (ok) {
-      Navigator.pop(context);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(isChinese ? '订阅成功！' : 'Subscription activated!'),
-          backgroundColor: AppColors.accentGreen,
-          behavior: SnackBarBehavior.floating,
-          margin: const EdgeInsets.fromLTRB(16, 0, 16, 100),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        ),
+      showAppToast(
+        context,
+        message: isChinese ? '订阅成功！' : 'Subscription activated!',
+        icon: Icons.check_rounded,
+        accent: AppColors.accentGreen,
       );
+      Navigator.pop(context);
     } else {
       setState(() {
         _purchasing = false;
         _purchasingPlan = null;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(isChinese ? '订阅失败，请稍后重试' : 'Purchase failed, please try again'),
-          backgroundColor: AppColors.accentRed,
-          behavior: SnackBarBehavior.floating,
-          margin: const EdgeInsets.fromLTRB(16, 0, 16, 100),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        ),
+      showAppToast(
+        context,
+        message: isChinese ? '订阅失败，请稍后重试' : 'Purchase failed, please try again',
+        icon: Icons.error_outline_rounded,
+        accent: AppColors.accentRed,
       );
     }
   }
@@ -106,7 +97,8 @@ class _PaywallDialogState extends State<PaywallDialog> {
             children: [
               // Drag handle
               Container(
-                width: 36, height: 5,
+                width: 36,
+                height: 5,
                 decoration: BoxDecoration(
                   color: AppColors.border,
                   borderRadius: BorderRadius.circular(3),
@@ -116,20 +108,27 @@ class _PaywallDialogState extends State<PaywallDialog> {
 
               // Header
               Container(
-                width: 56, height: 56,
+                width: 56,
+                height: 56,
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     colors: [AppColors.accent, AppColors.accentPurple],
                   ),
                   borderRadius: BorderRadius.circular(16),
                 ),
-                child: const Icon(Icons.workspace_premium_rounded, color: Colors.white, size: 28),
+                child: const Icon(
+                  Icons.workspace_premium_rounded,
+                  color: Colors.white,
+                  size: 28,
+                ),
               ),
               const SizedBox(height: 14),
               Text(
                 isChinese ? '今日免费次数已用完' : 'Daily Free Quota Reached',
                 style: const TextStyle(
-                  fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.fg,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.fg,
                 ),
               ),
               const SizedBox(height: 6),
@@ -138,7 +137,11 @@ class _PaywallDialogState extends State<PaywallDialog> {
                     ? '免费用户每月 ${status.monthlyLimit} 条语音记录\n订阅解锁无限语音记录'
                     : 'Free plan: ${status.monthlyLimit} voice records per month\nSubscribe for unlimited access',
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 13, color: AppColors.muted, height: 1.5),
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: AppColors.muted,
+                  height: 1.5,
+                ),
               ),
               const SizedBox(height: 20),
 
@@ -162,7 +165,11 @@ class _PaywallDialogState extends State<PaywallDialog> {
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.star_rounded, color: Colors.amber, size: 22),
+                      const Icon(
+                        Icons.star_rounded,
+                        color: Colors.amber,
+                        size: 22,
+                      ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(
@@ -173,12 +180,17 @@ class _PaywallDialogState extends State<PaywallDialog> {
                                 Text(
                                   isChinese ? '年度订阅' : 'Yearly',
                                   style: const TextStyle(
-                                    fontSize: 16, fontWeight: FontWeight.w800, color: Colors.white,
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w800,
+                                    color: Colors.white,
                                   ),
                                 ),
                                 const SizedBox(width: 8),
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 2,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: Colors.white.withValues(alpha: 0.2),
                                     borderRadius: BorderRadius.circular(8),
@@ -186,7 +198,8 @@ class _PaywallDialogState extends State<PaywallDialog> {
                                   child: Text(
                                     isChinese ? '推荐' : 'Best Value',
                                     style: const TextStyle(
-                                      fontSize: 10, fontWeight: FontWeight.w700,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
                                       color: Colors.white,
                                     ),
                                   ),
@@ -197,13 +210,18 @@ class _PaywallDialogState extends State<PaywallDialog> {
                             Text(
                               _yearlyPrice,
                               style: const TextStyle(
-                                fontSize: 18, fontWeight: FontWeight.w800, color: Colors.white,
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
                               ),
                             ),
                             Text(
-                              isChinese ? '约 \$4.17/月，折合 \$49.9/年' : '~\$4.17/mo, billed \$49.9/yr',
+                              isChinese
+                                  ? '约 \$4.17/月，折合 \$49.9/年'
+                                  : '~\$4.17/mo, billed \$49.9/yr',
                               style: TextStyle(
-                                fontSize: 11, color: Colors.white.withValues(alpha: 0.7),
+                                fontSize: 11,
+                                color: Colors.white.withValues(alpha: 0.7),
                               ),
                             ),
                           ],
@@ -228,7 +246,11 @@ class _PaywallDialogState extends State<PaywallDialog> {
                   ),
                   child: Row(
                     children: [
-                      Icon(Icons.calendar_today_rounded, color: AppColors.muted.withValues(alpha: 0.6), size: 20),
+                      Icon(
+                        Icons.calendar_today_rounded,
+                        color: AppColors.muted.withValues(alpha: 0.6),
+                        size: 20,
+                      ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(
@@ -237,20 +259,25 @@ class _PaywallDialogState extends State<PaywallDialog> {
                             Text(
                               isChinese ? '月度订阅' : 'Monthly',
                               style: const TextStyle(
-                                fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.fg,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.fg,
                               ),
                             ),
                             const SizedBox(height: 2),
                             Text(
                               _monthlyPrice,
                               style: const TextStyle(
-                                fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.fg,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.fg,
                               ),
                             ),
                             Text(
                               isChinese ? '每月自动续费' : 'Billed monthly',
                               style: const TextStyle(
-                                fontSize: 11, color: AppColors.muted,
+                                fontSize: 11,
+                                color: AppColors.muted,
                               ),
                             ),
                           ],
@@ -281,10 +308,15 @@ class _PaywallDialogState extends State<PaywallDialog> {
   Widget _buildArrow() {
     if (_purchasing) {
       return const SizedBox(
-        width: 20, height: 20,
+        width: 20,
+        height: 20,
         child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white54),
       );
     }
-    return Icon(Icons.chevron_right, color: AppColors.muted.withValues(alpha: 0.5), size: 20);
+    return Icon(
+      Icons.chevron_right,
+      color: AppColors.muted.withValues(alpha: 0.5),
+      size: 20,
+    );
   }
 }

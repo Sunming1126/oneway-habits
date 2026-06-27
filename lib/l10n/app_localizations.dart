@@ -1317,50 +1317,74 @@ abstract class AppLocalizations {
   /// No description provided for @guideStep0Title.
   ///
   /// In en, this message translates to:
-  /// **'Tasks & Schedule'**
+  /// **'Tasks Tab'**
   String get guideStep0Title;
 
   /// No description provided for @guideStep0Desc.
   ///
   /// In en, this message translates to:
-  /// **'This is the \'Tasks\' page. It focuses on tasks for the selected date. Use the weekly calendar to switch days, and toggle between list and schedule views.'**
+  /// **'Open Tasks here. Review today or the selected date, switch between list and schedule views, and manage reminders, priority, and all-day items.'**
   String get guideStep0Desc;
 
   /// No description provided for @guideStep1Title.
   ///
   /// In en, this message translates to:
-  /// **'AI Voice Expenses'**
+  /// **'Expenses Tab'**
   String get guideStep1Title;
 
   /// No description provided for @guideStep1Desc.
   ///
   /// In en, this message translates to:
-  /// **'This is the \'Expenses\' page. It currently connects to expense records and the monthly calendar view. Voice expense tracking will be added later so you can log income and spending in one sentence.'**
+  /// **'Open Expenses here. View income, spending, category stats, and records by date, or quickly add daily transactions.'**
   String get guideStep1Desc;
 
   /// No description provided for @guideStep2Title.
   ///
   /// In en, this message translates to:
-  /// **'✍️ Voice & Manual Notes'**
+  /// **'Notes Tab'**
   String get guideStep2Title;
 
   /// No description provided for @guideStep2Desc.
   ///
   /// In en, this message translates to:
-  /// **'This is the \'Notes\' page. Press and hold the microphone for real-time speech-to-text, or tap the \'+\' button to write manual notes. Our smart cloud pipeline securely parses and saves your thoughts.'**
+  /// **'Open Notes here. Capture text, photos, recordings, and moods, then revisit your days by date.'**
   String get guideStep2Desc;
 
   /// No description provided for @guideStep3Title.
   ///
   /// In en, this message translates to:
-  /// **'⚙️ Settings & Gradient Themes'**
+  /// **'Profile Tab'**
   String get guideStep3Title;
 
   /// No description provided for @guideStep3Desc.
   ///
   /// In en, this message translates to:
-  /// **'This is the \'Profile\' page. Customize your username and avatar color, toggle lock screen widgets, or choose from a selection of stunning glassmorphic background gradient themes.'**
+  /// **'Open Profile here. Manage your profile, membership, themes, language, and the beginner guide.'**
   String get guideStep3Desc;
+
+  /// No description provided for @guideStep4Title.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice Button'**
+  String get guideStep4Title;
+
+  /// No description provided for @guideStep4Desc.
+  ///
+  /// In en, this message translates to:
+  /// **'Press and hold the microphone to speak. AI detects your intent, routes it to a task, expense, or note when possible, and organizes the result. Release to create, or drag away to cancel.'**
+  String get guideStep4Desc;
+
+  /// No description provided for @guideStep5Title.
+  ///
+  /// In en, this message translates to:
+  /// **'Draggable Plus'**
+  String get guideStep5Title;
+
+  /// No description provided for @guideStep5Desc.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag this plus button to either screen edge. Tap it to add in the current page: a task in Tasks, a transaction in Expenses, or a manual note in Notes.'**
+  String get guideStep5Desc;
 
   /// No description provided for @speakTooShort.
   ///
@@ -2046,11 +2070,41 @@ abstract class AppLocalizations {
   /// **'With audio'**
   String get filterByAudio;
 
+  /// No description provided for @filterByFavorite.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorites'**
+  String get filterByFavorite;
+
   /// No description provided for @editAction.
   ///
   /// In en, this message translates to:
   /// **'Edit'**
   String get editAction;
+
+  /// No description provided for @favoriteAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorite'**
+  String get favoriteAction;
+
+  /// No description provided for @unfavoriteAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Unfavorite'**
+  String get unfavoriteAction;
+
+  /// No description provided for @favoriteAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Added to favorites'**
+  String get favoriteAdded;
+
+  /// No description provided for @favoriteRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed from favorites'**
+  String get favoriteRemoved;
 
   /// No description provided for @noteRecordSaveFailedRetry.
   ///

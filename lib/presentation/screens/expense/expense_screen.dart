@@ -11,7 +11,9 @@ import '../../../data/services/cloud_service.dart';
 import '../../../data/services/database_service.dart';
 import '../../../data/services/session_service.dart';
 import '../../widgets/app_toast.dart';
+import '../../widgets/glass_datetime_picker_sheet.dart';
 import '../../widgets/glass_container.dart';
+import '../../widgets/swipe_delete_background.dart';
 
 class ExpenseScreen extends StatefulWidget {
   final ValueNotifier<int>? reloadTrigger;
@@ -257,12 +259,12 @@ class _ExpenseScreenState extends State<ExpenseScreen>
   }
 
   void _openMonthPicker() async {
-    final picked = await showDatePicker(
-      context: context,
+    final picked = await GlassDateTimePickerSheet.pickDate(
+      context,
       initialDate: _selectedMonth,
       firstDate: DateTime(2020),
-      lastDate: DateTime.now().add(const Duration(days: 365)),
-      initialDatePickerMode: DatePickerMode.year,
+      lastDate: DateTime(2040, 12, 31),
+      title: context.l10n.expenseDate,
     );
     if (picked != null) {
       setState(() {
@@ -810,7 +812,6 @@ class _ExpenseScreenState extends State<ExpenseScreen>
     );
   }
 
-
   String _moneyText(double value, {bool signed = false}) {
     final prefix = signed
         ? value >= 0
@@ -1244,7 +1245,9 @@ class _CategoryShareCardState extends State<_CategoryShareCard> {
                                   Text(
                                     _expanded
                                         ? context.l10n.collapseLabel
-                                        : context.l10n.expandAllCategories(widget.shares.length),
+                                        : context.l10n.expandAllCategories(
+                                            widget.shares.length,
+                                          ),
                                     style: TextStyle(
                                       color: AppColors.accent,
                                       fontSize: 12,
@@ -1494,7 +1497,7 @@ class _ExpenseDaySection extends StatelessWidget {
   }
 }
 
-class _ExpenseCard extends StatelessWidget {
+class _ExpenseCard extends StatefulWidget {
   final ExpenseModel expense;
   final VoidCallback onDelete;
   final VoidCallback onEdit;
@@ -1506,156 +1509,192 @@ class _ExpenseCard extends StatelessWidget {
   });
 
   @override
+  State<_ExpenseCard> createState() => _ExpenseCardState();
+}
+
+class _ExpenseCardState extends State<_ExpenseCard> {
+  bool _showSwipeCornerFill = false;
+
+  void _handleDismissUpdate(DismissUpdateDetails details) {
+    final active =
+        details.direction == DismissDirection.endToStart &&
+        details.progress > 0.002;
+    if (active == _showSwipeCornerFill) return;
+    setState(() => _showSwipeCornerFill = active);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final isIncome = expense.amount >= 0;
-    final color = expense.categoryColor;
-    final catInfo = expense.categoryInfo;
-    final categoryName = _expenseCategoryName(l10n, expense.category);
+    final isIncome = widget.expense.amount >= 0;
+    final color = widget.expense.categoryColor;
+    final catInfo = widget.expense.categoryInfo;
+    final categoryName = _expenseCategoryName(l10n, widget.expense.category);
 
     return Dismissible(
-      key: Key(expense.id),
+      key: Key(widget.expense.id),
       direction: DismissDirection.endToStart,
+      dismissThresholds: const {DismissDirection.endToStart: 0.34},
+      movementDuration: const Duration(milliseconds: 220),
+      resizeDuration: const Duration(milliseconds: 160),
       confirmDismiss: (_) async => true,
-      onDismissed: (_) => onDelete(),
-      background: Container(
+      onUpdate: _handleDismissUpdate,
+      onDismissed: (_) => widget.onDelete(),
+      background: SwipeDeleteBackground(
+        label: l10n.delete,
         margin: const EdgeInsets.only(bottom: 10),
-        decoration: BoxDecoration(
-          color: AppColors.accentRed,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        alignment: Alignment.centerRight,
-        padding: const EdgeInsets.only(right: 22),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.delete_outline, color: Colors.white, size: 22),
-            const SizedBox(height: 2),
-            Text(
-              l10n.delete,
-              style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.8),
-                fontSize: 10,
-              ),
-            ),
-          ],
-        ),
+        borderRadius: 16,
       ),
       child: Container(
         margin: const EdgeInsets.only(bottom: 10),
-        child: GlassContainer(
-          margin: EdgeInsets.zero,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          borderRadius: 16,
-          child: Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  catInfo?.iconData ?? Icons.receipt,
-                  color: color,
-                  size: 22,
+        child: Stack(
+          children: [
+            if (_showSwipeCornerFill) ...[
+              Positioned(
+                top: 0,
+                right: 0,
+                width: 30,
+                height: 24,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: AppColors.accentRed.withValues(alpha: 0.30),
+                  ),
                 ),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      expense.description.isNotEmpty
-                          ? expense.description
-                          : categoryName,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.fg,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+              Positioned(
+                right: 0,
+                bottom: 0,
+                width: 30,
+                height: 24,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: AppColors.accentRed.withValues(alpha: 0.30),
+                  ),
+                ),
+              ),
+            ],
+            GlassContainer(
+              margin: EdgeInsets.zero,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              borderRadius: 16,
+              child: Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: color.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(12),
                     ),
-                    const SizedBox(height: 3),
-                    Row(
+                    child: Icon(
+                      catInfo?.iconData ?? Icons.receipt,
+                      color: color,
+                      size: 22,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          '$categoryName · ${_expenseTimeLabel(expense.expenseDate)}',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: AppColors.muted,
+                          widget.expense.description.isNotEmpty
+                              ? widget.expense.description
+                              : categoryName,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.fg,
                           ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              Text(
-                expense.amountLabel,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: isIncome
-                      ? AppColors.accentGreen
-                      : AppColors.accentOrange,
-                ),
-              ),
-              const SizedBox(width: 4),
-              PopupMenuButton<String>(
-                icon: Icon(Icons.more_vert, size: 20, color: AppColors.muted),
-                padding: EdgeInsets.zero,
-                onSelected: (val) {
-                  if (val == 'edit') onEdit();
-                  if (val == 'delete') onDelete();
-                },
-                itemBuilder: (_) => [
-                  PopupMenuItem(
-                    value: 'edit',
-                    height: 40,
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.edit_outlined,
-                          size: 18,
-                          color: AppColors.accentBlue,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          l10n.expenseEditRecord,
-                          style: TextStyle(fontSize: 14, color: AppColors.fg),
+                        const SizedBox(height: 3),
+                        Row(
+                          children: [
+                            Text(
+                              '$categoryName · ${_expenseTimeLabel(widget.expense.expenseDate)}',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppColors.muted,
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
                   ),
-                  PopupMenuItem(
-                    value: 'delete',
-                    height: 40,
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.delete_outline,
-                          size: 18,
-                          color: AppColors.accentRed,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          l10n.delete,
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: AppColors.accentRed,
-                          ),
-                        ),
-                      ],
+                  Text(
+                    widget.expense.amountLabel,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: isIncome
+                          ? AppColors.accentGreen
+                          : AppColors.accentOrange,
                     ),
+                  ),
+                  const SizedBox(width: 4),
+                  PopupMenuButton<String>(
+                    icon: Icon(
+                      Icons.more_vert,
+                      size: 20,
+                      color: AppColors.muted,
+                    ),
+                    padding: EdgeInsets.zero,
+                    onSelected: (val) {
+                      if (val == 'edit') widget.onEdit();
+                      if (val == 'delete') widget.onDelete();
+                    },
+                    itemBuilder: (_) => [
+                      PopupMenuItem(
+                        value: 'edit',
+                        height: 40,
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.edit_outlined,
+                              size: 18,
+                              color: AppColors.accentBlue,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              l10n.expenseEditRecord,
+                              style: TextStyle(
+                                fontSize: 14,
+                                color: AppColors.fg,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      PopupMenuItem(
+                        value: 'delete',
+                        height: 40,
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.delete_outline,
+                              size: 18,
+                              color: AppColors.accentRed,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              l10n.delete,
+                              style: TextStyle(
+                                fontSize: 14,
+                                color: AppColors.accentRed,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -1712,11 +1751,11 @@ class _AddExpenseSheetState extends State<_AddExpenseSheet> {
 
     double? parsedAmount = double.tryParse(amountText.replaceAll(',', '.'));
     if (parsedAmount == null || parsedAmount <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(l10n.expenseInvalidAmount),
-          behavior: SnackBarBehavior.floating,
-        ),
+      showAppToast(
+        context,
+        message: l10n.expenseInvalidAmount,
+        icon: Icons.info_outline_rounded,
+        accent: AppColors.accentOrange,
       );
       return;
     }
@@ -1739,11 +1778,12 @@ class _AddExpenseSheetState extends State<_AddExpenseSheet> {
   }
 
   Future<void> _pickDate() async {
-    final picked = await showDatePicker(
-      context: context,
+    final picked = await GlassDateTimePickerSheet.pickDate(
+      context,
       initialDate: _date,
       firstDate: DateTime.now().subtract(const Duration(days: 365 * 5)),
-      lastDate: DateTime.now().add(const Duration(days: 365)),
+      lastDate: DateTime(2040, 12, 31),
+      title: context.l10n.expenseDate,
     );
     if (picked != null && mounted) {
       setState(() => _date = picked);
@@ -2116,11 +2156,11 @@ class _EditExpenseSheetState extends State<_EditExpenseSheet> {
     if (amountText.isEmpty) return;
     final parsedAmount = double.tryParse(amountText.replaceAll(',', '.'));
     if (parsedAmount == null || parsedAmount <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(l10n.expenseInvalidAmount),
-          behavior: SnackBarBehavior.floating,
-        ),
+      showAppToast(
+        context,
+        message: l10n.expenseInvalidAmount,
+        icon: Icons.info_outline_rounded,
+        accent: AppColors.accentOrange,
       );
       return;
     }
@@ -2141,11 +2181,12 @@ class _EditExpenseSheetState extends State<_EditExpenseSheet> {
   }
 
   Future<void> _pickDate() async {
-    final picked = await showDatePicker(
-      context: context,
+    final picked = await GlassDateTimePickerSheet.pickDate(
+      context,
       initialDate: _date,
       firstDate: DateTime.now().subtract(const Duration(days: 365 * 5)),
-      lastDate: DateTime.now().add(const Duration(days: 365)),
+      lastDate: DateTime(2040, 12, 31),
+      title: context.l10n.expenseDate,
     );
     if (picked != null && mounted) {
       setState(() => _date = picked);

@@ -7,11 +7,13 @@ import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/locale/l10n_extension.dart';
+import '../../core/locale/task_format.dart';
 import '../../data/models/journal_model.dart';
 import '../../data/services/cloud_service.dart';
 import '../../data/services/database_service.dart';
 import '../../data/services/session_service.dart';
 import 'app_toast.dart';
+import 'glass_datetime_picker_sheet.dart';
 import 'mood_picker.dart';
 
 class JournalConfirmSheet extends StatefulWidget {
@@ -116,11 +118,12 @@ class _JournalConfirmSheetState extends State<JournalConfirmSheet> {
   }
 
   Future<void> _pickDate() async {
-    final picked = await showDatePicker(
-      context: context,
+    final picked = await GlassDateTimePickerSheet.pickDate(
+      context,
       initialDate: _journalDate,
       firstDate: DateTime.now().subtract(const Duration(days: 365)),
-      lastDate: DateTime.now().add(const Duration(days: 365)),
+      lastDate: DateTime(2040, 12, 31),
+      title: context.l10n.journalTitle,
     );
     if (picked != null) {
       setState(() => _journalDate = picked);
@@ -172,9 +175,12 @@ class _JournalConfirmSheetState extends State<JournalConfirmSheet> {
     } catch (e) {
       debugPrint('[JournalConfirmSheet] pick image error: $e');
       if (!mounted) return;
-      ScaffoldMessenger.of(
+      showAppToast(
         context,
-      ).showSnackBar(const SnackBar(content: Text('照片添加失败，请稍后重试')));
+        message: '照片添加失败，请稍后重试',
+        icon: Icons.error_outline_rounded,
+        accent: AppColors.accentRed,
+      );
     }
   }
 
@@ -187,9 +193,12 @@ class _JournalConfirmSheetState extends State<JournalConfirmSheet> {
       final hasPermission = await _audioRecorder.hasPermission();
       if (!hasPermission) {
         if (!mounted) return;
-        ScaffoldMessenger.of(
+        showAppToast(
           context,
-        ).showSnackBar(const SnackBar(content: Text('需要麦克风权限才能添加录音')));
+          message: '需要麦克风权限才能添加录音',
+          icon: Icons.mic_off_outlined,
+          accent: AppColors.accentOrange,
+        );
         return;
       }
       final dir = await _mediaDir();
@@ -208,9 +217,12 @@ class _JournalConfirmSheetState extends State<JournalConfirmSheet> {
     } catch (e) {
       debugPrint('[JournalConfirmSheet] start audio error: $e');
       if (!mounted) return;
-      ScaffoldMessenger.of(
+      showAppToast(
         context,
-      ).showSnackBar(const SnackBar(content: Text('录音启动失败，请稍后重试')));
+        message: '录音启动失败，请稍后重试',
+        icon: Icons.error_outline_rounded,
+        accent: AppColors.accentRed,
+      );
     }
   }
 
@@ -261,6 +273,18 @@ class _JournalConfirmSheetState extends State<JournalConfirmSheet> {
     final min = seconds ~/ 60;
     final sec = seconds % 60;
     return min > 0 ? '$min:${sec.toString().padLeft(2, '0')}' : '${sec}s';
+  }
+
+  String _timeLabel(DateTime date) =>
+      '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
+
+  String _audioPreviewLabel(JournalAttachment attachment) {
+    final date = TaskFormat.dateLabel(
+      context.l10n,
+      attachment.createdAt,
+      DateTime.now(),
+    );
+    return '$date ${_timeLabel(attachment.createdAt)} · ${_durationLabel(attachment.durationMs)}';
   }
 
   @override
@@ -413,7 +437,7 @@ class _JournalConfirmSheetState extends State<JournalConfirmSheet> {
                         ? Icons.graphic_eq_rounded
                         : Icons.image_outlined,
                     label: attachment.isAudio
-                        ? _durationLabel(attachment.durationMs)
+                        ? _audioPreviewLabel(attachment)
                         : attachment.label.isEmpty
                         ? '照片'
                         : attachment.label,
@@ -541,12 +565,19 @@ class _JournalMetaChip extends StatelessWidget {
         children: [
           Icon(icon, size: 15, color: AppColors.accent),
           const SizedBox(width: 5),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              color: AppColors.accent,
-              fontWeight: FontWeight.w700,
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: MediaQuery.sizeOf(context).width - 120,
+            ),
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                color: AppColors.accent,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
           const SizedBox(width: 2),

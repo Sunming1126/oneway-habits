@@ -7,6 +7,7 @@ import '../../data/services/cloud_service.dart';
 import '../../data/services/database_service.dart';
 import '../../data/services/session_service.dart';
 import 'app_toast.dart';
+import 'glass_datetime_picker_sheet.dart';
 
 class ExpenseConfirmSheet extends StatefulWidget {
   final double amount;
@@ -174,11 +175,12 @@ class _ExpenseConfirmSheetState extends State<ExpenseConfirmSheet> {
   }
 
   Future<void> _pickDate() async {
-    final date = await showDatePicker(
-      context: context,
+    final date = await GlassDateTimePickerSheet.pickDate(
+      context,
       initialDate: _expenseDate,
       firstDate: DateTime.now().subtract(const Duration(days: 365)),
-      lastDate: DateTime.now().add(const Duration(days: 30)),
+      lastDate: DateTime(2040, 12, 31),
+      title: context.l10n.expenseDate,
     );
     if (date != null && mounted) {
       setState(() => _expenseDate = date);

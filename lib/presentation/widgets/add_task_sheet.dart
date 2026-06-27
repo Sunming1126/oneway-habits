@@ -10,6 +10,7 @@ import '../../data/models/task_model.dart';
 import '../../data/models/group_model.dart';
 import '../../data/services/stt_service.dart';
 import 'app_toast.dart';
+import 'glass_datetime_picker_sheet.dart';
 import 'sheet_surface.dart';
 
 class AddTaskSheet extends StatefulWidget {
@@ -227,29 +228,16 @@ class _AddTaskSheetState extends State<AddTaskSheet>
 
   Future<void> _pickDate() async {
     final now = DateTime.now();
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: now,
+    final picked = await GlassDateTimePickerSheet.pickDateTime(
+      context,
+      initialDateTime: _dueDate ?? now.add(const Duration(hours: 1)),
       firstDate: now,
-      lastDate: now.add(const Duration(days: 365)),
+      lastDate: DateTime(2040, 12, 31),
+      initialAllDay: _dueDate != null && TaskFormat.isDateOnly(_dueDate!),
+      title: context.l10n.addDateTime,
     );
     if (picked != null) {
-      if (!mounted) return;
-      final time = await showTimePicker(
-        context: context,
-        initialTime: TimeOfDay.now(),
-      );
-      if (time != null) {
-        setState(() {
-          _dueDate = DateTime(
-            picked.year,
-            picked.month,
-            picked.day,
-            time.hour,
-            time.minute,
-          );
-        });
-      }
+      setState(() => _dueDate = picked);
     }
   }
 

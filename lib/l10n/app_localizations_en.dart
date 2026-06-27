@@ -698,32 +698,46 @@ class AppLocalizationsEn extends AppLocalizations {
   String get guideStart => 'Get Started';
 
   @override
-  String get guideStep0Title => 'Tasks & Schedule';
+  String get guideStep0Title => 'Tasks Tab';
 
   @override
   String get guideStep0Desc =>
-      'This is the \'Tasks\' page. It focuses on tasks for the selected date. Use the weekly calendar to switch days, and toggle between list and schedule views.';
+      'Open Tasks here. Review today or the selected date, switch between list and schedule views, and manage reminders, priority, and all-day items.';
 
   @override
-  String get guideStep1Title => 'AI Voice Expenses';
+  String get guideStep1Title => 'Expenses Tab';
 
   @override
   String get guideStep1Desc =>
-      'This is the \'Expenses\' page. It currently connects to expense records and the monthly calendar view. Voice expense tracking will be added later so you can log income and spending in one sentence.';
+      'Open Expenses here. View income, spending, category stats, and records by date, or quickly add daily transactions.';
 
   @override
-  String get guideStep2Title => '✍️ Voice & Manual Notes';
+  String get guideStep2Title => 'Notes Tab';
 
   @override
   String get guideStep2Desc =>
-      'This is the \'Notes\' page. Press and hold the microphone for real-time speech-to-text, or tap the \'+\' button to write manual notes. Our smart cloud pipeline securely parses and saves your thoughts.';
+      'Open Notes here. Capture text, photos, recordings, and moods, then revisit your days by date.';
 
   @override
-  String get guideStep3Title => '⚙️ Settings & Gradient Themes';
+  String get guideStep3Title => 'Profile Tab';
 
   @override
   String get guideStep3Desc =>
-      'This is the \'Profile\' page. Customize your username and avatar color, toggle lock screen widgets, or choose from a selection of stunning glassmorphic background gradient themes.';
+      'Open Profile here. Manage your profile, membership, themes, language, and the beginner guide.';
+
+  @override
+  String get guideStep4Title => 'Voice Button';
+
+  @override
+  String get guideStep4Desc =>
+      'Press and hold the microphone to speak. AI detects your intent, routes it to a task, expense, or note when possible, and organizes the result. Release to create, or drag away to cancel.';
+
+  @override
+  String get guideStep5Title => 'Draggable Plus';
+
+  @override
+  String get guideStep5Desc =>
+      'Drag this plus button to either screen edge. Tap it to add in the current page: a task in Tasks, a transaction in Expenses, or a manual note in Notes.';
 
   @override
   String get speakTooShort => 'Press and hold to enter voice';
@@ -1079,7 +1093,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get filterByAudio => 'With audio';
 
   @override
+  String get filterByFavorite => 'Favorites';
+
+  @override
   String get editAction => 'Edit';
+
+  @override
+  String get favoriteAction => 'Favorite';
+
+  @override
+  String get unfavoriteAction => 'Unfavorite';
+
+  @override
+  String get favoriteAdded => 'Added to favorites';
+
+  @override
+  String get favoriteRemoved => 'Removed from favorites';
 
   @override
   String get noteRecordSaveFailedRetry => 'Save failed, please try again';

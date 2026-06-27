@@ -6,7 +6,7 @@ import '../../l10n/app_localizations.dart';
 import '../../core/constants/app_colors.dart';
 
 class GuideOverlay {
-  static const _prefsKey = 'has_shown_app_guide_v1';
+  static const _prefsKey = 'has_shown_app_guide_v2';
 
   /// 检查是否展示过引导，如果没展示过，则在第一帧之后展示
   static Future<void> checkAndShow(BuildContext context) async {
@@ -43,7 +43,35 @@ class _GuideWidget extends StatefulWidget {
 }
 
 class _GuideWidgetState extends State<_GuideWidget> {
+  static const int _totalSteps = 6;
+  static const double _navHorizontalMargin = 16;
+  static const double _navBarHeight = 64;
+  static const double _navMicGap = 12;
+  static const double _micSize = 64;
+  static const double _addButtonSize = 58;
+  static const double _addScreenMargin = 16;
+  static const double _addBottomNavClearance = 88;
+  static const String _addPrefKeyX = 'shared_quick_action_x_ratio_v1';
+  static const String _addPrefKeyY = 'shared_quick_action_y_ratio_v1';
+
   int _step = 0;
+  double? _savedAddXRatio;
+  double? _savedAddYRatio;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAddButtonPosition();
+  }
+
+  Future<void> _loadAddButtonPosition() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      _savedAddXRatio = prefs.getDouble(_addPrefKeyX);
+      _savedAddYRatio = prefs.getDouble(_addPrefKeyY);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -53,13 +81,6 @@ class _GuideWidgetState extends State<_GuideWidget> {
     final bottomPadding = mq.padding.bottom;
     final l10n = AppLocalizations.of(context);
 
-    // 确定当前高亮镂空区域和气泡文本
-    // 步骤说明：
-    // 0: 待办 (Tasks)
-    // 1: 记账 (Expenses)
-    // 2: 记事 (Notes)
-    // 3: 我的 (Profile)
-
     Rect? holeRect;
     bool isCircle = false;
     String title = '';
@@ -67,56 +88,55 @@ class _GuideWidgetState extends State<_GuideWidget> {
     Alignment bubbleAlignment = Alignment.center;
     double bubbleOffsetFromTarget = 20.0;
 
-    // 悬浮导航栏总高度 62.0，底部边距 10
-    const navBarHeight = 62.0;
-    final bottomNavTop = height - bottomPadding - 10 - navBarHeight;
-    final navWidth = width - 32.0; // 悬浮栏两边各有16的margin
-    final itemWidth = navWidth / 4; // 均分4个Tab
+    final bottomNavTop = height - bottomPadding - 10 - _navBarHeight;
+    final navWidth = width - _navHorizontalMargin * 2 - _navMicGap - _micSize;
+    final itemWidth = navWidth / 4;
 
-    if (_step == 0) {
-      // 步骤 0：待办
-      title = l10n.guideStep0Title;
-      description = l10n.guideStep0Desc;
-      holeRect = Rect.fromLTWH(
-        16.0 + 0 * itemWidth + 6,
-        bottomNavTop + 4,
-        itemWidth - 12,
-        navBarHeight - 8,
-      );
-      bubbleAlignment = Alignment.topCenter;
-    } else if (_step == 1) {
-      // 步骤 1：记账
-      title = l10n.guideStep1Title;
-      description = l10n.guideStep1Desc;
-      holeRect = Rect.fromLTWH(
-        16.0 + 1 * itemWidth + 6,
-        bottomNavTop + 4,
-        itemWidth - 12,
-        navBarHeight - 8,
-      );
-      bubbleAlignment = Alignment.topCenter;
-    } else if (_step == 2) {
-      // 步骤 2：记事
-      title = l10n.guideStep2Title;
-      description = l10n.guideStep2Desc;
-      holeRect = Rect.fromLTWH(
-        16.0 + 2 * itemWidth + 6,
-        bottomNavTop + 4,
-        itemWidth - 12,
-        navBarHeight - 8,
-      );
-      bubbleAlignment = Alignment.topCenter;
-    } else if (_step == 3) {
-      // 步骤 3：我的/设置
-      title = l10n.guideStep3Title;
-      description = l10n.guideStep3Desc;
-      holeRect = Rect.fromLTWH(
-        16.0 + 3 * itemWidth + 6,
-        bottomNavTop + 4,
-        itemWidth - 12,
-        navBarHeight - 8,
-      );
-      bubbleAlignment = Alignment.topCenter;
+    switch (_step) {
+      case 0:
+        title = l10n.guideStep0Title;
+        description = l10n.guideStep0Desc;
+        holeRect = _navItemRect(0, itemWidth, bottomNavTop);
+        bubbleAlignment = Alignment.topCenter;
+        break;
+      case 1:
+        title = l10n.guideStep1Title;
+        description = l10n.guideStep1Desc;
+        holeRect = _navItemRect(1, itemWidth, bottomNavTop);
+        bubbleAlignment = Alignment.topCenter;
+        break;
+      case 2:
+        title = l10n.guideStep2Title;
+        description = l10n.guideStep2Desc;
+        holeRect = _navItemRect(2, itemWidth, bottomNavTop);
+        bubbleAlignment = Alignment.topCenter;
+        break;
+      case 3:
+        title = l10n.guideStep3Title;
+        description = l10n.guideStep3Desc;
+        holeRect = _navItemRect(3, itemWidth, bottomNavTop);
+        bubbleAlignment = Alignment.topCenter;
+        break;
+      case 4:
+        title = l10n.guideStep4Title;
+        description = l10n.guideStep4Desc;
+        holeRect = Rect.fromLTWH(
+          width - _navHorizontalMargin - _micSize,
+          bottomNavTop,
+          _micSize,
+          _micSize,
+        );
+        isCircle = true;
+        bubbleAlignment = Alignment.topCenter;
+        break;
+      case 5:
+        title = l10n.guideStep5Title;
+        description = l10n.guideStep5Desc;
+        holeRect = _addButtonRect(mq);
+        isCircle = true;
+        bubbleAlignment = Alignment.topCenter;
+        bubbleOffsetFromTarget = 16.0;
+        break;
     }
 
     return Material(
@@ -139,6 +159,7 @@ class _GuideWidgetState extends State<_GuideWidget> {
           ),
 
           // 气泡展示
+          if (_step == 5 && holeRect != null) _buildAddButtonPreview(holeRect),
           if (holeRect != null)
             _buildBubble(
               context: context,
@@ -156,13 +177,74 @@ class _GuideWidgetState extends State<_GuideWidget> {
   }
 
   void _nextStep() {
-    if (_step < 3) {
+    if (_step < _totalSteps - 1) {
       setState(() {
         _step++;
       });
     } else {
       widget.onDismiss();
     }
+  }
+
+  Rect _navItemRect(int index, double itemWidth, double top) {
+    return Rect.fromLTWH(
+      _navHorizontalMargin + index * itemWidth + 4,
+      top + 4,
+      itemWidth - 8,
+      _navBarHeight - 8,
+    );
+  }
+
+  Rect _addButtonRect(MediaQueryData media) {
+    final maxX = media.size.width - _addScreenMargin - _addButtonSize;
+    final maxY =
+        media.size.height -
+        media.padding.bottom -
+        _addBottomNavClearance -
+        _addButtonSize;
+    final bounds = Rect.fromLTRB(
+      _addScreenMargin,
+      media.padding.top + _addScreenMargin,
+      maxX.clamp(_addScreenMargin, media.size.width).toDouble(),
+      maxY
+          .clamp(media.padding.top + _addScreenMargin, media.size.height)
+          .toDouble(),
+    );
+    final savedX = _savedAddXRatio;
+    final savedY = _savedAddYRatio;
+    final x = savedX == null
+        ? bounds.right
+        : bounds.left + (bounds.right - bounds.left) * savedX.clamp(0.0, 1.0);
+    final y = savedY == null
+        ? bounds.bottom
+        : bounds.top + (bounds.bottom - bounds.top) * savedY.clamp(0.0, 1.0);
+    return Rect.fromLTWH(x, y, _addButtonSize, _addButtonSize);
+  }
+
+  Widget _buildAddButtonPreview(Rect rect) {
+    return Positioned(
+      left: rect.left,
+      top: rect.top,
+      width: rect.width,
+      height: rect.height,
+      child: IgnorePointer(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: Colors.white.withValues(alpha: 0.92),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.86)),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.14),
+                blurRadius: 22,
+                offset: const Offset(0, 10),
+              ),
+            ],
+          ),
+          child: Icon(Icons.add_rounded, color: AppColors.fg, size: 34),
+        ),
+      ),
+    );
   }
 
   Widget _buildBubble({
@@ -261,7 +343,7 @@ class _GuideWidgetState extends State<_GuideWidget> {
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(
-                        '${_step + 1}/4',
+                        '${_step + 1}/$_totalSteps',
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w800,
@@ -275,7 +357,7 @@ class _GuideWidgetState extends State<_GuideWidget> {
                 ClipRRect(
                   borderRadius: BorderRadius.circular(999),
                   child: LinearProgressIndicator(
-                    value: (_step + 1) / 4,
+                    value: (_step + 1) / _totalSteps,
                     minHeight: 5,
                     color: AppColors.accent,
                     backgroundColor: AppColors.accent.withValues(alpha: 0.12),
@@ -321,7 +403,9 @@ class _GuideWidgetState extends State<_GuideWidget> {
                         ),
                       ),
                       child: Text(
-                        _step == 3 ? l10n.guideStart : l10n.guideNext,
+                        _step == _totalSteps - 1
+                            ? l10n.guideStart
+                            : l10n.guideNext,
                         style: const TextStyle(fontWeight: FontWeight.w800),
                       ),
                     ),
@@ -345,6 +429,10 @@ class _GuideWidgetState extends State<_GuideWidget> {
         return Icons.auto_stories_rounded;
       case 3:
         return Icons.person_outline_rounded;
+      case 4:
+        return Icons.mic_rounded;
+      case 5:
+        return Icons.add_rounded;
       default:
         return Icons.touch_app_rounded;
     }

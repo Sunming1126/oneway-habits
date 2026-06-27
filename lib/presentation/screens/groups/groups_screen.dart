@@ -11,11 +11,13 @@ import '../../../data/models/user_model.dart';
 import '../../../data/services/database_service.dart';
 import '../../../data/services/cloud_service.dart';
 import '../../../data/services/session_service.dart';
+import '../../widgets/glass_datetime_picker_sheet.dart';
 import '../../widgets/glass_container.dart';
 import '../../widgets/sheet_surface.dart';
 
 class GroupsScreen extends StatefulWidget {
   final UserModel? user;
+
   /// Called whenever the group list changes (create / join / leave).
   /// HomeScreen listens to this to refresh its group list and WS subscriptions.
   final VoidCallback? onGroupsChanged;
@@ -43,26 +45,32 @@ class _GroupsScreenState extends State<GroupsScreen> {
 
     // Fetch from server and sync to local cache, in parallel
     final cloudGroups = await CloudService.instance.fetchUserGroups(userId);
-    await Future.wait(cloudGroups.map((sg) =>
-        _db.insertJoinedGroup(sg, currentUserId: userId)));
+    await Future.wait(
+      cloudGroups.map((sg) => _db.insertJoinedGroup(sg, currentUserId: userId)),
+    );
 
     // Sync membersCanCreate from server for each group concurrently (source of truth).
     final rowsForSync = await _db.getGroupRows(userId: userId);
-    await Future.wait(rowsForSync.map((r) async {
-      final gid = r['id'] as String;
-      final serverVal = await CloudService.instance.fetchGroupMembersCanCreate(gid);
-      if (serverVal != null) {
-        await _db.updateGroupPermission(gid, serverVal);
-      }
-    }));
+    await Future.wait(
+      rowsForSync.map((r) async {
+        final gid = r['id'] as String;
+        final serverVal = await CloudService.instance
+            .fetchGroupMembersCanCreate(gid);
+        if (serverVal != null) {
+          await _db.updateGroupPermission(gid, serverVal);
+        }
+      }),
+    );
 
     final rows = await _db.getGroupRows(userId: userId);
     if (!mounted) return;
     setState(() {
       _groups = rows.map((r) {
         final memberIds = List<String>.from(
-            (jsonDecode((r['member_ids'] as String?) ?? '[]') as List)
-                .map((e) => e.toString()));
+          (jsonDecode((r['member_ids'] as String?) ?? '[]') as List).map(
+            (e) => e.toString(),
+          ),
+        );
         return GroupModel(
           id: r['id'] as String,
           name: r['name'] as String,
@@ -115,7 +123,10 @@ class _GroupsScreenState extends State<GroupsScreen> {
         title: Text(l10n.loginRequired),
         content: Text(l10n.loginRequiredBody),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.later)),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(l10n.later),
+          ),
           FilledButton(
             onPressed: () {
               Navigator.pop(context);
@@ -141,7 +152,9 @@ class _GroupsScreenState extends State<GroupsScreen> {
       barrierColor: Colors.black.withValues(alpha: 0.22),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheetState) => Padding(
-          padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(ctx).viewInsets.bottom,
+          ),
           child: Container(
             padding: const EdgeInsets.all(24),
             decoration: const BoxDecoration(
@@ -153,12 +166,23 @@ class _GroupsScreenState extends State<GroupsScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Center(
-                  child: Container(width: 36, height: 5,
-                      margin: const EdgeInsets.only(bottom: 20),
-                      decoration: BoxDecoration(color: AppColors.border,
-                          borderRadius: BorderRadius.circular(3))),
+                  child: Container(
+                    width: 36,
+                    height: 5,
+                    margin: const EdgeInsets.only(bottom: 20),
+                    decoration: BoxDecoration(
+                      color: AppColors.border,
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
                 ),
-                Text(context.l10n.signIn, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+                Text(
+                  context.l10n.signIn,
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
                 const SizedBox(height: 16),
                 TextField(
                   controller: emailCtrl,
@@ -180,35 +204,47 @@ class _GroupsScreenState extends State<GroupsScreen> {
                     padding: const EdgeInsets.only(bottom: 16),
                     child: Text(
                       sheetError!,
-                      style: const TextStyle(color: AppColors.accentRed, fontSize: 13),
+                      style: const TextStyle(
+                        color: AppColors.accentRed,
+                        fontSize: 13,
+                      ),
                       textAlign: TextAlign.center,
                     ),
                   ),
                 FilledButton(
-                  onPressed: isLoading ? null : () async {
-                    final email = emailCtrl.text.trim();
-                    final pw = pwCtrl.text;
-                    if (email.isEmpty || pw.isEmpty) {
-                      setSheetState(() => sheetError = context.l10n.fillAllFields);
-                      return;
-                    }
-                    setSheetState(() {
-                      isLoading = true;
-                      sheetError = null;
-                    });
-                    try {
-                      await SessionService.instance.login(email, pw);
-                      if (ctx.mounted) Navigator.pop(ctx);
-                      _load();
-                    } catch (e) {
-                      setSheetState(() {
-                        sheetError = e.toString().replaceFirst('Exception: ', '');
-                        isLoading = false;
-                      });
-                    }
-                  },
-                  style: FilledButton.styleFrom(backgroundColor: AppColors.accent,
-                      padding: const EdgeInsets.symmetric(vertical: 14)),
+                  onPressed: isLoading
+                      ? null
+                      : () async {
+                          final email = emailCtrl.text.trim();
+                          final pw = pwCtrl.text;
+                          if (email.isEmpty || pw.isEmpty) {
+                            setSheetState(
+                              () => sheetError = context.l10n.fillAllFields,
+                            );
+                            return;
+                          }
+                          setSheetState(() {
+                            isLoading = true;
+                            sheetError = null;
+                          });
+                          try {
+                            await SessionService.instance.login(email, pw);
+                            if (ctx.mounted) Navigator.pop(ctx);
+                            _load();
+                          } catch (e) {
+                            setSheetState(() {
+                              sheetError = e.toString().replaceFirst(
+                                'Exception: ',
+                                '',
+                              );
+                              isLoading = false;
+                            });
+                          }
+                        },
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.accent,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                  ),
                   child: isLoading
                       ? const SizedBox(
                           width: 20,
@@ -250,8 +286,7 @@ class _GroupsScreenState extends State<GroupsScreen> {
         onCreated: (name, color, initial, password, maxMembers) async {
           final now = DateTime.now().millisecondsSinceEpoch;
           final id = const Uuid().v4();
-          final pwHash =
-              password.isNotEmpty ? _db.hashPassword(password) : '';
+          final pwHash = password.isNotEmpty ? _db.hashPassword(password) : '';
           final joinCode = _db.genJoinCode();
           final session = SessionService.instance;
           final ownerId = session.currentUserId;
@@ -315,36 +350,48 @@ class _GroupsScreenState extends State<GroupsScreen> {
                     child: Row(
                       children: [
                         Expanded(
-                          child: Text(context.l10n.groups,
-                              style: const TextStyle(
-                                  fontSize: 28,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.fg,
-                                  letterSpacing: -0.5)),
+                          child: Text(
+                            context.l10n.groups,
+                            style: const TextStyle(
+                              fontSize: 28,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.fg,
+                              letterSpacing: -0.5,
+                            ),
+                          ),
                         ),
                         GestureDetector(
                           onTap: _openJoinGroup,
                           child: Container(
-                            width: 34, height: 34,
+                            width: 34,
+                            height: 34,
                             margin: const EdgeInsets.only(right: 8),
                             decoration: BoxDecoration(
                               color: AppColors.surface,
                               borderRadius: BorderRadius.circular(10),
                               border: Border.all(color: AppColors.border),
                             ),
-                            child: Icon(Icons.person_add_alt,
-                                color: AppColors.accent, size: 18),
+                            child: Icon(
+                              Icons.person_add_alt,
+                              color: AppColors.accent,
+                              size: 18,
+                            ),
                           ),
                         ),
                         GestureDetector(
                           onTap: _openCreateGroup,
                           child: Container(
-                            width: 34, height: 34,
+                            width: 34,
+                            height: 34,
                             decoration: BoxDecoration(
                               color: AppColors.accent,
                               borderRadius: BorderRadius.circular(10),
                             ),
-                            child: const Icon(Icons.add, color: Colors.white, size: 20),
+                            child: const Icon(
+                              Icons.add,
+                              color: Colors.white,
+                              size: 20,
+                            ),
                           ),
                         ),
                       ],
@@ -354,16 +401,14 @@ class _GroupsScreenState extends State<GroupsScreen> {
                 SliverPadding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   sliver: SliverList(
-                    delegate: SliverChildBuilderDelegate(
-                      (_, i) {
-                        if (i == _groups.length) return _EmptyGroupHint(onTap: _openCreateGroup);
-                        return _GroupCard(
-                          group: _groups[i],
-                          onTap: () => _openGroupDetail(_groups[i]),
-                        );
-                      },
-                      childCount: _groups.length + 1,
-                    ),
+                    delegate: SliverChildBuilderDelegate((_, i) {
+                      if (i == _groups.length)
+                        return _EmptyGroupHint(onTap: _openCreateGroup);
+                      return _GroupCard(
+                        group: _groups[i],
+                        onTap: () => _openGroupDetail(_groups[i]),
+                      );
+                    }, childCount: _groups.length + 1),
                   ),
                 ),
                 const SliverToBoxAdapter(child: SizedBox(height: 100)),
@@ -423,15 +468,22 @@ class _GroupCard extends StatelessWidget {
                       ),
                       Text(
                         context.l10n.membersTasks(
-                            group.currentMemberCount, group.taskCount),
+                          group.currentMemberCount,
+                          group.taskCount,
+                        ),
                         style: const TextStyle(
-                            fontSize: 12, color: AppColors.muted),
+                          fontSize: 12,
+                          color: AppColors.muted,
+                        ),
                       ),
                     ],
                   ),
                 ),
-                const Icon(Icons.chevron_right,
-                    color: AppColors.muted, size: 20),
+                const Icon(
+                  Icons.chevron_right,
+                  color: AppColors.muted,
+                  size: 20,
+                ),
               ],
             ),
             const SizedBox(height: 12),
@@ -451,9 +503,10 @@ class _GroupCard extends StatelessWidget {
               children: [
                 Text(
                   context.l10n.completedCount(
-                      group.completedCount, group.taskCount),
-                  style: const TextStyle(
-                      fontSize: 12, color: AppColors.muted),
+                    group.completedCount,
+                    group.taskCount,
+                  ),
+                  style: const TextStyle(fontSize: 12, color: AppColors.muted),
                 ),
                 _ProgressLabel(group: group),
               ],
@@ -480,18 +533,28 @@ class _EmptyGroupHint extends StatelessWidget {
         child: Column(
           children: [
             Container(
-              width: 44, height: 44,
+              width: 44,
+              height: 44,
               decoration: const BoxDecoration(
-                shape: BoxShape.circle, color: AppColors.surface,
+                shape: BoxShape.circle,
+                color: AppColors.surface,
               ),
               child: Icon(Icons.add, color: AppColors.accent, size: 22),
             ),
             const SizedBox(height: 8),
-            Text(context.l10n.createNewGroup,
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.accent)),
+            Text(
+              context.l10n.createNewGroup,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: AppColors.accent,
+              ),
+            ),
             const SizedBox(height: 4),
-            Text(context.l10n.inviteFriends,
-                style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+            Text(
+              context.l10n.inviteFriends,
+              style: const TextStyle(fontSize: 12, color: AppColors.muted),
+            ),
           ],
         ),
       ),
@@ -571,14 +634,24 @@ class _GroupDetailSheetState extends State<_GroupDetailSheet> {
         senderName: (m['senderName'] as String?) ?? '',
         senderColor: Color((m['senderColor'] as int?) ?? 0xFF5E5CE6),
         isMe: false,
-        createdAt: DateTime.tryParse((m['createdAt'] as String?) ?? '') ?? DateTime.now(),
+        createdAt:
+            DateTime.tryParse((m['createdAt'] as String?) ?? '') ??
+            DateTime.now(),
       );
       _db.insertMessage(msg, groupId: widget.group.id).catchError((_) {});
-      setState(() => _messages.add(MessageModel(
-        id: msg.id, text: decrypted,
-        senderId: msg.senderId, senderName: msg.senderName,
-        senderColor: msg.senderColor, isMe: false, createdAt: msg.createdAt,
-      )));
+      setState(
+        () => _messages.add(
+          MessageModel(
+            id: msg.id,
+            text: decrypted,
+            senderId: msg.senderId,
+            senderName: msg.senderName,
+            senderColor: msg.senderColor,
+            isMe: false,
+            createdAt: msg.createdAt,
+          ),
+        ),
+      );
     }
   }
 
@@ -587,7 +660,9 @@ class _GroupDetailSheetState extends State<_GroupDetailSheet> {
     setState(() => _tasksLoading = true);
     // Sync group tasks from server first (preserving local status).
     try {
-      final serverTasks = await CloudService.instance.fetchGroupTasks(widget.group.id);
+      final serverTasks = await CloudService.instance.fetchGroupTasks(
+        widget.group.id,
+      );
       for (final t in serverTasks) {
         await _db.insertTaskFromServer(t);
       }
@@ -595,7 +670,9 @@ class _GroupDetailSheetState extends State<_GroupDetailSheet> {
     final allTasks = await _db.getTasks();
     // Fetch from server to restore history after reinstall, then merge into local DB.
     try {
-      final serverMsgs = await CloudService.instance.fetchGroupMessages(widget.group.id);
+      final serverMsgs = await CloudService.instance.fetchGroupMessages(
+        widget.group.id,
+      );
       final localMsgs = await _db.getGroupMessages(widget.group.id);
       final localIds = localMsgs.map((m) => m.id).toSet();
       for (final m in serverMsgs) {
@@ -607,35 +684,41 @@ class _GroupDetailSheetState extends State<_GroupDetailSheet> {
     final msgs = await _db.getGroupMessages(widget.group.id);
     // Read permission from DB (source of truth) to avoid stale widget.group value.
     final groupRows = await _db.getGroupRows(
-        userId: SessionService.instance.currentUserId);
-    final latestMembersCanCreate = groupRows
-        .where((r) => r['id'] == widget.group.id)
-        .map((r) => ((r['members_can_create'] as int?) ?? 0) == 1)
-        .firstOrNull ?? widget.group.memberCanCreate;
+      userId: SessionService.instance.currentUserId,
+    );
+    final latestMembersCanCreate =
+        groupRows
+            .where((r) => r['id'] == widget.group.id)
+            .map((r) => ((r['members_can_create'] as int?) ?? 0) == 1)
+            .firstOrNull ??
+        widget.group.memberCanCreate;
     if (!mounted) return;
     final session = SessionService.instance;
     setState(() {
       _tasksLoading = false;
       _tasks = allTasks.where((t) => t.groupId == widget.group.id).toList();
       _membersCanCreate = latestMembersCanCreate;
-      _messages.addAll(msgs.map((m) {
-        final decrypted = session.isEncrypted(m.text)
-            ? session.decryptMessage(m.text, widget.group.id)
-            : m.text;
-        return MessageModel(
-          id: m.id, text: decrypted,
-          senderId: m.senderId, senderName: m.senderName,
-          senderColor: m.senderColor,
-          isMe: m.senderId == session.currentUserId,
-          createdAt: m.createdAt,
-        );
-      }).toList());
+      _messages.addAll(
+        msgs.map((m) {
+          final decrypted = session.isEncrypted(m.text)
+              ? session.decryptMessage(m.text, widget.group.id)
+              : m.text;
+          return MessageModel(
+            id: m.id,
+            text: decrypted,
+            senderId: m.senderId,
+            senderName: m.senderName,
+            senderColor: m.senderColor,
+            isMe: m.senderId == session.currentUserId,
+            createdAt: m.createdAt,
+          );
+        }).toList(),
+      );
     });
   }
 
   static void _showOverlayToast(BuildContext context, String message) {
-    final overlay = Navigator.of(context, rootNavigator: true)
-        .overlay;
+    final overlay = Navigator.of(context, rootNavigator: true).overlay;
     if (overlay == null) return;
     late OverlayEntry entry;
     entry = OverlayEntry(
@@ -648,8 +731,7 @@ class _GroupDetailSheetState extends State<_GroupDetailSheet> {
           child: TweenAnimationBuilder<double>(
             tween: Tween(begin: 0.0, end: 1.0),
             duration: const Duration(milliseconds: 220),
-            builder: (_, v, child) =>
-                Opacity(opacity: v, child: child),
+            builder: (_, v, child) => Opacity(opacity: v, child: child),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
               decoration: BoxDecoration(
@@ -667,9 +749,10 @@ class _GroupDetailSheetState extends State<_GroupDetailSheet> {
                 message,
                 textAlign: TextAlign.center,
                 style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500),
+                  color: Colors.white,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
             ),
           ),
@@ -697,7 +780,9 @@ class _GroupDetailSheetState extends State<_GroupDetailSheet> {
       return;
     }
     await _db.deleteTask(task.id);
-    CloudService.instance.deleteGroupTask(widget.group.id, task.id).catchError((_) => false);
+    CloudService.instance
+        .deleteGroupTask(widget.group.id, task.id)
+        .catchError((_) => false);
     setState(() => _tasks.removeWhere((t) => t.id == task.id));
   }
 
@@ -715,7 +800,10 @@ class _GroupDetailSheetState extends State<_GroupDetailSheet> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: Text(l10n.leave, style: const TextStyle(color: AppColors.accentRed)),
+            child: Text(
+              l10n.leave,
+              style: const TextStyle(color: AppColors.accentRed),
+            ),
           ),
         ],
       ),
@@ -748,9 +836,12 @@ class _GroupDetailSheetState extends State<_GroupDetailSheet> {
     );
     await _db.insertMessage(msg, groupId: widget.group.id);
     final displayMsg = MessageModel(
-      id: msg.id, text: text,
-      senderId: msg.senderId, senderName: msg.senderName,
-      senderColor: msg.senderColor, isMe: msg.isMe,
+      id: msg.id,
+      text: text,
+      senderId: msg.senderId,
+      senderName: msg.senderName,
+      senderColor: msg.senderColor,
+      isMe: msg.isMe,
       createdAt: msg.createdAt,
     );
     setState(() {
@@ -759,15 +850,16 @@ class _GroupDetailSheetState extends State<_GroupDetailSheet> {
       _canSend = false;
     });
     // 推送到服务器供组员同步
-    CloudService.instance.sendGroupMessage(
-      groupId: widget.group.id,
-      msg: msg,
-    ).catchError((_) => false); // 网络失败不影响本地
+    CloudService.instance
+        .sendGroupMessage(groupId: widget.group.id, msg: msg)
+        .catchError((_) => false); // 网络失败不影响本地
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scrollCtrl.hasClients) {
-        _scrollCtrl.animateTo(_scrollCtrl.position.maxScrollExtent,
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeOut);
+        _scrollCtrl.animateTo(
+          _scrollCtrl.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOut,
+        );
       }
     });
   }
@@ -805,31 +897,44 @@ class _GroupDetailSheetState extends State<_GroupDetailSheet> {
                     borderRadius: BorderRadius.circular(14),
                   ),
                   alignment: Alignment.center,
-                  child: Text(g.initial,
-                      style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 20)),
+                  child: Text(
+                    g.initial,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 20,
+                    ),
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(g.name,
-                          style: const TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.fg)),
                       Text(
-                          '${l10n.tasksCount(g.taskCount)} · ${l10n.doneCount(g.completedCount, g.taskCount)}',
-                          style: const TextStyle(
-                              fontSize: 12, color: AppColors.muted)),
+                        g.name,
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.fg,
+                        ),
+                      ),
+                      Text(
+                        '${l10n.tasksCount(g.taskCount)} · ${l10n.doneCount(g.completedCount, g.taskCount)}',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.muted,
+                        ),
+                      ),
                       if (g.joinCode.isNotEmpty)
-                        Text(l10n.codeLabel(g.joinCode),
-                            style: TextStyle(
-                                fontSize: 11, color: AppColors.accent,
-                                fontWeight: FontWeight.w600)),
+                        Text(
+                          l10n.codeLabel(g.joinCode),
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: AppColors.accent,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -837,30 +942,41 @@ class _GroupDetailSheetState extends State<_GroupDetailSheet> {
                   GestureDetector(
                     onTap: () {
                       Clipboard.setData(ClipboardData(text: g.joinCode));
-                      _showOverlayToast(context, l10n.joinCodeCopied(g.joinCode));
+                      _showOverlayToast(
+                        context,
+                        l10n.joinCodeCopied(g.joinCode),
+                      );
                     },
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 8),
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
                       decoration: BoxDecoration(
                         color: AppColors.surface,
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: Text(l10n.share,
-                          style: TextStyle(
-                              color: AppColors.accent,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 13)),
+                      child: Text(
+                        l10n.share,
+                        style: TextStyle(
+                          color: AppColors.accent,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
+                        ),
+                      ),
                     ),
                   )
                 else
                   TextButton(
                     onPressed: () => _leaveGroup(g),
-                    child: Text(l10n.leave,
-                        style: const TextStyle(
-                            color: AppColors.accentRed,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600)),
+                    child: Text(
+                      l10n.leave,
+                      style: const TextStyle(
+                        color: AppColors.accentRed,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ),
               ],
             ),
@@ -872,17 +988,26 @@ class _GroupDetailSheetState extends State<_GroupDetailSheet> {
               child: Row(
                 children: [
                   Expanded(
-                    child: Text(l10n.membersCanCreate,
-                        style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+                    child: Text(
+                      l10n.membersCanCreate,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.muted,
+                      ),
+                    ),
                   ),
                   Switch.adaptive(
                     value: _membersCanCreate,
                     onChanged: (v) async {
                       setState(() => _membersCanCreate = v);
                       await DatabaseService.instance.updateGroupPermission(
-                          g.id, v);
-                      CloudService.instance.updateGroupSettings(g.id,
-                          membersCanCreateTasks: v);
+                        g.id,
+                        v,
+                      );
+                      CloudService.instance.updateGroupSettings(
+                        g.id,
+                        membersCanCreateTasks: v,
+                      );
                     },
                     activeTrackColor: AppColors.accentGreen,
                   ),
@@ -913,7 +1038,8 @@ class _GroupDetailSheetState extends State<_GroupDetailSheet> {
                           tasks: _tasks,
                           loading: _tasksLoading,
                           selectedDate: _selectedDate,
-                          onDateChanged: (d) => setState(() => _selectedDate = d),
+                          onDateChanged: (d) =>
+                              setState(() => _selectedDate = d),
                           onToggle: _toggleGroupTask,
                           onDelete: _deleteGroupTask,
                         ),
@@ -933,17 +1059,15 @@ class _GroupDetailSheetState extends State<_GroupDetailSheet> {
                             ),
                             Container(
                               padding: EdgeInsets.fromLTRB(
-                                  14,
-                                  10,
-                                  14,
-                                  10 +
-                                      MediaQuery.of(context)
-                                          .viewInsets
-                                          .bottom),
+                                14,
+                                10,
+                                14,
+                                10 + MediaQuery.of(context).viewInsets.bottom,
+                              ),
                               decoration: const BoxDecoration(
                                 border: Border(
-                                    top: BorderSide(
-                                        color: AppColors.border)),
+                                  top: BorderSide(color: AppColors.border),
+                                ),
                               ),
                               child: SafeArea(
                                 top: false,
@@ -953,25 +1077,27 @@ class _GroupDetailSheetState extends State<_GroupDetailSheet> {
                                       child: TextField(
                                         controller: _ctrl,
                                         onChanged: (v) => setState(
-                                            () => _canSend =
-                                                v.trim().isNotEmpty),
+                                          () => _canSend = v.trim().isNotEmpty,
+                                        ),
                                         onSubmitted: (_) => _send(),
                                         decoration: InputDecoration(
                                           hintText: l10n.messageGroupHint,
                                           hintStyle: const TextStyle(
-                                              color: AppColors.muted),
+                                            color: AppColors.muted,
+                                          ),
                                           filled: true,
                                           fillColor: AppColors.surface,
                                           border: OutlineInputBorder(
-                                            borderRadius:
-                                                BorderRadius.circular(
-                                                    22),
+                                            borderRadius: BorderRadius.circular(
+                                              22,
+                                            ),
                                             borderSide: BorderSide.none,
                                           ),
                                           contentPadding:
                                               const EdgeInsets.symmetric(
-                                                  horizontal: 16,
-                                                  vertical: 10),
+                                                horizontal: 16,
+                                                vertical: 10,
+                                              ),
                                           isDense: true,
                                         ),
                                       ),
@@ -981,20 +1107,23 @@ class _GroupDetailSheetState extends State<_GroupDetailSheet> {
                                       onTap: _canSend ? _send : null,
                                       child: AnimatedContainer(
                                         duration: const Duration(
-                                            milliseconds: 180),
+                                          milliseconds: 180,
+                                        ),
                                         width: 34,
                                         height: 34,
                                         decoration: BoxDecoration(
                                           shape: BoxShape.circle,
                                           color: _canSend
                                               ? AppColors.accent
-                                              : AppColors.accent
-                                                  .withValues(alpha: 0.3),
+                                              : AppColors.accent.withValues(
+                                                  alpha: 0.3,
+                                                ),
                                         ),
                                         child: const Icon(
-                                            Icons.send_rounded,
-                                            size: 16,
-                                            color: Colors.white),
+                                          Icons.send_rounded,
+                                          size: 16,
+                                          color: Colors.white,
+                                        ),
                                       ),
                                     ),
                                   ],
@@ -1040,8 +1169,9 @@ class _GroupTasksTab extends StatelessWidget {
   List<TaskModel> get _filtered {
     if (selectedDate == null) return tasks;
     // Mirror HomeScreen semantics: dated tasks matching the day + all undated tasks
-    final dated = tasks.where((t) =>
-        t.dueDate != null && _isSameDay(t.dueDate!, selectedDate!));
+    final dated = tasks.where(
+      (t) => t.dueDate != null && _isSameDay(t.dueDate!, selectedDate!),
+    );
     final undated = tasks.where((t) => t.dueDate == null);
     final seen = <String>{};
     return [...dated, ...undated].where((t) => seen.add(t.id)).toList();
@@ -1074,7 +1204,10 @@ class _GroupTasksTab extends StatelessWidget {
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 150),
                   margin: const EdgeInsets.only(right: 8),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 6,
+                  ),
                   decoration: BoxDecoration(
                     color: !hasFilter ? AppColors.accent : AppColors.surface,
                     borderRadius: BorderRadius.circular(20),
@@ -1095,17 +1228,21 @@ class _GroupTasksTab extends StatelessWidget {
               // Date picker chip
               GestureDetector(
                 onTap: () async {
-                  final picked = await showDatePicker(
-                    context: context,
+                  final picked = await GlassDateTimePickerSheet.pickDate(
+                    context,
                     initialDate: selectedDate ?? DateTime.now(),
                     firstDate: DateTime(2020),
-                    lastDate: DateTime.now().add(const Duration(days: 365)),
+                    lastDate: DateTime(2040, 12, 31),
+                    title: l10n.activityTab,
                   );
                   if (picked != null) onDateChanged(picked);
                 },
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 150),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 6,
+                  ),
                   decoration: BoxDecoration(
                     color: hasFilter ? AppColors.accent : AppColors.surface,
                     borderRadius: BorderRadius.circular(20),
@@ -1136,7 +1273,11 @@ class _GroupTasksTab extends StatelessWidget {
                         const SizedBox(width: 4),
                         GestureDetector(
                           onTap: () => onDateChanged(null),
-                          child: const Icon(Icons.close, size: 13, color: Colors.white),
+                          child: const Icon(
+                            Icons.close,
+                            size: 13,
+                            color: Colors.white,
+                          ),
                         ),
                       ],
                     ],
@@ -1151,23 +1292,31 @@ class _GroupTasksTab extends StatelessWidget {
           child: loading
               ? _TaskSkeletonList()
               : filtered.isEmpty
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(32),
-                        child: Text(
-                          l10n.noGroupTasks,
-                          style: const TextStyle(color: AppColors.muted),
-                        ),
-                      ),
-                    )
-                  : ListView(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                      children: filtered.map((t) => _TaskRow(
-                        task: t,
-                        onToggle: onToggle != null ? () => onToggle!(t) : null,
-                        onDelete: onDelete != null ? () => onDelete!(t) : null,
-                      )).toList(),
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(32),
+                    child: Text(
+                      l10n.noGroupTasks,
+                      style: const TextStyle(color: AppColors.muted),
                     ),
+                  ),
+                )
+              : ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                  children: filtered
+                      .map(
+                        (t) => _TaskRow(
+                          task: t,
+                          onToggle: onToggle != null
+                              ? () => onToggle!(t)
+                              : null,
+                          onDelete: onDelete != null
+                              ? () => onDelete!(t)
+                              : null,
+                        ),
+                      )
+                      .toList(),
+                ),
         ),
       ],
     );
@@ -1311,7 +1460,11 @@ class _TaskRowState extends State<_TaskRow> {
                 ),
               ),
               child: task.isDone
-                  ? const Icon(Icons.check_rounded, size: 14, color: Colors.white)
+                  ? const Icon(
+                      Icons.check_rounded,
+                      size: 14,
+                      color: Colors.white,
+                    )
                   : null,
             ),
           ),
@@ -1351,8 +1504,11 @@ class _TaskRowState extends State<_TaskRow> {
           borderRadius: BorderRadius.circular(16),
         ),
         alignment: Alignment.centerRight,
-        child: const Icon(Icons.delete_outline_rounded,
-            color: Colors.white, size: 22),
+        child: const Icon(
+          Icons.delete_outline_rounded,
+          color: Colors.white,
+          size: 22,
+        ),
       ),
       confirmDismiss: (_) async {
         widget.onDelete?.call();
@@ -1382,25 +1538,30 @@ class _BubbleRow extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Row(
-        mainAxisAlignment:
-            isMe ? MainAxisAlignment.end : MainAxisAlignment.start,
+        mainAxisAlignment: isMe
+            ? MainAxisAlignment.end
+            : MainAxisAlignment.start,
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           if (!isMe) ...[
             CircleAvatar(
               radius: 14,
               backgroundColor: message.senderColor,
-              child: Text(initial,
-                  style: const TextStyle(
-                      fontSize: 11,
-                      color: Colors.white,
-                      fontWeight: FontWeight.w600)),
+              child: Text(
+                initial,
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ),
             const SizedBox(width: 8),
           ],
           Column(
-            crossAxisAlignment:
-                isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+            crossAxisAlignment: isMe
+                ? CrossAxisAlignment.end
+                : CrossAxisAlignment.start,
             children: [
               if (!isMe)
                 Padding(
@@ -1408,9 +1569,10 @@ class _BubbleRow extends StatelessWidget {
                   child: Text(
                     message.senderName,
                     style: const TextStyle(
-                        fontSize: 11,
-                        color: AppColors.muted,
-                        fontWeight: FontWeight.w500),
+                      fontSize: 11,
+                      color: AppColors.muted,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                 ),
               Container(
@@ -1418,7 +1580,9 @@ class _BubbleRow extends StatelessWidget {
                   maxWidth: MediaQuery.of(context).size.width * 0.62,
                 ),
                 padding: const EdgeInsets.symmetric(
-                    horizontal: 14, vertical: 10),
+                  horizontal: 14,
+                  vertical: 10,
+                ),
                 decoration: BoxDecoration(
                   // "me": warm accent-soft with border (reference .bubble.me)
                   // "them": white glass (reference .bubble.them)
@@ -1452,8 +1616,9 @@ class _BubbleRow extends StatelessWidget {
                 child: Text(
                   '${message.senderName} · ${_timeLabel(message.createdAt)}',
                   style: TextStyle(
-                      fontSize: 10,
-                      color: AppColors.muted.withValues(alpha: 0.7)),
+                    fontSize: 10,
+                    color: AppColors.muted.withValues(alpha: 0.7),
+                  ),
                 ),
               ),
             ],
@@ -1463,11 +1628,14 @@ class _BubbleRow extends StatelessWidget {
             CircleAvatar(
               radius: 14,
               backgroundColor: message.senderColor,
-              child: Text(initial,
-                  style: const TextStyle(
-                      fontSize: 11,
-                      color: Colors.white,
-                      fontWeight: FontWeight.w700)),
+              child: Text(
+                initial,
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ),
           ],
         ],
@@ -1478,7 +1646,14 @@ class _BubbleRow extends StatelessWidget {
 
 // ── Create Group Sheet ──
 class _CreateGroupSheet extends StatefulWidget {
-  final void Function(String name, Color color, String initial, String password, int maxMembers) onCreated;
+  final void Function(
+    String name,
+    Color color,
+    String initial,
+    String password,
+    int maxMembers,
+  )
+  onCreated;
   const _CreateGroupSheet({required this.onCreated});
 
   @override
@@ -1511,7 +1686,13 @@ class _CreateGroupSheetState extends State<_CreateGroupSheet> {
     final name = _nameCtrl.text.trim();
     if (name.isEmpty) return;
     final initial = name[0].toUpperCase();
-    widget.onCreated(name, _selectedColor, initial, _pwCtrl.text.trim(), _maxMembers);
+    widget.onCreated(
+      name,
+      _selectedColor,
+      initial,
+      _pwCtrl.text.trim(),
+      _maxMembers,
+    );
     Navigator.of(context).pop();
   }
 
@@ -1531,7 +1712,8 @@ class _CreateGroupSheetState extends State<_CreateGroupSheet> {
         children: [
           Center(
             child: Container(
-              width: 36, height: 5,
+              width: 36,
+              height: 5,
               margin: const EdgeInsets.symmetric(vertical: 10),
               decoration: BoxDecoration(
                 color: AppColors.border,
@@ -1539,8 +1721,14 @@ class _CreateGroupSheetState extends State<_CreateGroupSheet> {
               ),
             ),
           ),
-          Text(l10n.newGroup,
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: AppColors.fg)),
+          Text(
+            l10n.newGroup,
+            style: const TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
+              color: AppColors.fg,
+            ),
+          ),
           const SizedBox(height: 16),
           TextField(
             controller: _nameCtrl,
@@ -1558,18 +1746,30 @@ class _CreateGroupSheetState extends State<_CreateGroupSheet> {
           const SizedBox(height: 12),
           Row(
             children: [
-              Text(l10n.maxMembers, style: const TextStyle(fontSize: 13, color: AppColors.muted)),
+              Text(
+                l10n.maxMembers,
+                style: const TextStyle(fontSize: 13, color: AppColors.muted),
+              ),
               DropdownButton<int>(
                 value: _maxMembers,
-                items: [5, 10, 20, 50].map((n) =>
-                    DropdownMenuItem(value: n, child: Text('$n'))).toList(),
+                items: [5, 10, 20, 50]
+                    .map((n) => DropdownMenuItem(value: n, child: Text('$n')))
+                    .toList(),
                 onChanged: (v) => setState(() => _maxMembers = v ?? 10),
                 underline: const SizedBox(),
               ),
             ],
           ),
           const SizedBox(height: 12),
-          Text(l10n.color, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.muted, letterSpacing: 0.5)),
+          Text(
+            l10n.color,
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: AppColors.muted,
+              letterSpacing: 0.5,
+            ),
+          ),
           const SizedBox(height: 10),
           Row(
             children: _palette.map((c) {
@@ -1578,14 +1778,19 @@ class _CreateGroupSheetState extends State<_CreateGroupSheet> {
                 onTap: () => setState(() => _selectedColor = c),
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 150),
-                  width: 36, height: 36,
+                  width: 36,
+                  height: 36,
                   margin: const EdgeInsets.only(right: 10),
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: c,
-                    border: sel ? Border.all(color: AppColors.fg, width: 3) : null,
+                    border: sel
+                        ? Border.all(color: AppColors.fg, width: 3)
+                        : null,
                   ),
-                  child: sel ? const Icon(Icons.check, color: Colors.white, size: 16) : null,
+                  child: sel
+                      ? const Icon(Icons.check, color: Colors.white, size: 16)
+                      : null,
                 ),
               );
             }).toList(),
@@ -1598,9 +1803,17 @@ class _CreateGroupSheetState extends State<_CreateGroupSheet> {
               style: FilledButton.styleFrom(
                 backgroundColor: AppColors.accent,
                 padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
               ),
-              child: Text(l10n.createGroup, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+              child: Text(
+                l10n.createGroup,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ),
           ),
         ],
@@ -1635,7 +1848,10 @@ class _JoinGroupSheetState extends State<_JoinGroupSheet> {
     final code = _codeCtrl.text.trim().toUpperCase();
     final pw = _pwCtrl.text.trim();
     if (code.isEmpty) return;
-    setState(() { _loading = true; _error = null; });
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
 
     final db = DatabaseService.instance;
     final session = SessionService.instance;
@@ -1673,7 +1889,10 @@ class _JoinGroupSheetState extends State<_JoinGroupSheet> {
     final err = await db.joinGroup(code, pw, currentUserId: userId);
     if (!mounted) return;
     if (err != null) {
-      setState(() { _error = err; _loading = false; });
+      setState(() {
+        _error = err;
+        _loading = false;
+      });
     } else {
       Navigator.of(context).pop();
       widget.onJoined();
@@ -1696,7 +1915,8 @@ class _JoinGroupSheetState extends State<_JoinGroupSheet> {
         children: [
           Center(
             child: Container(
-              width: 36, height: 5,
+              width: 36,
+              height: 5,
               margin: const EdgeInsets.symmetric(vertical: 10),
               decoration: BoxDecoration(
                 color: AppColors.border,
@@ -1704,15 +1924,25 @@ class _JoinGroupSheetState extends State<_JoinGroupSheet> {
               ),
             ),
           ),
-          Text(l10n.joinGroup,
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: AppColors.fg)),
+          Text(
+            l10n.joinGroup,
+            style: const TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
+              color: AppColors.fg,
+            ),
+          ),
           const SizedBox(height: 16),
           TextField(
             controller: _codeCtrl,
             autofocus: false,
             onChanged: (_) => setState(() => _error = null),
             decoration: InputDecoration(hintText: l10n.enterJoinCode),
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, letterSpacing: 1),
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 1,
+            ),
           ),
           const SizedBox(height: 12),
           TextField(
@@ -1725,8 +1955,13 @@ class _JoinGroupSheetState extends State<_JoinGroupSheet> {
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(top: 12),
-              child: Text(_error!,
-                  style: const TextStyle(color: AppColors.accentRed, fontSize: 13)),
+              child: Text(
+                _error!,
+                style: const TextStyle(
+                  color: AppColors.accentRed,
+                  fontSize: 13,
+                ),
+              ),
             ),
           const SizedBox(height: 20),
           SizedBox(
@@ -1736,14 +1971,26 @@ class _JoinGroupSheetState extends State<_JoinGroupSheet> {
               style: FilledButton.styleFrom(
                 backgroundColor: AppColors.accent,
                 padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
               ),
               child: _loading
-                  ? const SizedBox(width: 20, height: 20,
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
                       child: CircularProgressIndicator(
-                          strokeWidth: 2, valueColor: AlwaysStoppedAnimation(Colors.white)))
-                  : Text(l10n.joinGroup,
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                        strokeWidth: 2,
+                        valueColor: AlwaysStoppedAnimation(Colors.white),
+                      ),
+                    )
+                  : Text(
+                      l10n.joinGroup,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
             ),
           ),
         ],

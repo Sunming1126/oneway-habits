@@ -16,8 +16,11 @@ import '../../widgets/task_card.dart';
 import '../../widgets/task_detail_sheet.dart';
 import '../../widgets/add_task_sheet.dart';
 import '../../widgets/add_habit_sheet.dart';
+import '../../widgets/app_toast.dart';
+import '../../widgets/glass_datetime_picker_sheet.dart';
 import '../../widgets/habit_checkin_sheet.dart';
 import '../../widgets/glass_container.dart';
+import '../../widgets/swipe_delete_background.dart';
 import 'schedule_view.dart';
 
 enum _ViewMode { list, schedule }
@@ -374,11 +377,11 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (e) {
       debugPrint('[HomeScreen] insertHabit error: $e');
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('创建失败: $e'),
-            behavior: SnackBarBehavior.floating,
-          ),
+        showAppToast(
+          context,
+          message: '创建失败: $e',
+          icon: Icons.error_outline_rounded,
+          accent: AppColors.accentRed,
         );
       }
       return;
@@ -445,11 +448,12 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _pickDate() async {
-    final picked = await showDatePicker(
-      context: context,
+    final picked = await GlassDateTimePickerSheet.pickDate(
+      context,
       initialDate: _selectedDate,
       firstDate: DateTime(2020),
       lastDate: DateTime(2030),
+      title: context.l10n.activityTab,
     );
     if (picked != null) {
       setState(() => _selectedDate = picked);
@@ -1991,10 +1995,7 @@ class _TaskList extends StatelessWidget {
     final locale = context.l10n.localeName;
     switch (section) {
       case _TaskTimeSection.noTime:
-        if (locale.startsWith('zh')) return '未设时间';
-        if (locale.startsWith('ja')) return '時間未設定';
-        if (locale.startsWith('es')) return 'Sin hora';
-        return 'No time';
+        return TaskFormat.allDayLabel(context.l10n);
       case _TaskTimeSection.morning:
         if (locale.startsWith('zh')) return '上午';
         if (locale.startsWith('ja')) return '午前';
@@ -2121,31 +2122,15 @@ class _TaskSection extends StatelessWidget {
             return Dismissible(
               key: Key(task.id),
               direction: DismissDirection.endToStart,
+              dismissThresholds: const {DismissDirection.endToStart: 0.34},
+              movementDuration: const Duration(milliseconds: 220),
+              resizeDuration: const Duration(milliseconds: 160),
               confirmDismiss: (_) async => true,
               onDismissed: (_) => onDelete(task),
-              background: Container(
+              background: SwipeDeleteBackground(
+                label: context.l10n.delete,
                 margin: const EdgeInsets.only(bottom: 10),
-                decoration: BoxDecoration(
-                  color: AppColors.accentRed,
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                alignment: Alignment.centerRight,
-                padding: const EdgeInsets.only(right: 22),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(
-                      Icons.delete_outline,
-                      color: Colors.white,
-                      size: 22,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      context.l10n.delete,
-                      style: const TextStyle(color: Colors.white, fontSize: 10),
-                    ),
-                  ],
-                ),
+                borderRadius: 18,
               ),
               child: TaskCard(
                 key: ValueKey(task.id),

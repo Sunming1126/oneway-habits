@@ -76,6 +76,7 @@ class JournalModel {
   final DateTime createdAt;
   final DateTime? updatedAt;
   final bool synced;
+  final bool isFavorite;
 
   JournalModel({
     required this.id,
@@ -87,6 +88,7 @@ class JournalModel {
     DateTime? createdAt,
     this.updatedAt,
     this.synced = false,
+    this.isFavorite = false,
   }) : journalDate = journalDate ?? DateTime.now(),
        createdAt = createdAt ?? DateTime.now();
 
@@ -98,9 +100,20 @@ class JournalModel {
     'attachments': JournalAttachment.listToJson(attachments),
     'journalDate': journalDate.toIso8601String().substring(0, 10),
     'createdAt': createdAt.toIso8601String(),
+    'isFavorite': isFavorite,
   };
 
   factory JournalModel.fromMap(Map<String, dynamic> m) {
+    bool parseFavorite(dynamic value) {
+      if (value is bool) return value;
+      if (value is num) return value != 0;
+      if (value is String) {
+        final normalized = value.toLowerCase();
+        return normalized == 'true' || normalized == '1';
+      }
+      return false;
+    }
+
     return JournalModel(
       id: m['id'] as String,
       userId: m['userId'] as String? ?? '',
@@ -118,6 +131,7 @@ class JournalModel {
       updatedAt: m['updatedAt'] != null
           ? DateTime.tryParse(m['updatedAt'] as String)
           : null,
+      isFavorite: parseFavorite(m['isFavorite'] ?? m['is_favorite']),
     );
   }
 
@@ -126,6 +140,7 @@ class JournalModel {
     String? mood,
     List<JournalAttachment>? attachments,
     DateTime? journalDate,
+    bool? isFavorite,
   }) {
     return JournalModel(
       id: id,
@@ -137,6 +152,7 @@ class JournalModel {
       createdAt: createdAt,
       updatedAt: DateTime.now(),
       synced: synced,
+      isFavorite: isFavorite ?? this.isFavorite,
     );
   }
 }

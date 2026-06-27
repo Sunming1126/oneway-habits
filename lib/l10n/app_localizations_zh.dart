@@ -689,32 +689,42 @@ class AppLocalizationsZh extends AppLocalizations {
   String get guideStart => '开始体验';
 
   @override
-  String get guideStep0Title => '待办与日程';
+  String get guideStep0Title => '待办导航';
 
   @override
-  String get guideStep0Desc =>
-      '这里是【待办】页面。集中展示选中日期的待办事项，你可以通过顶部的滑动周历快速切换日期，也可以切换列表与日程视图。';
+  String get guideStep0Desc => '这里进入【待办】。查看今天和选中日期的任务，切换列表或日程视图，管理提醒、优先级和全天事项。';
 
   @override
-  String get guideStep1Title => 'AI 语音记账';
+  String get guideStep1Title => '记账导航';
 
   @override
-  String get guideStep1Desc =>
-      '这里是【记账】页面。当前先接入记账记录与月历视图，后续会加入语音记账，让你用一句话快速记录支出和收入。';
+  String get guideStep1Desc => '这里进入【记账】。按日期查看收入支出、分类统计和账单记录，也可以快速补记日常消费。';
 
   @override
-  String get guideStep2Title => '✍️ 随心语音与手动记事';
+  String get guideStep2Title => '记事导航';
 
   @override
-  String get guideStep2Desc =>
-      '这里是【记事】页面。长按住右下角的麦克风进行流式语音转写，或者点击 “+” 按钮直接手动输入。智能云端实时解析，为你的生活点滴保驾护航。';
+  String get guideStep2Desc => '这里进入【记事】。记录文字、图片、录音和心情，按日期回看生活片段。';
 
   @override
-  String get guideStep3Title => '⚙️ 个人中心与渐变背景';
+  String get guideStep3Title => '我的导航';
 
   @override
-  String get guideStep3Desc =>
-      '这里是【我的】页面。你可以自定义昵称与头像颜色，还可以开启锁屏小组件，或者挑选一款你最心仪的梦幻毛玻璃渐变背景配色方案，打造专属的主题风格。';
+  String get guideStep3Desc => '这里进入【我的】。管理个人资料、会员、主题、语言和新手引导等设置。';
+
+  @override
+  String get guideStep4Title => '语音按钮';
+
+  @override
+  String get guideStep4Desc =>
+      '长按底部麦克风说话。AI 会判断你的意图，自动识别是待办、记账还是记事，并尽量整理成对应内容；松手创建，移出可取消。';
+
+  @override
+  String get guideStep5Title => '拖拽加号添加';
+
+  @override
+  String get guideStep5Desc =>
+      '这个加号可以拖到屏幕左右边缘。点一下会根据当前页面添加内容：待办里加任务，记账里加账单，记事里写手动记录。';
 
   @override
   String get speakTooShort => '长按输入语音';
@@ -1067,7 +1077,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get filterByAudio => '按录音筛选';
 
   @override
+  String get filterByFavorite => '收藏';
+
+  @override
   String get editAction => '编辑';
+
+  @override
+  String get favoriteAction => '收藏';
+
+  @override
+  String get unfavoriteAction => '取消收藏';
+
+  @override
+  String get favoriteAdded => '已收藏';
+
+  @override
+  String get favoriteRemoved => '已取消收藏';
 
   @override
   String get noteRecordSaveFailedRetry => '保存失败，请稍后重试';

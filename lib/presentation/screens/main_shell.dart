@@ -2066,7 +2066,7 @@ class _RecordScreenState extends State<_RecordScreen> {
   }
 }
 
-enum _JournalFilter { all, mood, images, audio }
+enum _JournalFilter { all, favorite, mood, images, audio }
 
 class _JournalHeader extends StatelessWidget {
   final bool active;
@@ -2471,6 +2471,12 @@ class _JournalFilterMenu extends StatelessWidget {
                 const _JournalMenuDivider(),
                 _JournalMenuSectionLabel(context.l10n.filterContentTitle),
                 _JournalMenuOption(
+                  icon: Icons.star_rounded,
+                  label: context.l10n.filterByFavorite,
+                  selected: selectedFilter == _JournalFilter.favorite,
+                  onTap: () => onSelected(_JournalFilter.favorite),
+                ),
+                _JournalMenuOption(
                   icon: Icons.sentiment_satisfied_alt_rounded,
                   label: context.l10n.filterByMood,
                   selected: selectedFilter == _JournalFilter.mood,
@@ -2596,6 +2602,8 @@ bool _journalMatchesFilter(JournalModel journal, _JournalFilter filter) {
   switch (filter) {
     case _JournalFilter.all:
       return true;
+    case _JournalFilter.favorite:
+      return journal.isFavorite;
     case _JournalFilter.mood:
       return journal.mood != null && journal.mood!.trim().isNotEmpty;
     case _JournalFilter.images:
@@ -2641,6 +2649,9 @@ String _journalDaySectionLabel(AppLocalizations l10n, DateTime date) {
 
 String _journalTimeLabel(DateTime date) =>
     '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
+
+String _journalTimestampLabel(AppLocalizations l10n, DateTime date) =>
+    '${_journalDaySectionLabel(l10n, date)} ${_journalTimeLabel(date)}';
 
 // ── Journal tab content ───────────────────────────────────────────────────────
 
@@ -2780,24 +2791,21 @@ class _JournalTabContentState extends State<_JournalTabContent>
     setState(() => _journals.removeWhere((j) => j.id == journal.id));
   }
 
-  void _openEditJournal(JournalModel j) {
-    HapticFeedback.mediumImpact();
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      barrierColor: Colors.black.withValues(alpha: 0.22),
-      builder: (_) => _ShellEditJournalSheet(
-        journal: j,
-        onSave: (updated) async {
-          await _db.updateJournal(updated);
-          CloudService.instance.updateJournal(updated.id, updated.toMap());
-          setState(() {
-            final idx = _journals.indexWhere((x) => x.id == updated.id);
-            if (idx >= 0) _journals[idx] = updated;
-          });
-        },
-      ),
+  Future<void> _toggleFavorite(JournalModel journal) async {
+    final updated = journal.copyWith(isFavorite: !journal.isFavorite);
+    await _db.updateJournal(updated);
+    CloudService.instance.updateJournal(updated.id, updated.toMap());
+    if (!mounted) return;
+    setState(() {
+      final idx = _journals.indexWhere((j) => j.id == updated.id);
+      if (idx >= 0) _journals[idx] = updated;
+    });
+    showAppToast(
+      context,
+      message: updated.isFavorite
+          ? context.l10n.favoriteAdded
+          : context.l10n.favoriteRemoved,
+      icon: updated.isFavorite ? Icons.star_rounded : Icons.star_border_rounded,
     );
   }
 
@@ -2852,7 +2860,7 @@ class _JournalTabContentState extends State<_JournalTabContent>
                   journals: dayJournals,
                   dayLabel: _dayLabel(day),
                   onDelete: _deleteJournal,
-                  onEdit: _openEditJournal,
+                  onToggleFavorite: _toggleFavorite,
                   onOpen: _openJournalDetail,
                 );
               }, childCount: groupedEntries.length),
@@ -2869,7 +2877,7 @@ class _JournalDaySection extends StatelessWidget {
   final List<JournalModel> journals;
   final String dayLabel;
   final void Function(JournalModel) onDelete;
-  final void Function(JournalModel) onEdit;
+  final void Function(JournalModel) onToggleFavorite;
   final void Function(JournalModel) onOpen;
 
   const _JournalDaySection({
@@ -2877,7 +2885,7 @@ class _JournalDaySection extends StatelessWidget {
     required this.journals,
     required this.dayLabel,
     required this.onDelete,
-    required this.onEdit,
+    required this.onToggleFavorite,
     required this.onOpen,
   });
 
@@ -2914,7 +2922,7 @@ class _JournalDaySection extends StatelessWidget {
           (j) => _JournalCardCompact(
             journal: j,
             onDelete: () => onDelete(j),
-            onEdit: () => onEdit(j),
+            onToggleFavorite: () => onToggleFavorite(j),
             onOpen: () => onOpen(j),
           ),
         ),
@@ -2926,152 +2934,139 @@ class _JournalDaySection extends StatelessWidget {
 class _JournalCardCompact extends StatelessWidget {
   final JournalModel journal;
   final VoidCallback onDelete;
-  final VoidCallback onEdit;
+  final VoidCallback onToggleFavorite;
   final VoidCallback onOpen;
 
   const _JournalCardCompact({
     required this.journal,
     required this.onDelete,
-    required this.onEdit,
+    required this.onToggleFavorite,
     required this.onOpen,
   });
 
   @override
   Widget build(BuildContext context) {
     final images = _journalImageAttachments(journal);
-    return Dismissible(
-      key: Key(journal.id),
-      direction: DismissDirection.endToStart,
-      confirmDismiss: (_) async => true,
-      onDismissed: (_) => onDelete(),
-      background: Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        decoration: BoxDecoration(
-          color: AppColors.accentRed,
-          borderRadius: BorderRadius.circular(20),
-        ),
-        alignment: Alignment.centerRight,
-        padding: const EdgeInsets.only(right: 22),
-        child: const Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.delete_outline, color: Colors.white, size: 22),
-            SizedBox(height: 2),
-            Text('Delete', style: TextStyle(color: Colors.white, fontSize: 10)),
-          ],
-        ),
-      ),
-      child: GestureDetector(
-        onTap: onOpen,
-        child: Hero(
-          tag: 'journal-${journal.id}',
-          // 用 Material 包一层，让飞行期间的 Text/Image 等 widget 有正确的祖先。
-          child: Material(
-            color: Colors.transparent,
-            child: GlassContainer(
-              margin: const EdgeInsets.only(bottom: 12),
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-              borderRadius: 20,
-              color: Colors.white.withValues(alpha: 0.78),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    journal.content,
-                    style: TextStyle(
-                      fontSize: 15.5,
-                      height: 1.48,
-                      color: AppColors.fg.withValues(alpha: 0.88),
-                      fontWeight: FontWeight.w600,
-                    ),
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
+    return GestureDetector(
+      onTap: onOpen,
+      child: Hero(
+        tag: 'journal-${journal.id}',
+        child: Material(
+          color: Colors.transparent,
+          child: GlassContainer(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+            borderRadius: 20,
+            color: Colors.white.withValues(alpha: 0.78),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  journal.content,
+                  style: TextStyle(
+                    fontSize: 15.5,
+                    height: 1.48,
+                    color: AppColors.fg.withValues(alpha: 0.88),
+                    fontWeight: FontWeight.w600,
                   ),
-                  if (images.isNotEmpty) ...[
-                    const SizedBox(height: 12),
-                    _JournalImageStrip(images: images),
-                  ],
-                  if (journal.mood != null ||
-                      journal.attachments.isNotEmpty) ...[
-                    const SizedBox(height: 12),
-                    _JournalAttachmentSummary(journal: journal),
-                  ],
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      Text(
-                        _journalTimeLabel(journal.createdAt),
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.muted.withValues(alpha: 0.66),
-                        ),
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                if (images.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  _JournalImageStrip(images: images),
+                ],
+                if (journal.mood != null || journal.attachments.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  _JournalAttachmentSummary(journal: journal),
+                ],
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Text(
+                      _journalTimeLabel(journal.createdAt),
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.muted.withValues(alpha: 0.66),
                       ),
-                      const Spacer(),
-                      PopupMenuButton<String>(
-                        icon: Icon(
-                          Icons.more_horiz_rounded,
-                          size: 23,
-                          color: AppColors.muted.withValues(alpha: 0.82),
-                        ),
-                        padding: EdgeInsets.zero,
-                        elevation: 8,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        onSelected: (val) {
-                          if (val == 'edit') onEdit();
-                          if (val == 'delete') onDelete();
-                        },
-                        itemBuilder: (_) => [
-                          PopupMenuItem(
-                            value: 'edit',
-                            height: 42,
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.edit_outlined,
-                                  size: 18,
-                                  color: AppColors.accentBlue,
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  context.l10n.editAction,
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    color: AppColors.fg,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          PopupMenuItem(
-                            value: 'delete',
-                            height: 42,
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.delete_outline,
-                                  size: 18,
-                                  color: AppColors.accentRed,
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  context.l10n.delete,
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    color: AppColors.accentRed,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
+                    ),
+                    if (journal.isFavorite) ...[
+                      const SizedBox(width: 8),
+                      Icon(
+                        Icons.star_rounded,
+                        size: 16,
+                        color: AppColors.accentOrange.withValues(alpha: 0.88),
                       ),
                     ],
-                  ),
-                ],
-              ),
+                    const Spacer(),
+                    PopupMenuButton<String>(
+                      icon: Icon(
+                        Icons.more_horiz_rounded,
+                        size: 23,
+                        color: AppColors.muted.withValues(alpha: 0.82),
+                      ),
+                      padding: EdgeInsets.zero,
+                      elevation: 8,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      onSelected: (val) {
+                        if (val == 'favorite') onToggleFavorite();
+                        if (val == 'delete') onDelete();
+                      },
+                      itemBuilder: (_) => [
+                        PopupMenuItem(
+                          value: 'favorite',
+                          height: 42,
+                          child: Row(
+                            children: [
+                              Icon(
+                                journal.isFavorite
+                                    ? Icons.star_rounded
+                                    : Icons.star_border_rounded,
+                                size: 18,
+                                color: AppColors.accentOrange,
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                journal.isFavorite
+                                    ? context.l10n.unfavoriteAction
+                                    : context.l10n.favoriteAction,
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  color: AppColors.fg,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        PopupMenuItem(
+                          value: 'delete',
+                          height: 42,
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.delete_outline,
+                                size: 18,
+                                color: AppColors.accentRed,
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                context.l10n.delete,
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  color: AppColors.accentRed,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
         ),
@@ -3378,10 +3373,19 @@ class _JournalDetailSheetState extends State<_JournalDetailSheet> {
     super.dispose();
   }
 
-  void _showMessage(String message) {
+  void _showMessage(
+    String message, {
+    IconData icon = Icons.check_rounded,
+    Color? accent,
+    Duration duration = const Duration(milliseconds: 1800),
+  }) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
+    showAppToast(
+      context,
+      message: message,
+      icon: icon,
+      accent: accent,
+      duration: duration,
     );
   }
 
@@ -3400,14 +3404,22 @@ class _JournalDetailSheetState extends State<_JournalDetailSheet> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
-      _showMessage('${context.l10n.savePhotoFailed}: $e');
+      _showMessage(
+        '${context.l10n.savePhotoFailed}: $e',
+        icon: Icons.error_outline_rounded,
+        accent: AppColors.accentRed,
+      );
     }
   }
 
   Future<void> _saveContent() async {
     final content = _contentCtrl.text.trim();
     if (content.isEmpty) {
-      _showMessage(context.l10n.contentNotEmpty);
+      _showMessage(
+        context.l10n.contentNotEmpty,
+        icon: Icons.info_outline_rounded,
+        accent: AppColors.accentOrange,
+      );
       return;
     }
     if (content == _journal.content.trim()) return;
@@ -3438,7 +3450,11 @@ class _JournalDetailSheetState extends State<_JournalDetailSheet> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
-      _showMessage('${context.l10n.savePhotoFailed}: $e');
+      _showMessage(
+        '${context.l10n.savePhotoFailed}: $e',
+        icon: Icons.error_outline_rounded,
+        accent: AppColors.accentRed,
+      );
     }
   }
 
@@ -3490,7 +3506,11 @@ class _JournalDetailSheetState extends State<_JournalDetailSheet> {
       showAppToast(context, message: l10n.photoAdded);
     } catch (e) {
       if (!mounted) return;
-      _showMessage(l10n.photoAddFailed);
+      _showMessage(
+        l10n.photoAddFailed,
+        icon: Icons.error_outline_rounded,
+        accent: AppColors.accentRed,
+      );
     }
   }
 
@@ -3530,7 +3550,11 @@ class _JournalDetailSheetState extends State<_JournalDetailSheet> {
       final hasPermission = await _audioRecorder.hasPermission();
       if (!hasPermission) {
         if (!mounted) return;
-        _showMessage(context.l10n.micPermissionRequired);
+        _showMessage(
+          context.l10n.micPermissionRequired,
+          icon: Icons.mic_off_outlined,
+          accent: AppColors.accentOrange,
+        );
         return;
       }
       final dir = await _mediaDir();
@@ -3547,7 +3571,11 @@ class _JournalDetailSheetState extends State<_JournalDetailSheet> {
       });
     } catch (e) {
       if (!mounted) return;
-      _showMessage(context.l10n.recordStartFailed);
+      _showMessage(
+        context.l10n.recordStartFailed,
+        icon: Icons.error_outline_rounded,
+        accent: AppColors.accentRed,
+      );
     }
   }
 
@@ -3583,22 +3611,36 @@ class _JournalDetailSheetState extends State<_JournalDetailSheet> {
         _recordingAudio = false;
         _recordingStartedAt = null;
       });
-      _showMessage(context.l10n.recordingSaveFailed);
+      _showMessage(
+        context.l10n.recordingSaveFailed,
+        icon: Icons.error_outline_rounded,
+        accent: AppColors.accentRed,
+      );
     }
   }
 
   Future<void> _saveImageToPhotos(JournalAttachment image) async {
     final l10n = context.l10n;
     try {
+      // attachment.path 存的是相对路径，原生侧需要绝对路径才能读文件
+      final absPath = await _resolveAbsPath(image.path);
       final ok = await _journalMediaChannel.invokeMethod<bool>(
         'saveImageToPhotos',
-        {'path': image.path},
+        {'path': absPath},
       );
       if (!mounted) return;
-      _showMessage(ok == true ? l10n.imageSavedToPhotos : l10n.savePhotoFailed);
+      _showMessage(
+        ok == true ? l10n.imageSavedToPhotos : l10n.savePhotoFailed,
+        icon: ok == true ? Icons.check_rounded : Icons.error_outline_rounded,
+        accent: ok == true ? null : AppColors.accentRed,
+      );
     } catch (e) {
       if (!mounted) return;
-      _showMessage('${l10n.savePhotoFailed}: $e');
+      _showMessage(
+        '${l10n.savePhotoFailed}: $e',
+        icon: Icons.error_outline_rounded,
+        accent: AppColors.accentRed,
+      );
     }
   }
 
@@ -3610,8 +3652,10 @@ class _JournalDetailSheetState extends State<_JournalDetailSheet> {
         if (mounted) setState(() => _playingAudioId = null);
         return;
       }
+      // attachment.path 存的是相对路径，原生侧需要绝对路径才能播放
+      final absPath = await _resolveAbsPath(audio.path);
       await _journalMediaChannel.invokeMethod<void>('playAudio', {
-        'path': audio.path,
+        'path': absPath,
       });
       _audioResetTimer?.cancel();
       if (audio.durationMs != null) {
@@ -3627,7 +3671,11 @@ class _JournalDetailSheetState extends State<_JournalDetailSheet> {
       if (mounted) setState(() => _playingAudioId = audio.id);
     } catch (e) {
       if (!mounted) return;
-      _showMessage('${context.l10n.playFailedWith}: $e');
+      _showMessage(
+        '${context.l10n.playFailedWith}: $e',
+        icon: Icons.error_outline_rounded,
+        accent: AppColors.accentRed,
+      );
     }
   }
 
@@ -3986,6 +4034,11 @@ class _JournalDetailSheetState extends State<_JournalDetailSheet> {
 
   Widget _buildAudioTile(JournalAttachment audio) {
     final playing = _playingAudioId == audio.id;
+    final title = audio.label.isEmpty
+        ? context.l10n.recordingLabel
+        : audio.label;
+    final timestamp = _journalTimestampLabel(context.l10n, audio.createdAt);
+    final duration = _journalAttachmentDuration(audio.durationMs);
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(12),
@@ -4017,17 +4070,25 @@ class _JournalDetailSheetState extends State<_JournalDetailSheet> {
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(
-              audio.label.isEmpty ? context.l10n.recordingLabel : audio.label,
-              style: const TextStyle(
-                color: AppColors.fg,
-                fontWeight: FontWeight.w700,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    color: AppColors.fg,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  '$timestamp · $duration',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: AppColors.muted, fontSize: 12),
+                ),
+              ],
             ),
-          ),
-          Text(
-            _journalAttachmentDuration(audio.durationMs),
-            style: TextStyle(color: AppColors.muted, fontSize: 12),
           ),
           const SizedBox(width: 8),
           GestureDetector(
@@ -4493,26 +4554,22 @@ class _JournalDateTabContentState extends State<_JournalDateTabContent>
     setState(() => _journals.removeWhere((j) => j.id == journal.id));
   }
 
-  void _openEditJournal(JournalModel j) {
-    HapticFeedback.mediumImpact();
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      barrierColor: Colors.black.withValues(alpha: 0.22),
-      builder: (_) => _ShellEditJournalSheet(
-        journal: j,
-        onSave: (updated) async {
-          await _db.updateJournal(updated);
-          CloudService.instance.updateJournal(updated.id, updated.toMap());
-          _dotStatusCache = null;
-          _selectedDateJournalsCache = null;
-          setState(() {
-            final idx = _journals.indexWhere((x) => x.id == updated.id);
-            if (idx >= 0) _journals[idx] = updated;
-          });
-        },
-      ),
+  Future<void> _toggleFavorite(JournalModel journal) async {
+    final updated = journal.copyWith(isFavorite: !journal.isFavorite);
+    await _db.updateJournal(updated);
+    CloudService.instance.updateJournal(updated.id, updated.toMap());
+    if (!mounted) return;
+    _selectedDateJournalsCache = null;
+    setState(() {
+      final idx = _journals.indexWhere((j) => j.id == updated.id);
+      if (idx >= 0) _journals[idx] = updated;
+    });
+    showAppToast(
+      context,
+      message: updated.isFavorite
+          ? context.l10n.favoriteAdded
+          : context.l10n.favoriteRemoved,
+      icon: updated.isFavorite ? Icons.star_rounded : Icons.star_border_rounded,
     );
   }
 
@@ -4712,7 +4769,7 @@ class _JournalDateTabContentState extends State<_JournalDateTabContent>
                     return _JournalCardCompact(
                       journal: journal,
                       onDelete: () => _deleteJournal(journal),
-                      onEdit: () => _openEditJournal(journal),
+                      onToggleFavorite: () => _toggleFavorite(journal),
                       onOpen: () => _openJournalDetail(journal),
                     );
                   },

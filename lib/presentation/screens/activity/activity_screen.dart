@@ -25,11 +25,7 @@ class ActivityScreen extends StatefulWidget {
   final VoidCallback? onActivityChanged;
   final ValueNotifier<int>? reloadTrigger;
 
-  const ActivityScreen({
-    super.key,
-    this.onActivityChanged,
-    this.reloadTrigger,
-  });
+  const ActivityScreen({super.key, this.onActivityChanged, this.reloadTrigger});
 
   @override
   State<ActivityScreen> createState() => _ActivityScreenState();
@@ -61,9 +57,10 @@ class _ActivityScreenState extends State<ActivityScreen>
     _selectedDate = DateTime(now.year, now.month, now.day);
     _displayMonth = DateTime(now.year, now.month);
     _expandCtrl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 300));
-    _expandAnim =
-        CurvedAnimation(parent: _expandCtrl, curve: Curves.easeInOut);
+      vsync: this,
+      duration: const Duration(milliseconds: 300),
+    );
+    _expandAnim = CurvedAnimation(parent: _expandCtrl, curve: Curves.easeInOut);
     _load();
     widget.reloadTrigger?.addListener(_load);
   }
@@ -95,8 +92,7 @@ class _ActivityScreenState extends State<ActivityScreen>
       a.year == b.year && a.month == b.month && a.day == b.day;
 
   /// 任务的"日历归属日期"：有截止日期用截止日期，否则用创建日期
-  DateTime _taskCalendarDate(TaskModel t) =>
-      t.dueDate ?? t.createdAt;
+  DateTime _taskCalendarDate(TaskModel t) => t.dueDate ?? t.createdAt;
 
   /// Per-date status: done / pending / both. Cached to avoid O(n) rebuild.
   Map<String, _DotStatus> get _dotStatusByDate {
@@ -123,24 +119,23 @@ class _ActivityScreenState extends State<ActivityScreen>
       return _selectedDateTasksCache!;
     }
     final key = _dateKey(_selectedDate);
-    final list = _allTasks
-        .where((t) => _dateKey(_taskCalendarDate(t)) == key)
-        .toList()
-      ..sort((a, b) {
-        // 有截止时间的排前面，按时间升序；无时间的排后面
-        final aHasTime = a.dueDate != null;
-        final bHasTime = b.dueDate != null;
-        if (aHasTime && !bHasTime) return -1;
-        if (!aHasTime && bHasTime) return 1;
-        if (aHasTime && bHasTime) {
-          final cmp = a.dueDate!.compareTo(b.dueDate!);
-          if (cmp != 0) return cmp;
-        }
-        // 完成的排后面
-        if (a.isDone && !b.isDone) return 1;
-        if (!a.isDone && b.isDone) return -1;
-        return 0;
-      });
+    final list =
+        _allTasks.where((t) => _dateKey(_taskCalendarDate(t)) == key).toList()
+          ..sort((a, b) {
+            // 有截止时间的排前面，按时间升序；无时间的排后面
+            final aHasTime = a.dueDate != null;
+            final bHasTime = b.dueDate != null;
+            if (aHasTime && !bHasTime) return -1;
+            if (!aHasTime && bHasTime) return 1;
+            if (aHasTime && bHasTime) {
+              final cmp = a.dueDate!.compareTo(b.dueDate!);
+              if (cmp != 0) return cmp;
+            }
+            // 完成的排后面
+            if (a.isDone && !b.isDone) return 1;
+            if (!a.isDone && b.isDone) return -1;
+            return 0;
+          });
     _selectedDateTasksCache = list;
     _selectedDateTasksCacheDate = _selectedDate;
     return list;
@@ -199,8 +194,18 @@ class _ActivityScreenState extends State<ActivityScreen>
   String _monthLabel(DateTime d, String locale) {
     if (locale.startsWith('zh')) {
       const months = [
-        '一月', '二月', '三月', '四月', '五月', '六月',
-        '七月', '八月', '九月', '十月', '十一月', '十二月',
+        '一月',
+        '二月',
+        '三月',
+        '四月',
+        '五月',
+        '六月',
+        '七月',
+        '八月',
+        '九月',
+        '十月',
+        '十一月',
+        '十二月',
       ];
       return months[d.month - 1];
     }
@@ -223,13 +228,16 @@ class _ActivityScreenState extends State<ActivityScreen>
         expand: false,
         builder: (_, __) => StatefulBuilder(
           builder: (ctx, setSheetState) {
-            final current = _allTasks.firstWhere((t) => t.id == taskId,
-                orElse: () => task);
+            final current = _allTasks.firstWhere(
+              (t) => t.id == taskId,
+              orElse: () => task,
+            );
             return TaskDetailSheet(
               task: current,
               onToggle: () async {
-                final newStatus =
-                    current.isDone ? TaskStatus.pending : TaskStatus.done;
+                final newStatus = current.isDone
+                    ? TaskStatus.pending
+                    : TaskStatus.done;
                 await _db.updateTaskStatus(taskId, newStatus);
                 setSheetState(() {});
                 await _load();
@@ -279,7 +287,11 @@ class _ActivityScreenState extends State<ActivityScreen>
             onVerticalDragEnd: _onDragEnd,
             child: Container(
               margin: EdgeInsets.fromLTRB(
-                  14, MediaQuery.of(context).padding.top + 4, 14, 6),
+                14,
+                MediaQuery.of(context).padding.top + 4,
+                14,
+                6,
+              ),
               decoration: BoxDecoration(
                 color: Colors.white.withValues(alpha: 0.93),
                 borderRadius: BorderRadius.circular(22),
@@ -314,15 +326,23 @@ class _ActivityScreenState extends State<ActivityScreen>
                           child: Row(
                             children: [
                               _SmallIconBtn(
-                                  icon: Icons.chevron_left,
-                                  onTap: () => setState(() => _displayMonth =
-                                      DateTime(_displayMonth.year,
-                                          _displayMonth.month - 1))),
+                                icon: Icons.chevron_left,
+                                onTap: () => setState(
+                                  () => _displayMonth = DateTime(
+                                    _displayMonth.year,
+                                    _displayMonth.month - 1,
+                                  ),
+                                ),
+                              ),
                               _SmallIconBtn(
-                                  icon: Icons.chevron_right,
-                                  onTap: () => setState(() => _displayMonth =
-                                      DateTime(_displayMonth.year,
-                                          _displayMonth.month + 1))),
+                                icon: Icons.chevron_right,
+                                onTap: () => setState(
+                                  () => _displayMonth = DateTime(
+                                    _displayMonth.year,
+                                    _displayMonth.month + 1,
+                                  ),
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -340,15 +360,20 @@ class _ActivityScreenState extends State<ActivityScreen>
                     padding: const EdgeInsets.symmetric(horizontal: 6),
                     child: Row(
                       children: weekDayLabels
-                          .map((lbl) => Expanded(
-                                child: Center(
-                                  child: Text(lbl,
-                                      style: const TextStyle(
-                                          fontSize: 11.5,
-                                          fontWeight: FontWeight.w500,
-                                          color: AppColors.muted)),
+                          .map(
+                            (lbl) => Expanded(
+                              child: Center(
+                                child: Text(
+                                  lbl,
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w500,
+                                    color: AppColors.muted,
+                                  ),
                                 ),
-                              ))
+                              ),
+                            ),
+                          )
                           .toList(),
                     ),
                   ),
@@ -400,9 +425,10 @@ class _ActivityScreenState extends State<ActivityScreen>
                   Text(
                     '${_selectedDateTasks.where((t) => t.isDone).length}',
                     style: TextStyle(
-                        fontSize: 12,
-                        color: AppColors.accentGreen,
-                        fontWeight: FontWeight.w600),
+                      fontSize: 12,
+                      color: AppColors.accentGreen,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                   const SizedBox(width: 8),
                   _LegendDot(color: AppColors.accentOrange),
@@ -410,9 +436,10 @@ class _ActivityScreenState extends State<ActivityScreen>
                   Text(
                     '${_selectedDateTasks.where((t) => !t.isDone).length}',
                     style: TextStyle(
-                        fontSize: 12,
-                        color: AppColors.accentOrange,
-                        fontWeight: FontWeight.w600),
+                      fontSize: 12,
+                      color: AppColors.accentOrange,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ],
               ],
@@ -424,26 +451,25 @@ class _ActivityScreenState extends State<ActivityScreen>
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
                 : _selectedDateTasks.isEmpty
-                    ? _EmptyDay(
-                        date: _selectedDate,
-                        today: today,
+                ? _EmptyDay(
+                    date: _selectedDate,
+                    today: today,
+                    locale: l10n.localeName,
+                    l10n: l10n,
+                  )
+                : ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(14, 0, 14, 100),
+                    itemCount: _selectedDateTasks.length,
+                    itemBuilder: (ctx, i) {
+                      final t = _selectedDateTasks[i];
+                      return _EventCard(
+                        task: t,
                         locale: l10n.localeName,
-                        l10n: l10n,
-                      )
-                    : ListView.builder(
-                        padding:
-                            const EdgeInsets.fromLTRB(14, 0, 14, 100),
-                        itemCount: _selectedDateTasks.length,
-                        itemBuilder: (ctx, i) {
-                          final t = _selectedDateTasks[i];
-                          return _EventCard(
-                            task: t,
-                            locale: l10n.localeName,
-                            onTap: () => _openDetail(t),
-                            onToggle: () => _toggleTask(t),
-                          );
-                        },
-                      ),
+                        onTap: () => _openDetail(t),
+                        onToggle: () => _toggleTask(t),
+                      );
+                    },
+                  ),
           ),
         ],
       ),
@@ -506,7 +532,9 @@ class _CalendarGrid extends StatelessWidget {
 
                 return Positioned(
                   top: top,
-                  left: 6, right: 6, height: rowH,
+                  left: 6,
+                  right: 6,
+                  height: rowH,
                   child: Opacity(
                     opacity: opacity,
                     child: Row(
@@ -530,9 +558,10 @@ class _CalendarGrid extends StatelessWidget {
                                     color: isSelected
                                         ? AppColors.accent
                                         : isToday
-                                            ? AppColors.accent
-                                                .withValues(alpha: 0.13)
-                                            : Colors.transparent,
+                                        ? AppColors.accent.withValues(
+                                            alpha: 0.13,
+                                          )
+                                        : Colors.transparent,
                                   ),
                                   alignment: Alignment.center,
                                   child: Text(
@@ -545,11 +574,12 @@ class _CalendarGrid extends StatelessWidget {
                                       color: isSelected
                                           ? Colors.white
                                           : isToday
-                                              ? AppColors.accent
-                                              : isCurrent
-                                                  ? AppColors.fg
-                                                  : AppColors.muted
-                                                      .withValues(alpha: 0.35),
+                                          ? AppColors.accent
+                                          : isCurrent
+                                          ? AppColors.fg
+                                          : AppColors.muted.withValues(
+                                              alpha: 0.35,
+                                            ),
                                     ),
                                   ),
                                 ),
@@ -568,8 +598,9 @@ class _CalendarGrid extends StatelessWidget {
                                                 status == _DotStatus.both)
                                               _dot(
                                                 isSelected
-                                                    ? Colors.white
-                                                        .withValues(alpha: 0.8)
+                                                    ? Colors.white.withValues(
+                                                        alpha: 0.8,
+                                                      )
                                                     : AppColors.accentGreen,
                                               ),
                                             if (status == _DotStatus.both)
@@ -578,8 +609,9 @@ class _CalendarGrid extends StatelessWidget {
                                                 status == _DotStatus.both)
                                               _dot(
                                                 isSelected
-                                                    ? Colors.white
-                                                        .withValues(alpha: 0.6)
+                                                    ? Colors.white.withValues(
+                                                        alpha: 0.6,
+                                                      )
                                                     : AppColors.accentOrange,
                                               ),
                                           ],
@@ -602,10 +634,10 @@ class _CalendarGrid extends StatelessWidget {
   }
 
   Widget _dot(Color color) => Container(
-        width: 5,
-        height: 5,
-        decoration: BoxDecoration(shape: BoxShape.circle, color: color),
-      );
+    width: 5,
+    height: 5,
+    decoration: BoxDecoration(shape: BoxShape.circle, color: color),
+  );
 }
 
 // ── Event card (calendar-style, distinct from Today's glass cards) ────────────
@@ -643,24 +675,26 @@ class _EventCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDone = task.isDone;
-    final groupColor = task.groupName != null ? task.groupColor : AppColors.accent;
-    final timeLabel =
-        task.dueDate != null ? _timeStr(task.dueDate!, locale) : null;
+    final groupColor = task.groupName != null
+        ? task.groupColor
+        : AppColors.accent;
+    final dueDate = task.dueDate;
+    final timeLabel = dueDate == null
+        ? null
+        : TaskFormat.isDateOnly(dueDate)
+        ? TaskFormat.allDayLabel(context.l10n)
+        : _timeStr(dueDate, locale);
 
     return GestureDetector(
       onTap: onTap,
       child: Container(
         margin: const EdgeInsets.only(bottom: 9),
         decoration: BoxDecoration(
-          color: isDone
-              ? const Color(0xFFF7F7F7)
-              : Colors.white,
+          color: isDone ? const Color(0xFFF7F7F7) : Colors.white,
           borderRadius: BorderRadius.circular(14),
           border: Border(
             left: BorderSide(
-              color: isDone
-                  ? groupColor.withValues(alpha: 0.3)
-                  : groupColor,
+              color: isDone ? groupColor.withValues(alpha: 0.3) : groupColor,
               width: 3.5,
             ),
           ),
@@ -732,7 +766,9 @@ class _EventCard extends StatelessWidget {
                         children: [
                           Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 6, vertical: 2),
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
                             decoration: BoxDecoration(
                               color: groupColor.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(5),
@@ -819,12 +855,12 @@ class _SmallIconBtn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => GestureDetector(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(7),
-          child: Icon(icon, size: 22, color: AppColors.muted),
-        ),
-      );
+    onTap: onTap,
+    child: Padding(
+      padding: const EdgeInsets.all(7),
+      child: Icon(icon, size: 22, color: AppColors.muted),
+    ),
+  );
 }
 
 class _LegendDot extends StatelessWidget {
@@ -833,10 +869,10 @@ class _LegendDot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        width: 7,
-        height: 7,
-        decoration: BoxDecoration(shape: BoxShape.circle, color: color),
-      );
+    width: 7,
+    height: 7,
+    decoration: BoxDecoration(shape: BoxShape.circle, color: color),
+  );
 }
 
 class _EmptyDay extends StatelessWidget {
@@ -855,7 +891,9 @@ class _EmptyDay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isToday =
-        date.year == today.year && date.month == today.month && date.day == today.day;
+        date.year == today.year &&
+        date.month == today.month &&
+        date.day == today.day;
     final isChinese = locale.startsWith('zh');
     return Center(
       child: Column(
@@ -879,9 +917,10 @@ class _EmptyDay extends StatelessWidget {
             isToday
                 ? (isChinese ? '今天没有安排' : 'Nothing scheduled today')
                 : (isChinese
-                    ? '这天没有安排'
-                    : l10n.noTasksFor(
-                        TaskFormat.dateLabel(l10n, date, today))),
+                      ? '这天没有安排'
+                      : l10n.noTasksFor(
+                          TaskFormat.dateLabel(l10n, date, today),
+                        )),
             style: const TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w500,

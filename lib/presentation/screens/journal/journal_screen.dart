@@ -5,6 +5,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../data/models/journal_model.dart';
 import '../../../data/services/cloud_service.dart';
 import '../../../data/services/database_service.dart';
+import '../../widgets/glass_datetime_picker_sheet.dart';
 import '../../widgets/glass_container.dart';
 
 class JournalScreen extends StatefulWidget {
@@ -77,19 +78,23 @@ class _JournalScreenState extends State<JournalScreen>
   Map<DateTime, List<JournalModel>> get _groupedByDay {
     final map = <DateTime, List<JournalModel>>{};
     for (final j in _filteredJournals) {
-      final day = DateTime(j.journalDate.year, j.journalDate.month, j.journalDate.day);
+      final day = DateTime(
+        j.journalDate.year,
+        j.journalDate.month,
+        j.journalDate.day,
+      );
       map.putIfAbsent(day, () => []).add(j);
     }
     return map;
   }
 
   void _openMonthPicker() async {
-    final picked = await showDatePicker(
-      context: context,
+    final picked = await GlassDateTimePickerSheet.pickDate(
+      context,
       initialDate: _selectedMonth,
       firstDate: DateTime(2020),
-      lastDate: DateTime.now().add(const Duration(days: 365)),
-      initialDatePickerMode: DatePickerMode.year,
+      lastDate: DateTime(2040, 12, 31),
+      title: '选择日期',
     );
     if (picked != null) {
       setState(() => _selectedMonth = picked);
@@ -157,15 +162,12 @@ class _JournalScreenState extends State<JournalScreen>
                   SliverPadding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     sliver: SliverList(
-                      delegate: SliverChildBuilderDelegate(
-                        (ctx, i) {
-                          final days = _groupedByDay.keys.toList();
-                          final day = days[i];
-                          final dayJournals = _groupedByDay[day]!;
-                          return _buildDaySection(day, dayJournals);
-                        },
-                        childCount: _groupedByDay.length,
-                      ),
+                      delegate: SliverChildBuilderDelegate((ctx, i) {
+                        final days = _groupedByDay.keys.toList();
+                        final day = days[i];
+                        final dayJournals = _groupedByDay[day]!;
+                        return _buildDaySection(day, dayJournals);
+                      }, childCount: _groupedByDay.length),
                     ),
                   ),
                 const SliverToBoxAdapter(child: SizedBox(height: 100)),
@@ -177,7 +179,11 @@ class _JournalScreenState extends State<JournalScreen>
   Widget _buildHeader() {
     return Container(
       padding: EdgeInsets.fromLTRB(
-          20, MediaQuery.of(context).padding.top + 12, 20, 8),
+        20,
+        MediaQuery.of(context).padding.top + 12,
+        20,
+        8,
+      ),
       child: Row(
         children: [
           const Text(
@@ -201,11 +207,22 @@ class _JournalScreenState extends State<JournalScreen>
 
   Widget _buildMonthNav() {
     final months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
     ];
     final now = DateTime.now();
-    final canGoNext = _selectedMonth.year < now.year ||
+    final canGoNext =
+        _selectedMonth.year < now.year ||
         (_selectedMonth.year == now.year && _selectedMonth.month < now.month);
 
     return Container(
@@ -228,7 +245,10 @@ class _JournalScreenState extends State<JournalScreen>
               onTap: _openMonthPicker,
               child: Center(
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 6,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.accent.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(20),
@@ -255,7 +275,9 @@ class _JournalScreenState extends State<JournalScreen>
               ),
               child: Icon(
                 Icons.chevron_right,
-                color: canGoNext ? AppColors.fg : AppColors.muted.withValues(alpha: 0.3),
+                color: canGoNext
+                    ? AppColors.fg
+                    : AppColors.muted.withValues(alpha: 0.3),
                 size: 20,
               ),
             ),
@@ -280,11 +302,13 @@ class _JournalScreenState extends State<JournalScreen>
             ),
           ),
         ),
-        ...journals.map((j) => _JournalCard(
-          journal: j,
-          onDelete: () => _deleteJournal(j),
-          onEdit: () => _openEditJournal(j),
-        )),
+        ...journals.map(
+          (j) => _JournalCard(
+            journal: j,
+            onDelete: () => _deleteJournal(j),
+            onEdit: () => _openEditJournal(j),
+          ),
+        ),
       ],
     );
   }
@@ -304,18 +328,26 @@ class _JournalScreenState extends State<JournalScreen>
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 80, height: 80,
+            width: 80,
+            height: 80,
             decoration: BoxDecoration(
               color: AppColors.accent.withValues(alpha: 0.07),
               shape: BoxShape.circle,
             ),
-            child: Icon(Icons.auto_stories_rounded,
-                size: 36, color: AppColors.accent.withValues(alpha: 0.3)),
+            child: Icon(
+              Icons.auto_stories_rounded,
+              size: 36,
+              color: AppColors.accent.withValues(alpha: 0.3),
+            ),
           ),
           const SizedBox(height: 16),
           const Text(
             'No journal entries',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: AppColors.fg),
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w500,
+              color: AppColors.fg,
+            ),
           ),
           const SizedBox(height: 6),
           Text(
@@ -333,7 +365,11 @@ class _JournalCard extends StatelessWidget {
   final VoidCallback onDelete;
   final VoidCallback onEdit;
 
-  const _JournalCard({required this.journal, required this.onDelete, required this.onEdit});
+  const _JournalCard({
+    required this.journal,
+    required this.onDelete,
+    required this.onEdit,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -355,7 +391,13 @@ class _JournalCard extends StatelessWidget {
           children: [
             const Icon(Icons.delete_outline, color: Colors.white, size: 22),
             const SizedBox(height: 2),
-            Text('Delete', style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 10)),
+            Text(
+              'Delete',
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: 0.8),
+                fontSize: 10,
+              ),
+            ),
           ],
         ),
       ),
@@ -374,29 +416,69 @@ class _JournalCard extends StatelessWidget {
                   Expanded(
                     child: Text(
                       journal.content,
-                      style: const TextStyle(fontSize: 14, height: 1.5, color: AppColors.fg),
+                      style: const TextStyle(
+                        fontSize: 14,
+                        height: 1.5,
+                        color: AppColors.fg,
+                      ),
                       maxLines: 5,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
                   PopupMenuButton<String>(
-                    icon: Icon(Icons.more_vert, size: 20, color: AppColors.muted),
+                    icon: Icon(
+                      Icons.more_vert,
+                      size: 20,
+                      color: AppColors.muted,
+                    ),
                     padding: EdgeInsets.zero,
                     onSelected: (val) {
                       if (val == 'edit') onEdit();
                       if (val == 'delete') onDelete();
                     },
                     itemBuilder: (_) => [
-                      PopupMenuItem(value: 'edit', height: 40, child: Row(children: [
-                        Icon(Icons.edit_outlined, size: 18, color: AppColors.accentBlue),
-                        const SizedBox(width: 8),
-                        Text('Edit', style: TextStyle(fontSize: 14, color: AppColors.fg)),
-                      ])),
-                      PopupMenuItem(value: 'delete', height: 40, child: Row(children: [
-                        Icon(Icons.delete_outline, size: 18, color: AppColors.accentRed),
-                        const SizedBox(width: 8),
-                        Text('Delete', style: TextStyle(fontSize: 14, color: AppColors.accentRed)),
-                      ])),
+                      PopupMenuItem(
+                        value: 'edit',
+                        height: 40,
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.edit_outlined,
+                              size: 18,
+                              color: AppColors.accentBlue,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              'Edit',
+                              style: TextStyle(
+                                fontSize: 14,
+                                color: AppColors.fg,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      PopupMenuItem(
+                        value: 'delete',
+                        height: 40,
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.delete_outline,
+                              size: 18,
+                              color: AppColors.accentRed,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              'Delete',
+                              style: TextStyle(
+                                fontSize: 14,
+                                color: AppColors.accentRed,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
                 ],
@@ -457,7 +539,9 @@ class _EditJournalSheetState extends State<_EditJournalSheet> {
   Widget build(BuildContext context) {
     return Container(
       padding: EdgeInsets.only(
-        left: 20, right: 20, top: 14,
+        left: 20,
+        right: 20,
+        top: 14,
         bottom: MediaQuery.of(context).viewInsets.bottom + 20,
       ),
       decoration: const BoxDecoration(
@@ -469,19 +553,34 @@ class _EditJournalSheetState extends State<_EditJournalSheet> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Center(
-            child: Container(width: 40, height: 4,
-              decoration: BoxDecoration(color: AppColors.border, borderRadius: BorderRadius.circular(2)),
+            child: Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: AppColors.border,
+                borderRadius: BorderRadius.circular(2),
+              ),
             ),
           ),
           const SizedBox(height: 14),
-          const Text('Edit Journal',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.fg)),
+          const Text(
+            'Edit Journal',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              color: AppColors.fg,
+            ),
+          ),
           const SizedBox(height: 16),
           TextField(
             controller: _contentCtrl,
             maxLines: 6,
             autofocus: false,
-            style: const TextStyle(fontSize: 15, height: 1.6, color: AppColors.fg),
+            style: const TextStyle(
+              fontSize: 15,
+              height: 1.6,
+              color: AppColors.fg,
+            ),
             decoration: InputDecoration(
               hintText: 'Write your thoughts...',
               hintStyle: TextStyle(color: AppColors.muted),
@@ -508,10 +607,18 @@ class _EditJournalSheetState extends State<_EditJournalSheet> {
               style: FilledButton.styleFrom(
                 backgroundColor: AppColors.accent,
                 padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
               ),
-              child: const Text('Save Changes',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white)),
+              child: const Text(
+                'Save Changes',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                ),
+              ),
             ),
           ),
         ],

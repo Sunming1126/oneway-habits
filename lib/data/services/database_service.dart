@@ -36,7 +36,7 @@ class DatabaseService {
     }
     return openDatabase(
       path,
-      version: 16,
+      version: 17,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
     );
@@ -157,6 +157,7 @@ class DatabaseService {
         mood TEXT,
         attachments TEXT NOT NULL DEFAULT '[]',
         journal_date INTEGER NOT NULL,
+        is_favorite INTEGER NOT NULL DEFAULT 0,
         created_at INTEGER NOT NULL,
         updated_at INTEGER,
         synced INTEGER NOT NULL DEFAULT 0
@@ -496,6 +497,13 @@ class DatabaseService {
       } catch (e) {
         debugPrint('[DB] migrate journal attachments to relative failed: $e');
       }
+    }
+    if (oldVersion < 17) {
+      try {
+        await db.execute(
+          'ALTER TABLE journals ADD COLUMN is_favorite INTEGER NOT NULL DEFAULT 0',
+        );
+      } catch (_) {}
     }
   }
 
@@ -1422,6 +1430,7 @@ class DatabaseService {
       content: r['content'] as String? ?? '',
       mood: r['mood'] as String?,
       attachments: JournalAttachment.listFromJson(r['attachments'] as String?),
+      isFavorite: (r['is_favorite'] as int? ?? 0) != 0,
       journalDate: DateTime.fromMillisecondsSinceEpoch(
         r['journal_date'] as int,
       ),
@@ -1439,6 +1448,7 @@ class DatabaseService {
     'mood': j.mood,
     'attachments': JournalAttachment.listToJson(j.attachments),
     'journal_date': j.journalDate.millisecondsSinceEpoch,
+    'is_favorite': j.isFavorite ? 1 : 0,
     'created_at': j.createdAt.millisecondsSinceEpoch,
     'updated_at': j.updatedAt?.millisecondsSinceEpoch,
     'synced': 0,
