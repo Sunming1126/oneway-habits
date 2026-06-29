@@ -182,7 +182,9 @@ class _MainShellState extends State<MainShell>
         user: user,
         isLoggedIn: isLoggedIn,
         onLogin: () async {
-          await SessionService.instance.logout();
+          if (SessionService.instance.isLoggedIn) {
+            await SessionService.instance.logout();
+          }
           if (!mounted) return;
           Navigator.of(context).pushReplacementNamed('/welcome');
         },
@@ -5121,9 +5123,9 @@ class _ShellEditJournalSheetState extends State<_ShellEditJournalSheet> {
             ),
           ),
           const SizedBox(height: 14),
-          const Text(
-            'Edit Journal',
-            style: TextStyle(
+          Text(
+            context.l10n.journalEditTitle,
+            style: const TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w700,
               color: AppColors.fg,
@@ -5140,7 +5142,7 @@ class _ShellEditJournalSheetState extends State<_ShellEditJournalSheet> {
               color: AppColors.fg,
             ),
             decoration: InputDecoration(
-              hintText: 'Write your thoughts...',
+              hintText: context.l10n.writeSomething,
               hintStyle: TextStyle(color: AppColors.muted),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
@@ -5169,9 +5171,9 @@ class _ShellEditJournalSheetState extends State<_ShellEditJournalSheet> {
                   borderRadius: BorderRadius.circular(14),
                 ),
               ),
-              child: const Text(
-                'Save Changes',
-                style: TextStyle(
+              child: Text(
+                context.l10n.saveChanges,
+                style: const TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
                   color: Colors.white,

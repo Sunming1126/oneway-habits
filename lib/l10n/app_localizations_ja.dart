@@ -209,6 +209,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get signInWithEmail => 'メールアドレスでログイン';
 
   @override
+  String get signInWithGoogle => 'Google でログイン';
+
+  @override
+  String get signUpWithGoogle => 'Google で登録';
+
+  @override
   String get signOut => 'ログアウト';
 
   @override
@@ -225,6 +231,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get save => '保存';
+
+  @override
+  String get saveChanges => '変更を保存';
 
   @override
   String get avatarColor => 'アバターカラー';
@@ -681,6 +690,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get incorrectLoginPassword => 'パスワードが間違っています';
 
   @override
+  String get googleOnlyAccount =>
+      'このアカウントは Google ログインを使用しています。Google で続行してください。';
+
+  @override
+  String get googleSignInCancelled => 'Google ログインがキャンセルされたか失敗しました';
+
+  @override
   String get guideSkip => 'スキップ';
 
   @override
@@ -750,6 +766,30 @@ class AppLocalizationsJa extends AppLocalizations {
   String get chooseThemeColor => 'テーマカラーを選択';
 
   @override
+  String get appearanceTitle => '外観';
+
+  @override
+  String get themeColorLabel => 'テーマカラー';
+
+  @override
+  String get backgroundStyleLabel => '背景スタイル';
+
+  @override
+  String get backgroundDefault => 'デフォルト';
+
+  @override
+  String get backgroundPurple => 'オーロラ紫';
+
+  @override
+  String get backgroundMint => 'ミント';
+
+  @override
+  String get backgroundOrange => 'オレンジ';
+
+  @override
+  String get backgroundGrey => 'グレー';
+
+  @override
   String get themeClassic => 'クラシック';
 
   @override
@@ -760,6 +800,36 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get themeSakura => 'サクラ';
+
+  @override
+  String get lockScreenLiveActivity => 'ロック画面ライブアクティビティ';
+
+  @override
+  String get lockScreenDisplay => 'ロック画面表示';
+
+  @override
+  String get lockPrivacyShowTitles => 'タイトルを表示';
+
+  @override
+  String get lockPrivacyShowTitlesSub => '最大3件のタスクを表示';
+
+  @override
+  String get lockPrivacyCountOnly => '件数のみ';
+
+  @override
+  String get lockPrivacyCountOnlySub => 'タスクのタイトルを隠す';
+
+  @override
+  String get lockPrivacyOff => 'オフ';
+
+  @override
+  String get lockPrivacyOffSub => 'ライブアクティビティを非表示';
+
+  @override
+  String get helpTutorial => 'ヘルプとチュートリアル';
+
+  @override
+  String get showTutorialGuide => '使い方ガイドを見る';
 
   @override
   String get welcomeSubtitle => 'マルチデバイス同期・爆速AI音声スケジュール管理';
@@ -778,6 +848,35 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get subscription => 'サブスクリプション';
+
+  @override
+  String get paywallQuotaTitle => '本日の無料回数を使い切りました';
+
+  @override
+  String paywallQuotaBody(Object limit) {
+    return '無料プラン：月 $limit 件の音声録音\n購読すると無制限で利用できます';
+  }
+
+  @override
+  String get subscriptionActivated => '購読が有効になりました！';
+
+  @override
+  String get purchaseFailedRetry => '購入に失敗しました。もう一度お試しください';
+
+  @override
+  String get yearlyPlan => '年額プラン';
+
+  @override
+  String get monthlyPlan => '月額プラン';
+
+  @override
+  String get bestValue => 'おすすめ';
+
+  @override
+  String get yearlyBillingNote => '約 \$4.17/月、年額 \$49.9';
+
+  @override
+  String get billedMonthly => '毎月自動更新';
 
   @override
   String get memberFree => '無料';
@@ -887,6 +986,24 @@ class AppLocalizationsJa extends AppLocalizations {
   String get expenseInvalidAmount => '有効な金額を入力してください';
 
   @override
+  String get expenseConfirmExpenseTitle => '支出を記録しました';
+
+  @override
+  String get expenseConfirmIncomeTitle => '収入を記録しました';
+
+  @override
+  String get expenseTapEditAmount => 'タップして金額を編集';
+
+  @override
+  String get expenseNoDescription => '説明なし';
+
+  @override
+  String get expenseEditAmount => '金額を編集';
+
+  @override
+  String get expenseAutoSaved => '自動保存しました';
+
+  @override
   String get expenseCategoryFood => '食事';
 
   @override
@@ -936,6 +1053,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get journalTitle => 'デイリーノート';
+
+  @override
+  String get journalEditTitle => 'ノートを編集';
+
+  @override
+  String get journalSaveButton => 'ノートを保存';
 
   @override
   String get moodPickerTitle => '今日の気分';
@@ -1225,6 +1348,18 @@ class AppLocalizationsJa extends AppLocalizations {
   String yearMonthDayFormat(Object day, Object month, Object year) {
     return '$year年$month月$day日';
   }
+
+  @override
+  String get nothingScheduledToday => '今日の予定はありません';
+
+  @override
+  String get nothingScheduledDay => 'この日の予定はありません';
+
+  @override
+  String get freeTimeHint => 'ゆっくり休みましょう ✨';
+
+  @override
+  String get dueToday => '今日が期限';
 
   @override
   String get calendarLabel => 'カレンダー';

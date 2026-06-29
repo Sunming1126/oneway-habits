@@ -41,10 +41,12 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions ios = FirebaseOptions(
     apiKey: 'AIzaSyDx--XNz5rmwlsmREnT4M9wyiiuOMxEZII',
-    appId: '1:767105169260:ios:f11e8dd9baa7d08cb1e549',
+    appId: '1:767105169260:ios:6c6dd8a400511e52b1e549',
     messagingSenderId: '767105169260',
     projectId: 'onesay-f76e0',
     storageBucket: 'onesay-f76e0.firebasestorage.app',
-    iosBundleId: 'com.screenremind.screenremind',
+    iosClientId:
+        '767105169260-0dbsmeha6gpjkphfn6mk6fqftj1akt6c.apps.googleusercontent.com',
+    iosBundleId: 'com.caoyuming.onesayapp',
   );
 }

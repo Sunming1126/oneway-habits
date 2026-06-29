@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../core/locale/locale_service.dart';
+import '../../core/locale/app_localizations_lookup.dart';
 import '../models/task_model.dart';
 
 enum LockScreenPrivacyMode {
@@ -112,18 +112,16 @@ class LockScreenLiveActivityService extends ChangeNotifier {
 
   String _dueLabel(TaskModel task) {
     final dueDate = task.dueDate;
-    final isChinese = LocaleService.instance.isChinese;
+    final l10n = appL10n();
     if (dueDate == null) return '';
-    if (task.isOverdue) return isChinese ? '已逾期' : 'Overdue';
+    if (task.isOverdue) return l10n.overdue;
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final tomorrow = today.add(const Duration(days: 1));
     if (_isDateOnly(dueDate)) {
-      if (_isSameDay(dueDate, today)) return isChinese ? '今天到期' : 'Today';
-      if (_isSameDay(dueDate, tomorrow)) return isChinese ? '明天' : 'Tomorrow';
-      return isChinese
-          ? '${dueDate.month}月${dueDate.day}日'
-          : '${dueDate.month}/${dueDate.day}';
+      if (_isSameDay(dueDate, today)) return l10n.dueToday;
+      if (_isSameDay(dueDate, tomorrow)) return l10n.tomorrow;
+      return l10n.monthDayFormat('${dueDate.month}', '${dueDate.day}');
     }
     final hour = dueDate.hour.toString().padLeft(2, '0');
     final minute = dueDate.minute.toString().padLeft(2, '0');
@@ -131,11 +129,9 @@ class LockScreenLiveActivityService extends ChangeNotifier {
       return '$hour:$minute';
     }
     if (_isSameDay(dueDate, tomorrow)) {
-      return isChinese ? '明天 $hour:$minute' : 'Tomorrow $hour:$minute';
+      return l10n.tomorrowAt('$hour:$minute');
     }
-    return isChinese
-        ? '${dueDate.month}月${dueDate.day}日 $hour:$minute'
-        : '${dueDate.month}/${dueDate.day} $hour:$minute';
+    return '${l10n.monthDayFormat('${dueDate.month}', '${dueDate.day}')} $hour:$minute';
   }
 
   Future<void> _invokeSafely(String method, [Object? arguments]) async {

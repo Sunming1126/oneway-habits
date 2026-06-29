@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/locale/expense_format.dart';
 import '../../../core/locale/l10n_extension.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../data/models/expense_model.dart';
@@ -1393,32 +1394,7 @@ class _CategoryDonutPainter extends CustomPainter {
 }
 
 String _expenseCategoryName(AppLocalizations l10n, String id) {
-  switch (id) {
-    case 'food':
-      return l10n.expenseCategoryFood;
-    case 'transport':
-      return l10n.expenseCategoryTransport;
-    case 'shopping':
-      return l10n.expenseCategoryShopping;
-    case 'housing':
-      return l10n.expenseCategoryHousing;
-    case 'entertain':
-      return l10n.expenseCategoryEntertainment;
-    case 'health':
-      return l10n.expenseCategoryHealth;
-    case 'education':
-      return l10n.expenseCategoryEducation;
-    case 'travel':
-      return l10n.expenseCategoryTravel;
-    case 'utilities':
-      return l10n.expenseCategoryUtilities;
-    case 'salary':
-      return l10n.expenseCategorySalary;
-    case 'investment':
-      return l10n.expenseCategoryInvestment;
-    default:
-      return l10n.expenseCategoryOther;
-  }
+  return ExpenseFormat.categoryName(l10n, id);
 }
 
 String _expenseTimeLabel(DateTime date) {

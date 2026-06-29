@@ -208,6 +208,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get signInWithEmail => '邮箱登录';
 
   @override
+  String get signInWithGoogle => '使用 Google 登录';
+
+  @override
+  String get signUpWithGoogle => '使用 Google 注册';
+
+  @override
   String get signOut => '退出登录';
 
   @override
@@ -224,6 +230,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get save => '保存';
+
+  @override
+  String get saveChanges => '保存修改';
 
   @override
   String get avatarColor => '头像颜色';
@@ -680,6 +689,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get incorrectLoginPassword => '密码错误';
 
   @override
+  String get googleOnlyAccount => '这个账号使用 Google 登录，请点击 Google 登录继续。';
+
+  @override
+  String get googleSignInCancelled => 'Google 登录已取消或失败';
+
+  @override
   String get guideSkip => '跳过';
 
   @override
@@ -745,6 +760,30 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chooseThemeColor => '挑选配色';
 
   @override
+  String get appearanceTitle => '外观';
+
+  @override
+  String get themeColorLabel => '主题配色';
+
+  @override
+  String get backgroundStyleLabel => '背景风格';
+
+  @override
+  String get backgroundDefault => '默认';
+
+  @override
+  String get backgroundPurple => '极光紫';
+
+  @override
+  String get backgroundMint => '晨曦绿';
+
+  @override
+  String get backgroundOrange => '日落橙';
+
+  @override
+  String get backgroundGrey => '北欧灰';
+
+  @override
   String get themeClassic => '红棕';
 
   @override
@@ -755,6 +794,36 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get themeSakura => '樱花粉';
+
+  @override
+  String get lockScreenLiveActivity => '锁屏实时活动';
+
+  @override
+  String get lockScreenDisplay => '锁屏显示';
+
+  @override
+  String get lockPrivacyShowTitles => '显示标题';
+
+  @override
+  String get lockPrivacyShowTitlesSub => '展示前三条待办';
+
+  @override
+  String get lockPrivacyCountOnly => '仅显示数量';
+
+  @override
+  String get lockPrivacyCountOnlySub => '隐藏具体待办内容';
+
+  @override
+  String get lockPrivacyOff => '关闭';
+
+  @override
+  String get lockPrivacyOffSub => '不展示锁屏实时活动';
+
+  @override
+  String get helpTutorial => '使用帮助';
+
+  @override
+  String get showTutorialGuide => '查看新手使用引导';
 
   @override
   String get welcomeSubtitle => '多端协同 · 极速 AI 语音日程管家';
@@ -773,6 +842,35 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get subscription => '订阅';
+
+  @override
+  String get paywallQuotaTitle => '今日免费次数已用完';
+
+  @override
+  String paywallQuotaBody(Object limit) {
+    return '免费用户每月 $limit 条语音记录\n订阅解锁无限语音记录';
+  }
+
+  @override
+  String get subscriptionActivated => '订阅成功！';
+
+  @override
+  String get purchaseFailedRetry => '订阅失败，请稍后重试';
+
+  @override
+  String get yearlyPlan => '年度订阅';
+
+  @override
+  String get monthlyPlan => '月度订阅';
+
+  @override
+  String get bestValue => '推荐';
+
+  @override
+  String get yearlyBillingNote => '约 \$4.17/月，折合 \$49.9/年';
+
+  @override
+  String get billedMonthly => '每月自动续费';
 
   @override
   String get memberFree => '免费版';
@@ -882,6 +980,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get expenseInvalidAmount => '请输入有效金额';
 
   @override
+  String get expenseConfirmExpenseTitle => '支出已记录';
+
+  @override
+  String get expenseConfirmIncomeTitle => '收入已记录';
+
+  @override
+  String get expenseTapEditAmount => '点击修改金额';
+
+  @override
+  String get expenseNoDescription => '无描述';
+
+  @override
+  String get expenseEditAmount => '修改金额';
+
+  @override
+  String get expenseAutoSaved => '已自动保存';
+
+  @override
   String get expenseCategoryFood => '餐饮';
 
   @override
@@ -931,6 +1047,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get journalTitle => '每日记事';
+
+  @override
+  String get journalEditTitle => '编辑记事';
+
+  @override
+  String get journalSaveButton => '保存记事';
 
   @override
   String get moodPickerTitle => '今天的心情';
@@ -1226,6 +1348,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String yearMonthDayFormat(Object day, Object month, Object year) {
     return '$year年$month月$day日';
   }
+
+  @override
+  String get nothingScheduledToday => '今天没有安排';
+
+  @override
+  String get nothingScheduledDay => '这天没有安排';
+
+  @override
+  String get freeTimeHint => '放松一下吧 ✨';
+
+  @override
+  String get dueToday => '今天到期';
 
   @override
   String get calendarLabel => '日历';

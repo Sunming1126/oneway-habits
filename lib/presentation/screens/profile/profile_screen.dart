@@ -189,15 +189,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
                 const SizedBox(height: 10),
                 _Section(
-                  title: LocaleService.instance.isChinese ? '外观' : 'Appearance',
+                  title: l10n.appearanceTitle,
                   accentColor: AppColors.accent,
                   icon: Icons.palette_outlined,
                   children: [
-                    _AppearanceGroupLabel(
-                      label: LocaleService.instance.isChinese
-                          ? '主题配色'
-                          : 'Theme Color',
-                    ),
+                    _AppearanceGroupLabel(label: l10n.themeColorLabel),
                     Padding(
                       padding: const EdgeInsets.only(top: 10, bottom: 14),
                       child: Row(
@@ -206,24 +202,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           _buildThemeSelectorItem(
                             AppThemeMode.defaultClassic,
                             const Color(0xFFB85C4A),
-                            LocaleService.instance.isChinese ? '红棕' : 'Classic',
+                            l10n.themeClassic,
                           ),
                           _buildThemeSelectorItem(
                             AppThemeMode.blueWhite,
                             const Color(0xFF007AFF),
-                            LocaleService.instance.isChinese ? '经典蓝' : 'Blue',
+                            l10n.themeBlue,
                           ),
                           _buildThemeSelectorItem(
                             AppThemeMode.blackWhite,
                             const Color(0xFF1C1C1E),
-                            LocaleService.instance.isChinese
-                                ? '曜石黑'
-                                : 'Obsidian',
+                            l10n.themeObsidian,
                           ),
                           _buildThemeSelectorItem(
                             AppThemeMode.pinkWhite,
                             const Color(0xFFE07A94),
-                            LocaleService.instance.isChinese ? '樱花粉' : 'Sakura',
+                            l10n.themeSakura,
                           ),
                         ],
                       ),
@@ -233,11 +227,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       color: AppColors.accent.withValues(alpha: 0.14),
                     ),
                     const SizedBox(height: 12),
-                    _AppearanceGroupLabel(
-                      label: LocaleService.instance.isChinese
-                          ? '背景风格'
-                          : 'Background Style',
-                    ),
+                    _AppearanceGroupLabel(label: l10n.backgroundStyleLabel),
                     Padding(
                       padding: const EdgeInsets.only(top: 10, bottom: 4),
                       child: SingleChildScrollView(
@@ -247,9 +237,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           children: [
                             _buildBgSelectorItem(
                               AppBackgroundStyle.defaultGradient,
-                              LocaleService.instance.isChinese
-                                  ? '默认'
-                                  : 'Default',
+                              l10n.backgroundDefault,
                               const LinearGradient(
                                 colors: [Color(0xFFE8E0F0), Color(0xFFD4E5F7)],
                               ),
@@ -257,9 +245,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             const SizedBox(width: 18),
                             _buildBgSelectorItem(
                               AppBackgroundStyle.auroraPurple,
-                              LocaleService.instance.isChinese
-                                  ? '极光紫'
-                                  : 'Purple',
+                              l10n.backgroundPurple,
                               const LinearGradient(
                                 colors: [Color(0xFFE9D5FF), Color(0xFFEDF2F7)],
                               ),
@@ -267,7 +253,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             const SizedBox(width: 18),
                             _buildBgSelectorItem(
                               AppBackgroundStyle.morningMint,
-                              LocaleService.instance.isChinese ? '晨曦绿' : 'Mint',
+                              l10n.backgroundMint,
                               const LinearGradient(
                                 colors: [Color(0xFFECFDF5), Color(0xFFEDF2F7)],
                               ),
@@ -275,9 +261,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             const SizedBox(width: 18),
                             _buildBgSelectorItem(
                               AppBackgroundStyle.sunsetOrange,
-                              LocaleService.instance.isChinese
-                                  ? '日落橙'
-                                  : 'Orange',
+                              l10n.backgroundOrange,
                               const LinearGradient(
                                 colors: [Color(0xFFFFF3E0), Color(0xFFFFE0B2)],
                               ),
@@ -285,7 +269,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             const SizedBox(width: 18),
                             _buildBgSelectorItem(
                               AppBackgroundStyle.nordicGrey,
-                              LocaleService.instance.isChinese ? '北欧灰' : 'Grey',
+                              l10n.backgroundGrey,
                               const LinearGradient(
                                 colors: [Color(0xFFECEFF1), Color(0xFFF1F3F5)],
                               ),
@@ -298,16 +282,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
                 const SizedBox(height: 10),
                 _Section(
-                  title: LocaleService.instance.isChinese
-                      ? '锁屏实时活动'
-                      : 'Lock Screen Live Activity',
+                  title: l10n.lockScreenLiveActivity,
                   accentColor: AppColors.accent,
                   icon: Icons.lock_clock_rounded,
                   children: [
                     _ValueRow(
-                      label: LocaleService.instance.isChinese
-                          ? '锁屏显示'
-                          : 'Lock screen display',
+                      label: l10n.lockScreenDisplay,
                       value: _lockScreenPrivacyLabel(
                         LockScreenLiveActivityService.instance.privacyMode,
                       ),
@@ -317,16 +297,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
                 const SizedBox(height: 10),
                 _Section(
-                  title: LocaleService.instance.isChinese
-                      ? '使用帮助'
-                      : 'Help & Tutorial',
+                  title: l10n.helpTutorial,
                   accentColor: AppColors.accent,
                   icon: Icons.help_outline_rounded,
                   children: [
                     _ArrowRow(
-                      label: LocaleService.instance.isChinese
-                          ? '查看新手使用引导'
-                          : 'Show Tutorial Guide',
+                      label: l10n.showTutorialGuide,
                       onTap: () => GuideOverlay.show(context),
                     ),
                   ],
@@ -452,16 +428,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   String _lockScreenPrivacyLabel(LockScreenPrivacyMode mode) {
-    final isChinese = LocaleService.instance.isChinese;
+    final l10n = context.l10n;
     return switch (mode) {
-      LockScreenPrivacyMode.titles => isChinese ? '显示标题' : 'Show titles',
-      LockScreenPrivacyMode.countOnly => isChinese ? '仅显示数量' : 'Count only',
-      LockScreenPrivacyMode.off => isChinese ? '关闭' : 'Off',
+      LockScreenPrivacyMode.titles => l10n.lockPrivacyShowTitles,
+      LockScreenPrivacyMode.countOnly => l10n.lockPrivacyCountOnly,
+      LockScreenPrivacyMode.off => l10n.lockPrivacyOff,
     };
   }
 
   Future<void> _pickLockScreenPrivacy() async {
-    final isChinese = LocaleService.instance.isChinese;
+    final l10n = context.l10n;
     final current = LockScreenLiveActivityService.instance.privacyMode;
     final picked = await showModalBottomSheet<LockScreenPrivacyMode>(
       context: context,
@@ -486,22 +462,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ),
             _LockScreenPrivacyOption(
-              label: isChinese ? '显示标题' : 'Show titles',
-              subtitle: isChinese ? '展示前三条待办' : 'Show up to 3 tasks',
+              label: l10n.lockPrivacyShowTitles,
+              subtitle: l10n.lockPrivacyShowTitlesSub,
               selected: current == LockScreenPrivacyMode.titles,
               onTap: () => Navigator.pop(ctx, LockScreenPrivacyMode.titles),
             ),
             const SizedBox(height: 8),
             _LockScreenPrivacyOption(
-              label: isChinese ? '仅显示数量' : 'Count only',
-              subtitle: isChinese ? '隐藏具体待办内容' : 'Hide task titles',
+              label: l10n.lockPrivacyCountOnly,
+              subtitle: l10n.lockPrivacyCountOnlySub,
               selected: current == LockScreenPrivacyMode.countOnly,
               onTap: () => Navigator.pop(ctx, LockScreenPrivacyMode.countOnly),
             ),
             const SizedBox(height: 8),
             _LockScreenPrivacyOption(
-              label: isChinese ? '关闭' : 'Off',
-              subtitle: isChinese ? '不展示锁屏实时活动' : 'Hide Live Activity',
+              label: l10n.lockPrivacyOff,
+              subtitle: l10n.lockPrivacyOffSub,
               selected: current == LockScreenPrivacyMode.off,
               onTap: () => Navigator.pop(ctx, LockScreenPrivacyMode.off),
             ),
@@ -697,7 +673,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         },
                   icon: const GoogleLogoIcon(size: 18),
                   label: Text(
-                    isRegister ? 'Sign up with Google' : 'Continue with Google',
+                    isRegister ? l10n.signUpWithGoogle : l10n.signInWithGoogle,
                     style: const TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w600,

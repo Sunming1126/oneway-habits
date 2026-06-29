@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/locale/expense_format.dart';
 import '../../core/locale/l10n_extension.dart';
 import '../../data/models/expense_model.dart';
 import '../../data/services/cloud_service.dart';
@@ -167,7 +168,9 @@ class _ExpenseConfirmSheetState extends State<ExpenseConfirmSheet> {
     if (!mounted) return;
     showAppToast(
       context,
-      message: auto ? '已自动保存' : context.l10n.expenseRecordSaved,
+      message: auto
+          ? context.l10n.expenseAutoSaved
+          : context.l10n.expenseRecordSaved,
       icon: Icons.check_rounded,
     );
     Navigator.of(context).pop(true);
@@ -188,30 +191,8 @@ class _ExpenseConfirmSheetState extends State<ExpenseConfirmSheet> {
   }
 
   void _showCategoryPicker() {
-    final categories = [
-      ('food', 'Food & Dining', Icons.restaurant, const Color(0xFFFF9500)),
-      (
-        'transport',
-        'Transportation',
-        Icons.directions_car,
-        const Color(0xFF007AFF),
-      ),
-      ('shopping', 'Shopping', Icons.shopping_bag, const Color(0xFFFF2D55)),
-      ('housing', 'Housing', Icons.home, const Color(0xFF34C759)),
-      ('entertain', 'Entertainment', Icons.movie, const Color(0xFFAF52DE)),
-      ('health', 'Health', Icons.favorite, const Color(0xFFFF3B30)),
-      ('education', 'Education', Icons.school, const Color(0xFF5856D6)),
-      ('travel', 'Travel', Icons.flight, const Color(0xFF00C7BE)),
-      ('utilities', 'Utilities', Icons.bolt, const Color(0xFFFFCC00)),
-      (
-        'salary',
-        'Salary/Income',
-        Icons.account_balance_wallet,
-        const Color(0xFF30D158),
-      ),
-      ('investment', 'Investment', Icons.trending_up, const Color(0xFF0A84FF)),
-      ('other', 'Other', Icons.more_horiz, const Color(0xFF8E8E93)),
-    ];
+    final l10n = context.l10n;
+    final categories = ExpenseCategory.defaultCategories;
 
     showModalBottomSheet<String>(
       context: context,
@@ -223,7 +204,7 @@ class _ExpenseConfirmSheetState extends State<ExpenseConfirmSheet> {
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
               child: Text(
-                'Select Category',
+                l10n.expenseSelectCategory,
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
@@ -233,10 +214,10 @@ class _ExpenseConfirmSheetState extends State<ExpenseConfirmSheet> {
             ),
             ...categories.map(
               (c) => ListTile(
-                leading: Icon(c.$3, color: c.$4),
-                title: Text(c.$2),
+                leading: Icon(c.iconData, color: c.color),
+                title: Text(ExpenseFormat.categoryName(l10n, c.id)),
                 onTap: () {
-                  setState(() => _category = c.$1);
+                  setState(() => _category = c.id);
                   Navigator.pop(ctx);
                 },
               ),
@@ -250,6 +231,7 @@ class _ExpenseConfirmSheetState extends State<ExpenseConfirmSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final progress = _remaining / _totalSeconds;
     final isIncome = _amount >= 0;
 
@@ -289,7 +271,9 @@ class _ExpenseConfirmSheetState extends State<ExpenseConfirmSheet> {
                 ),
                 const SizedBox(width: 6),
                 Text(
-                  isIncome ? 'Income Recorded' : 'Expense Recorded',
+                  isIncome
+                      ? l10n.expenseConfirmIncomeTitle
+                      : l10n.expenseConfirmExpenseTitle,
                   style: const TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
@@ -359,7 +343,7 @@ class _ExpenseConfirmSheetState extends State<ExpenseConfirmSheet> {
                       _showAmountEdit();
                     },
                     child: Text(
-                      'Tap to edit amount',
+                      l10n.expenseTapEditAmount,
                       style: TextStyle(fontSize: 12, color: AppColors.muted),
                     ),
                   ),
@@ -389,7 +373,7 @@ class _ExpenseConfirmSheetState extends State<ExpenseConfirmSheet> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        _getCategoryName(_category),
+                        ExpenseFormat.categoryName(l10n, _category),
                         style: const TextStyle(
                           fontSize: 14,
                           color: AppColors.fg,
@@ -458,7 +442,9 @@ class _ExpenseConfirmSheetState extends State<ExpenseConfirmSheet> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      _description.isNotEmpty ? _description : 'No description',
+                      _description.isNotEmpty
+                          ? _description
+                          : l10n.expenseNoDescription,
                       style: TextStyle(
                         fontSize: 14,
                         color: _description.isNotEmpty
@@ -487,9 +473,9 @@ class _ExpenseConfirmSheetState extends State<ExpenseConfirmSheet> {
                         borderRadius: BorderRadius.circular(14),
                       ),
                     ),
-                    child: const Text(
-                      'Discard',
-                      style: TextStyle(color: AppColors.fg),
+                    child: Text(
+                      l10n.discard,
+                      style: const TextStyle(color: AppColors.fg),
                     ),
                   ),
                 ),
@@ -508,9 +494,9 @@ class _ExpenseConfirmSheetState extends State<ExpenseConfirmSheet> {
                         borderRadius: BorderRadius.circular(14),
                       ),
                     ),
-                    child: const Text(
-                      'Save',
-                      style: TextStyle(fontWeight: FontWeight.w700),
+                    child: Text(
+                      l10n.expenseSaveRecord,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ),
                 ),
@@ -524,10 +510,11 @@ class _ExpenseConfirmSheetState extends State<ExpenseConfirmSheet> {
 
   void _showAmountEdit() {
     final ctrl = TextEditingController(text: _amount.abs().toStringAsFixed(2));
+    final l10n = context.l10n;
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Edit Amount'),
+        title: Text(l10n.expenseEditAmount),
         content: TextField(
           controller: ctrl,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -539,7 +526,7 @@ class _ExpenseConfirmSheetState extends State<ExpenseConfirmSheet> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
+            child: Text(l10n.cancel),
           ),
           FilledButton(
             onPressed: () {
@@ -549,28 +536,10 @@ class _ExpenseConfirmSheetState extends State<ExpenseConfirmSheet> {
               }
               Navigator.pop(ctx);
             },
-            child: const Text('OK'),
+            child: Text(l10n.save),
           ),
         ],
       ),
     );
-  }
-
-  String _getCategoryName(String id) {
-    const names = {
-      'food': 'Food & Dining',
-      'transport': 'Transportation',
-      'shopping': 'Shopping',
-      'housing': 'Housing',
-      'entertain': 'Entertainment',
-      'health': 'Health',
-      'education': 'Education',
-      'travel': 'Travel',
-      'utilities': 'Utilities',
-      'salary': 'Salary/Income',
-      'investment': 'Investment',
-      'other': 'Other',
-    };
-    return names[id] ?? 'Other';
   }
 }

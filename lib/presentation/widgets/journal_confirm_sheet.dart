@@ -369,7 +369,7 @@ class _JournalConfirmSheetState extends State<JournalConfirmSheet> {
             autofocus: false,
             style: TextStyle(fontSize: 15, height: 1.6, color: AppColors.fg),
             decoration: InputDecoration(
-              hintText: 'Write your thoughts...',
+              hintText: context.l10n.writeSomething,
               hintStyle: TextStyle(color: AppColors.muted),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
@@ -439,7 +439,7 @@ class _JournalConfirmSheetState extends State<JournalConfirmSheet> {
                     label: attachment.isAudio
                         ? _audioPreviewLabel(attachment)
                         : attachment.label.isEmpty
-                        ? '照片'
+                        ? context.l10n.photoLabel
                         : attachment.label,
                     onDeleted: () =>
                         setState(() => _attachments.remove(attachment)),
@@ -460,9 +460,9 @@ class _JournalConfirmSheetState extends State<JournalConfirmSheet> {
                   borderRadius: BorderRadius.circular(14),
                 ),
               ),
-              child: const Text(
-                'Save Journal',
-                style: TextStyle(
+              child: Text(
+                context.l10n.journalSaveButton,
+                style: const TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
                   color: Colors.white,

@@ -468,6 +468,18 @@ abstract class AppLocalizations {
   /// **'Sign In with Email'**
   String get signInWithEmail;
 
+  /// No description provided for @signInWithGoogle.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue with Google'**
+  String get signInWithGoogle;
+
+  /// No description provided for @signUpWithGoogle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign up with Google'**
+  String get signUpWithGoogle;
+
   /// No description provided for @signOut.
   ///
   /// In en, this message translates to:
@@ -503,6 +515,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Save'**
   String get save;
+
+  /// No description provided for @saveChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Changes'**
+  String get saveChanges;
 
   /// No description provided for @avatarColor.
   ///
@@ -1296,6 +1314,18 @@ abstract class AppLocalizations {
   /// **'Incorrect password'**
   String get incorrectLoginPassword;
 
+  /// No description provided for @googleOnlyAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'This account uses Google sign-in. Continue with Google.'**
+  String get googleOnlyAccount;
+
+  /// No description provided for @googleSignInCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Google sign-in cancelled or failed'**
+  String get googleSignInCancelled;
+
   /// No description provided for @guideSkip.
   ///
   /// In en, this message translates to:
@@ -1422,6 +1452,54 @@ abstract class AppLocalizations {
   /// **'Choose Theme Color'**
   String get chooseThemeColor;
 
+  /// No description provided for @appearanceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance'**
+  String get appearanceTitle;
+
+  /// No description provided for @themeColorLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme Color'**
+  String get themeColorLabel;
+
+  /// No description provided for @backgroundStyleLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Background Style'**
+  String get backgroundStyleLabel;
+
+  /// No description provided for @backgroundDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Default'**
+  String get backgroundDefault;
+
+  /// No description provided for @backgroundPurple.
+  ///
+  /// In en, this message translates to:
+  /// **'Purple'**
+  String get backgroundPurple;
+
+  /// No description provided for @backgroundMint.
+  ///
+  /// In en, this message translates to:
+  /// **'Mint'**
+  String get backgroundMint;
+
+  /// No description provided for @backgroundOrange.
+  ///
+  /// In en, this message translates to:
+  /// **'Orange'**
+  String get backgroundOrange;
+
+  /// No description provided for @backgroundGrey.
+  ///
+  /// In en, this message translates to:
+  /// **'Grey'**
+  String get backgroundGrey;
+
   /// No description provided for @themeClassic.
   ///
   /// In en, this message translates to:
@@ -1445,6 +1523,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sakura'**
   String get themeSakura;
+
+  /// No description provided for @lockScreenLiveActivity.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock Screen Live Activity'**
+  String get lockScreenLiveActivity;
+
+  /// No description provided for @lockScreenDisplay.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock screen display'**
+  String get lockScreenDisplay;
+
+  /// No description provided for @lockPrivacyShowTitles.
+  ///
+  /// In en, this message translates to:
+  /// **'Show titles'**
+  String get lockPrivacyShowTitles;
+
+  /// No description provided for @lockPrivacyShowTitlesSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Show up to 3 tasks'**
+  String get lockPrivacyShowTitlesSub;
+
+  /// No description provided for @lockPrivacyCountOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Count only'**
+  String get lockPrivacyCountOnly;
+
+  /// No description provided for @lockPrivacyCountOnlySub.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide task titles'**
+  String get lockPrivacyCountOnlySub;
+
+  /// No description provided for @lockPrivacyOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get lockPrivacyOff;
+
+  /// No description provided for @lockPrivacyOffSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide Live Activity'**
+  String get lockPrivacyOffSub;
+
+  /// No description provided for @helpTutorial.
+  ///
+  /// In en, this message translates to:
+  /// **'Help & Tutorial'**
+  String get helpTutorial;
+
+  /// No description provided for @showTutorialGuide.
+  ///
+  /// In en, this message translates to:
+  /// **'Show Tutorial Guide'**
+  String get showTutorialGuide;
 
   /// No description provided for @welcomeSubtitle.
   ///
@@ -1481,6 +1619,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Subscription'**
   String get subscription;
+
+  /// No description provided for @paywallQuotaTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily Free Quota Reached'**
+  String get paywallQuotaTitle;
+
+  /// No description provided for @paywallQuotaBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Free plan: {limit} voice records per month\nSubscribe for unlimited access'**
+  String paywallQuotaBody(Object limit);
+
+  /// No description provided for @subscriptionActivated.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscription activated!'**
+  String get subscriptionActivated;
+
+  /// No description provided for @purchaseFailedRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Purchase failed, please try again'**
+  String get purchaseFailedRetry;
+
+  /// No description provided for @yearlyPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'Yearly'**
+  String get yearlyPlan;
+
+  /// No description provided for @monthlyPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly'**
+  String get monthlyPlan;
+
+  /// No description provided for @bestValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Best Value'**
+  String get bestValue;
+
+  /// No description provided for @yearlyBillingNote.
+  ///
+  /// In en, this message translates to:
+  /// **'~\$4.17/mo, billed \$49.9/yr'**
+  String get yearlyBillingNote;
+
+  /// No description provided for @billedMonthly.
+  ///
+  /// In en, this message translates to:
+  /// **'Billed monthly'**
+  String get billedMonthly;
 
   /// No description provided for @memberFree.
   ///
@@ -1680,6 +1872,42 @@ abstract class AppLocalizations {
   /// **'Enter a valid amount'**
   String get expenseInvalidAmount;
 
+  /// No description provided for @expenseConfirmExpenseTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Expense Recorded'**
+  String get expenseConfirmExpenseTitle;
+
+  /// No description provided for @expenseConfirmIncomeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Income Recorded'**
+  String get expenseConfirmIncomeTitle;
+
+  /// No description provided for @expenseTapEditAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to edit amount'**
+  String get expenseTapEditAmount;
+
+  /// No description provided for @expenseNoDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'No description'**
+  String get expenseNoDescription;
+
+  /// No description provided for @expenseEditAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Amount'**
+  String get expenseEditAmount;
+
+  /// No description provided for @expenseAutoSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto saved'**
+  String get expenseAutoSaved;
+
   /// No description provided for @expenseCategoryFood.
   ///
   /// In en, this message translates to:
@@ -1781,6 +2009,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Daily Journal'**
   String get journalTitle;
+
+  /// No description provided for @journalEditTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Journal'**
+  String get journalEditTitle;
+
+  /// No description provided for @journalSaveButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Journal'**
+  String get journalSaveButton;
 
   /// No description provided for @moodPickerTitle.
   ///
@@ -2327,6 +2567,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{month}/{day}/{year}'**
   String yearMonthDayFormat(Object day, Object month, Object year);
+
+  /// No description provided for @nothingScheduledToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing scheduled today'**
+  String get nothingScheduledToday;
+
+  /// No description provided for @nothingScheduledDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing scheduled this day'**
+  String get nothingScheduledDay;
+
+  /// No description provided for @freeTimeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enjoy your free time ✨'**
+  String get freeTimeHint;
+
+  /// No description provided for @dueToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get dueToday;
 
   /// No description provided for @calendarLabel.
   ///

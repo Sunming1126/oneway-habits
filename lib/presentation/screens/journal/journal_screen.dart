@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/foundation.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/locale/l10n_extension.dart';
 import '../../../data/models/journal_model.dart';
 import '../../../data/services/cloud_service.dart';
 import '../../../data/services/database_service.dart';
@@ -341,9 +341,9 @@ class _JournalScreenState extends State<JournalScreen>
             ),
           ),
           const SizedBox(height: 16),
-          const Text(
-            'No journal entries',
-            style: TextStyle(
+          Text(
+            context.l10n.journalEmpty,
+            style: const TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w500,
               color: AppColors.fg,
@@ -351,7 +351,7 @@ class _JournalScreenState extends State<JournalScreen>
           ),
           const SizedBox(height: 6),
           Text(
-            'Long press mic to record your journal',
+            context.l10n.journalHint,
             style: TextStyle(fontSize: 13, color: AppColors.muted),
           ),
         ],
@@ -392,7 +392,7 @@ class _JournalCard extends StatelessWidget {
             const Icon(Icons.delete_outline, color: Colors.white, size: 22),
             const SizedBox(height: 2),
             Text(
-              'Delete',
+              context.l10n.delete,
               style: TextStyle(
                 color: Colors.white.withValues(alpha: 0.8),
                 fontSize: 10,
@@ -449,8 +449,8 @@ class _JournalCard extends StatelessWidget {
                             ),
                             const SizedBox(width: 8),
                             Text(
-                              'Edit',
-                              style: TextStyle(
+                              context.l10n.editAction,
+                              style: const TextStyle(
                                 fontSize: 14,
                                 color: AppColors.fg,
                               ),
@@ -470,8 +470,8 @@ class _JournalCard extends StatelessWidget {
                             ),
                             const SizedBox(width: 8),
                             Text(
-                              'Delete',
-                              style: TextStyle(
+                              context.l10n.delete,
+                              style: const TextStyle(
                                 fontSize: 14,
                                 color: AppColors.accentRed,
                               ),
@@ -563,9 +563,9 @@ class _EditJournalSheetState extends State<_EditJournalSheet> {
             ),
           ),
           const SizedBox(height: 14),
-          const Text(
-            'Edit Journal',
-            style: TextStyle(
+          Text(
+            context.l10n.journalEditTitle,
+            style: const TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w700,
               color: AppColors.fg,
@@ -582,7 +582,7 @@ class _EditJournalSheetState extends State<_EditJournalSheet> {
               color: AppColors.fg,
             ),
             decoration: InputDecoration(
-              hintText: 'Write your thoughts...',
+              hintText: context.l10n.writeSomething,
               hintStyle: TextStyle(color: AppColors.muted),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
@@ -611,9 +611,9 @@ class _EditJournalSheetState extends State<_EditJournalSheet> {
                   borderRadius: BorderRadius.circular(14),
                 ),
               ),
-              child: const Text(
-                'Save Changes',
-                style: TextStyle(
+              child: Text(
+                context.l10n.saveChanges,
+                style: const TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
                   color: Colors.white,

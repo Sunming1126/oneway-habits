@@ -894,7 +894,6 @@ class _EmptyDay extends StatelessWidget {
         date.year == today.year &&
         date.month == today.month &&
         date.day == today.day;
-    final isChinese = locale.startsWith('zh');
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -914,13 +913,7 @@ class _EmptyDay extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           Text(
-            isToday
-                ? (isChinese ? '今天没有安排' : 'Nothing scheduled today')
-                : (isChinese
-                      ? '这天没有安排'
-                      : l10n.noTasksFor(
-                          TaskFormat.dateLabel(l10n, date, today),
-                        )),
+            isToday ? l10n.nothingScheduledToday : l10n.nothingScheduledDay,
             style: const TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w500,
@@ -929,7 +922,7 @@ class _EmptyDay extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            isChinese ? '放松一下吧 ✨' : 'Enjoy your free time ✨',
+            l10n.freeTimeHint,
             style: TextStyle(fontSize: 13, color: AppColors.muted),
           ),
         ],

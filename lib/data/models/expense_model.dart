@@ -2,30 +2,44 @@ import 'package:flutter/material.dart';
 
 class ExpenseCategory {
   final String id;
-  final String name;
   final String icon;
   final Color color;
 
   const ExpenseCategory({
     required this.id,
-    required this.name,
     required this.icon,
     required this.color,
   });
 
   static const defaultCategories = [
-    ExpenseCategory(id: 'food',       name: 'Food & Dining',     icon: 'restaurant',          color: Color(0xFFFF9500)),
-    ExpenseCategory(id: 'transport',   name: 'Transportation',    icon: 'directions_car',     color: Color(0xFF007AFF)),
-    ExpenseCategory(id: 'shopping',   name: 'Shopping',          icon: 'shopping_bag',       color: Color(0xFFFF2D55)),
-    ExpenseCategory(id: 'housing',    name: 'Housing',           icon: 'home',               color: Color(0xFF34C759)),
-    ExpenseCategory(id: 'entertain',  name: 'Entertainment',     icon: 'movie',              color: Color(0xFFAF52DE)),
-    ExpenseCategory(id: 'health',     name: 'Health',            icon: 'favorite',           color: Color(0xFFFF3B30)),
-    ExpenseCategory(id: 'education',   name: 'Education',         icon: 'school',             color: Color(0xFF5856D6)),
-    ExpenseCategory(id: 'travel',     name: 'Travel',            icon: 'flight',             color: Color(0xFF00C7BE)),
-    ExpenseCategory(id: 'utilities',  name: 'Utilities',         icon: 'bolt',               color: Color(0xFFFFCC00)),
-    ExpenseCategory(id: 'salary',     name: 'Salary/Income',    icon: 'account_balance_wallet', color: Color(0xFF30D158)),
-    ExpenseCategory(id: 'investment',  name: 'Investment',        icon: 'trending_up',       color: Color(0xFF0A84FF)),
-    ExpenseCategory(id: 'other',      name: 'Other',            icon: 'more_horiz',         color: Color(0xFF8E8E93)),
+    ExpenseCategory(id: 'food', icon: 'restaurant', color: Color(0xFFFF9500)),
+    ExpenseCategory(
+      id: 'transport',
+      icon: 'directions_car',
+      color: Color(0xFF007AFF),
+    ),
+    ExpenseCategory(
+      id: 'shopping',
+      icon: 'shopping_bag',
+      color: Color(0xFFFF2D55),
+    ),
+    ExpenseCategory(id: 'housing', icon: 'home', color: Color(0xFF34C759)),
+    ExpenseCategory(id: 'entertain', icon: 'movie', color: Color(0xFFAF52DE)),
+    ExpenseCategory(id: 'health', icon: 'favorite', color: Color(0xFFFF3B30)),
+    ExpenseCategory(id: 'education', icon: 'school', color: Color(0xFF5856D6)),
+    ExpenseCategory(id: 'travel', icon: 'flight', color: Color(0xFF00C7BE)),
+    ExpenseCategory(id: 'utilities', icon: 'bolt', color: Color(0xFFFFCC00)),
+    ExpenseCategory(
+      id: 'salary',
+      icon: 'account_balance_wallet',
+      color: Color(0xFF30D158),
+    ),
+    ExpenseCategory(
+      id: 'investment',
+      icon: 'trending_up',
+      color: Color(0xFF0A84FF),
+    ),
+    ExpenseCategory(id: 'other', icon: 'more_horiz', color: Color(0xFF8E8E93)),
   ];
 
   static ExpenseCategory? findById(String id) {
@@ -38,18 +52,30 @@ class ExpenseCategory {
 
   IconData get iconData {
     switch (icon) {
-      case 'restaurant':          return Icons.restaurant;
-      case 'directions_car':      return Icons.directions_car;
-      case 'shopping_bag':        return Icons.shopping_bag;
-      case 'home':                return Icons.home;
-      case 'movie':               return Icons.movie;
-      case 'favorite':            return Icons.favorite;
-      case 'school':              return Icons.school;
-      case 'flight':              return Icons.flight;
-      case 'bolt':                return Icons.bolt;
-      case 'account_balance_wallet': return Icons.account_balance_wallet;
-      case 'trending_up':         return Icons.trending_up;
-      default:                    return Icons.more_horiz;
+      case 'restaurant':
+        return Icons.restaurant;
+      case 'directions_car':
+        return Icons.directions_car;
+      case 'shopping_bag':
+        return Icons.shopping_bag;
+      case 'home':
+        return Icons.home;
+      case 'movie':
+        return Icons.movie;
+      case 'favorite':
+        return Icons.favorite;
+      case 'school':
+        return Icons.school;
+      case 'flight':
+        return Icons.flight;
+      case 'bolt':
+        return Icons.bolt;
+      case 'account_balance_wallet':
+        return Icons.account_balance_wallet;
+      case 'trending_up':
+        return Icons.trending_up;
+      default:
+        return Icons.more_horiz;
     }
   }
 }
@@ -85,18 +111,16 @@ class ExpenseModel {
     this.tags = const [],
     DateTime? createdAt,
     this.updatedAt,
-  })  : expenseDate = expenseDate ?? DateTime.now(),
-        createdAt = createdAt ?? DateTime.now();
+  }) : expenseDate = expenseDate ?? DateTime.now(),
+       createdAt = createdAt ?? DateTime.now();
 
   bool get isIncome => category == 'salary' || amount > 0;
 
   ExpenseCategory? get categoryInfo => ExpenseCategory.findById(category);
 
-  Color get categoryColor =>
-      categoryInfo?.color ?? const Color(0xFF8E8E93);
+  Color get categoryColor => categoryInfo?.color ?? const Color(0xFF8E8E93);
 
-  IconData get categoryIcon =>
-      categoryInfo?.iconData ?? Icons.more_horiz;
+  IconData get categoryIcon => categoryInfo?.iconData ?? Icons.more_horiz;
 
   String get amountLabel {
     final prefix = amount >= 0 ? '+' : '-';

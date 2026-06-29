@@ -20,8 +20,6 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   bool _loading = false;
   String? _error;
 
-  static const _inviteCode = '888999';
-
   @override
   void dispose() {
     _emailCtrl.dispose();
@@ -76,7 +74,6 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   }
 
   Future<void> _signInWithGoogle() async {
-    final l10n = context.l10n;
     setState(() {
       _loading = true;
       _error = null;
@@ -296,8 +293,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                           icon: const GoogleLogoIcon(),
                           label: Text(
                             _isRegister
-                                ? 'Sign up with Google'
-                                : 'Continue with Google',
+                                ? l10n.signUpWithGoogle
+                                : l10n.signInWithGoogle,
                             style: const TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w600,

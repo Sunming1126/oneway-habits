@@ -216,6 +216,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get signInWithEmail => 'Sign In with Email';
 
   @override
+  String get signInWithGoogle => 'Continue with Google';
+
+  @override
+  String get signUpWithGoogle => 'Sign up with Google';
+
+  @override
   String get signOut => 'Sign Out';
 
   @override
@@ -232,6 +238,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get save => 'Save';
+
+  @override
+  String get saveChanges => 'Save Changes';
 
   @override
   String get avatarColor => 'Avatar Color';
@@ -689,6 +698,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get incorrectLoginPassword => 'Incorrect password';
 
   @override
+  String get googleOnlyAccount =>
+      'This account uses Google sign-in. Continue with Google.';
+
+  @override
+  String get googleSignInCancelled => 'Google sign-in cancelled or failed';
+
+  @override
   String get guideSkip => 'Skip';
 
   @override
@@ -759,6 +775,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chooseThemeColor => 'Choose Theme Color';
 
   @override
+  String get appearanceTitle => 'Appearance';
+
+  @override
+  String get themeColorLabel => 'Theme Color';
+
+  @override
+  String get backgroundStyleLabel => 'Background Style';
+
+  @override
+  String get backgroundDefault => 'Default';
+
+  @override
+  String get backgroundPurple => 'Purple';
+
+  @override
+  String get backgroundMint => 'Mint';
+
+  @override
+  String get backgroundOrange => 'Orange';
+
+  @override
+  String get backgroundGrey => 'Grey';
+
+  @override
   String get themeClassic => 'Classic';
 
   @override
@@ -769,6 +809,36 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get themeSakura => 'Sakura';
+
+  @override
+  String get lockScreenLiveActivity => 'Lock Screen Live Activity';
+
+  @override
+  String get lockScreenDisplay => 'Lock screen display';
+
+  @override
+  String get lockPrivacyShowTitles => 'Show titles';
+
+  @override
+  String get lockPrivacyShowTitlesSub => 'Show up to 3 tasks';
+
+  @override
+  String get lockPrivacyCountOnly => 'Count only';
+
+  @override
+  String get lockPrivacyCountOnlySub => 'Hide task titles';
+
+  @override
+  String get lockPrivacyOff => 'Off';
+
+  @override
+  String get lockPrivacyOffSub => 'Hide Live Activity';
+
+  @override
+  String get helpTutorial => 'Help & Tutorial';
+
+  @override
+  String get showTutorialGuide => 'Show Tutorial Guide';
 
   @override
   String get welcomeSubtitle => 'Team Sync · Hyper-fast AI Voice Scheduler';
@@ -787,6 +857,35 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get subscription => 'Subscription';
+
+  @override
+  String get paywallQuotaTitle => 'Daily Free Quota Reached';
+
+  @override
+  String paywallQuotaBody(Object limit) {
+    return 'Free plan: $limit voice records per month\nSubscribe for unlimited access';
+  }
+
+  @override
+  String get subscriptionActivated => 'Subscription activated!';
+
+  @override
+  String get purchaseFailedRetry => 'Purchase failed, please try again';
+
+  @override
+  String get yearlyPlan => 'Yearly';
+
+  @override
+  String get monthlyPlan => 'Monthly';
+
+  @override
+  String get bestValue => 'Best Value';
+
+  @override
+  String get yearlyBillingNote => '~\$4.17/mo, billed \$49.9/yr';
+
+  @override
+  String get billedMonthly => 'Billed monthly';
 
   @override
   String get memberFree => 'Free';
@@ -896,6 +995,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get expenseInvalidAmount => 'Enter a valid amount';
 
   @override
+  String get expenseConfirmExpenseTitle => 'Expense Recorded';
+
+  @override
+  String get expenseConfirmIncomeTitle => 'Income Recorded';
+
+  @override
+  String get expenseTapEditAmount => 'Tap to edit amount';
+
+  @override
+  String get expenseNoDescription => 'No description';
+
+  @override
+  String get expenseEditAmount => 'Edit Amount';
+
+  @override
+  String get expenseAutoSaved => 'Auto saved';
+
+  @override
   String get expenseCategoryFood => 'Food';
 
   @override
@@ -945,6 +1062,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get journalTitle => 'Daily Journal';
+
+  @override
+  String get journalEditTitle => 'Edit Journal';
+
+  @override
+  String get journalSaveButton => 'Save Journal';
 
   @override
   String get moodPickerTitle => 'How are you feeling?';
@@ -1236,6 +1359,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String yearMonthDayFormat(Object day, Object month, Object year) {
     return '$month/$day/$year';
   }
+
+  @override
+  String get nothingScheduledToday => 'Nothing scheduled today';
+
+  @override
+  String get nothingScheduledDay => 'Nothing scheduled this day';
+
+  @override
+  String get freeTimeHint => 'Enjoy your free time ✨';
+
+  @override
+  String get dueToday => 'Today';
 
   @override
   String get calendarLabel => 'Calendar';

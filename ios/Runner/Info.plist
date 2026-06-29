@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Screenremind</string>
+	<string>OneSay</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -15,25 +15,40 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>screenremind</string>
+	<string>OneSay</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
 	<string>$(FLUTTER_BUILD_NAME)</string>
 	<key>CFBundleSignature</key>
 	<string>????</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.googleusercontent.apps.767105169260-0dbsmeha6gpjkphfn6mk6fqftj1akt6c</string>
+			</array>
+		</dict>
+	</array>
+	<key>GIDClientID</key>
+	<string>767105169260-0dbsmeha6gpjkphfn6mk6fqftj1akt6c.apps.googleusercontent.com</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
-	<key>NSMicrophoneUsageDescription</key>
-	<string>OneSay 需要使用麦克风将您的语音转换为记事内容。</string>
 	<key>NSCameraUsageDescription</key>
 	<string>OneSay 需要使用相机为记事添加照片。</string>
-	<key>NSPhotoLibraryUsageDescription</key>
-	<string>OneSay 需要访问照片以便为记事添加图片。</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>OneSay 需要使用麦克风将您的语音转换为记事内容。</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>OneSay 需要使用语音识别将您的语音转换为记事内容。</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>OneSay 需要将记事图片保存到你的相册。</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>OneSay 需要访问照片以便为记事添加图片。</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

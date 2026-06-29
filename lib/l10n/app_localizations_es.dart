@@ -217,6 +217,12 @@ class AppLocalizationsEs extends AppLocalizations {
   String get signInWithEmail => 'Iniciar sesión con correo';
 
   @override
+  String get signInWithGoogle => 'Continuar con Google';
+
+  @override
+  String get signUpWithGoogle => 'Registrarse con Google';
+
+  @override
   String get signOut => 'Cerrar sesión';
 
   @override
@@ -233,6 +239,9 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get save => 'Guardar';
+
+  @override
+  String get saveChanges => 'Guardar cambios';
 
   @override
   String get avatarColor => 'Color de avatar';
@@ -693,6 +702,14 @@ class AppLocalizationsEs extends AppLocalizations {
   String get incorrectLoginPassword => 'Contraseña incorrecta';
 
   @override
+  String get googleOnlyAccount =>
+      'Esta cuenta usa inicio de sesión con Google. Continúa con Google.';
+
+  @override
+  String get googleSignInCancelled =>
+      'El inicio de sesión con Google se canceló o falló';
+
+  @override
   String get guideSkip => 'Omitir';
 
   @override
@@ -764,6 +781,30 @@ class AppLocalizationsEs extends AppLocalizations {
   String get chooseThemeColor => 'Elegir Color de Tema';
 
   @override
+  String get appearanceTitle => 'Apariencia';
+
+  @override
+  String get themeColorLabel => 'Color del tema';
+
+  @override
+  String get backgroundStyleLabel => 'Estilo de fondo';
+
+  @override
+  String get backgroundDefault => 'Predeterminado';
+
+  @override
+  String get backgroundPurple => 'Púrpura';
+
+  @override
+  String get backgroundMint => 'Menta';
+
+  @override
+  String get backgroundOrange => 'Naranja';
+
+  @override
+  String get backgroundGrey => 'Gris';
+
+  @override
   String get themeClassic => 'Clásico';
 
   @override
@@ -774,6 +815,36 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get themeSakura => 'Cerezo';
+
+  @override
+  String get lockScreenLiveActivity => 'Actividad en pantalla bloqueada';
+
+  @override
+  String get lockScreenDisplay => 'Mostrar en pantalla bloqueada';
+
+  @override
+  String get lockPrivacyShowTitles => 'Mostrar títulos';
+
+  @override
+  String get lockPrivacyShowTitlesSub => 'Muestra hasta 3 tareas';
+
+  @override
+  String get lockPrivacyCountOnly => 'Solo cantidad';
+
+  @override
+  String get lockPrivacyCountOnlySub => 'Oculta los títulos de tareas';
+
+  @override
+  String get lockPrivacyOff => 'Desactivado';
+
+  @override
+  String get lockPrivacyOffSub => 'Oculta la actividad en vivo';
+
+  @override
+  String get helpTutorial => 'Ayuda y tutorial';
+
+  @override
+  String get showTutorialGuide => 'Mostrar guía de uso';
 
   @override
   String get welcomeSubtitle =>
@@ -793,6 +864,35 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get subscription => 'Suscripción';
+
+  @override
+  String get paywallQuotaTitle => 'Límite gratis alcanzado';
+
+  @override
+  String paywallQuotaBody(Object limit) {
+    return 'Plan gratis: $limit grabaciones de voz al mes\nSuscríbete para acceso ilimitado';
+  }
+
+  @override
+  String get subscriptionActivated => '¡Suscripción activada!';
+
+  @override
+  String get purchaseFailedRetry => 'Error en la compra, inténtalo de nuevo';
+
+  @override
+  String get yearlyPlan => 'Anual';
+
+  @override
+  String get monthlyPlan => 'Mensual';
+
+  @override
+  String get bestValue => 'Mejor valor';
+
+  @override
+  String get yearlyBillingNote => '~\$4.17/mes, facturado \$49.9/año';
+
+  @override
+  String get billedMonthly => 'Facturado mensualmente';
 
   @override
   String get memberFree => 'Gratis';
@@ -902,6 +1002,24 @@ class AppLocalizationsEs extends AppLocalizations {
   String get expenseInvalidAmount => 'Introduce un importe válido';
 
   @override
+  String get expenseConfirmExpenseTitle => 'Gasto registrado';
+
+  @override
+  String get expenseConfirmIncomeTitle => 'Ingreso registrado';
+
+  @override
+  String get expenseTapEditAmount => 'Toca para editar el importe';
+
+  @override
+  String get expenseNoDescription => 'Sin descripción';
+
+  @override
+  String get expenseEditAmount => 'Editar importe';
+
+  @override
+  String get expenseAutoSaved => 'Guardado automáticamente';
+
+  @override
   String get expenseCategoryFood => 'Comida';
 
   @override
@@ -951,6 +1069,12 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get journalTitle => 'Diario';
+
+  @override
+  String get journalEditTitle => 'Editar diario';
+
+  @override
+  String get journalSaveButton => 'Guardar diario';
 
   @override
   String get moodPickerTitle => '¿Cómo te sientes?';
@@ -1244,6 +1368,18 @@ class AppLocalizationsEs extends AppLocalizations {
   String yearMonthDayFormat(Object day, Object month, Object year) {
     return '$day/$month/$year';
   }
+
+  @override
+  String get nothingScheduledToday => 'Nada programado hoy';
+
+  @override
+  String get nothingScheduledDay => 'Nada programado este día';
+
+  @override
+  String get freeTimeHint => 'Disfruta tu tiempo libre ✨';
+
+  @override
+  String get dueToday => 'Hoy';
 
   @override
   String get calendarLabel => 'Calendario';

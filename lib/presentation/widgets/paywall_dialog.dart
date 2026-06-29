@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
-import '../../core/locale/locale_service.dart';
+import '../../core/locale/l10n_extension.dart';
 import '../../data/services/quota_service.dart';
 import '../../data/services/subscription_manager.dart';
 import 'app_toast.dart';
@@ -36,9 +36,6 @@ class PaywallDialog extends StatefulWidget {
 
 class _PaywallDialogState extends State<PaywallDialog> {
   bool _purchasing = false;
-  String? _purchasingPlan;
-
-  bool get isChinese => LocaleService.instance.isChinese;
 
   String get _monthlyPrice => widget.subscriptionManager.getMonthlyPrice();
 
@@ -48,7 +45,6 @@ class _PaywallDialogState extends State<PaywallDialog> {
     if (_purchasing) return;
     setState(() {
       _purchasing = true;
-      _purchasingPlan = plan;
     });
 
     bool ok;
@@ -62,7 +58,7 @@ class _PaywallDialogState extends State<PaywallDialog> {
     if (ok) {
       showAppToast(
         context,
-        message: isChinese ? '订阅成功！' : 'Subscription activated!',
+        message: context.l10n.subscriptionActivated,
         icon: Icons.check_rounded,
         accent: AppColors.accentGreen,
       );
@@ -70,11 +66,10 @@ class _PaywallDialogState extends State<PaywallDialog> {
     } else {
       setState(() {
         _purchasing = false;
-        _purchasingPlan = null;
       });
       showAppToast(
         context,
-        message: isChinese ? '订阅失败，请稍后重试' : 'Purchase failed, please try again',
+        message: context.l10n.purchaseFailedRetry,
         icon: Icons.error_outline_rounded,
         accent: AppColors.accentRed,
       );
@@ -83,6 +78,7 @@ class _PaywallDialogState extends State<PaywallDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final status = widget.currentStatus;
     return Container(
       decoration: const BoxDecoration(
@@ -124,7 +120,7 @@ class _PaywallDialogState extends State<PaywallDialog> {
               ),
               const SizedBox(height: 14),
               Text(
-                isChinese ? '今日免费次数已用完' : 'Daily Free Quota Reached',
+                l10n.paywallQuotaTitle,
                 style: const TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w800,
@@ -133,9 +129,7 @@ class _PaywallDialogState extends State<PaywallDialog> {
               ),
               const SizedBox(height: 6),
               Text(
-                isChinese
-                    ? '免费用户每月 ${status.monthlyLimit} 条语音记录\n订阅解锁无限语音记录'
-                    : 'Free plan: ${status.monthlyLimit} voice records per month\nSubscribe for unlimited access',
+                l10n.paywallQuotaBody('${status.monthlyLimit}'),
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 13,
@@ -178,7 +172,7 @@ class _PaywallDialogState extends State<PaywallDialog> {
                             Row(
                               children: [
                                 Text(
-                                  isChinese ? '年度订阅' : 'Yearly',
+                                  l10n.yearlyPlan,
                                   style: const TextStyle(
                                     fontSize: 16,
                                     fontWeight: FontWeight.w800,
@@ -196,7 +190,7 @@ class _PaywallDialogState extends State<PaywallDialog> {
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                   child: Text(
-                                    isChinese ? '推荐' : 'Best Value',
+                                    l10n.bestValue,
                                     style: const TextStyle(
                                       fontSize: 10,
                                       fontWeight: FontWeight.w700,
@@ -216,9 +210,7 @@ class _PaywallDialogState extends State<PaywallDialog> {
                               ),
                             ),
                             Text(
-                              isChinese
-                                  ? '约 \$4.17/月，折合 \$49.9/年'
-                                  : '~\$4.17/mo, billed \$49.9/yr',
+                              l10n.yearlyBillingNote,
                               style: TextStyle(
                                 fontSize: 11,
                                 color: Colors.white.withValues(alpha: 0.7),
@@ -257,7 +249,7 @@ class _PaywallDialogState extends State<PaywallDialog> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              isChinese ? '月度订阅' : 'Monthly',
+                              l10n.monthlyPlan,
                               style: const TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w700,
@@ -274,7 +266,7 @@ class _PaywallDialogState extends State<PaywallDialog> {
                               ),
                             ),
                             Text(
-                              isChinese ? '每月自动续费' : 'Billed monthly',
+                              l10n.billedMonthly,
                               style: const TextStyle(
                                 fontSize: 11,
                                 color: AppColors.muted,
@@ -294,7 +286,7 @@ class _PaywallDialogState extends State<PaywallDialog> {
               TextButton(
                 onPressed: () => Navigator.pop(context),
                 child: Text(
-                  isChinese ? '稍后再说' : 'Not now',
+                  l10n.later,
                   style: const TextStyle(color: AppColors.muted, fontSize: 13),
                 ),
               ),
