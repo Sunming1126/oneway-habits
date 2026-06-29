@@ -196,34 +196,54 @@ class _ExpenseConfirmSheetState extends State<ExpenseConfirmSheet> {
 
     showModalBottomSheet<String>(
       context: context,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-              child: Text(
-                l10n.expenseSelectCategory,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.fg,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => DraggableScrollableSheet(
+        initialChildSize: 0.55,
+        minChildSize: 0.35,
+        maxChildSize: 0.85,
+        expand: false,
+        builder: (_, controller) => Container(
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+                child: Text(
+                  l10n.expenseSelectCategory,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.fg,
+                  ),
                 ),
               ),
-            ),
-            ...categories.map(
-              (c) => ListTile(
-                leading: Icon(c.iconData, color: c.color),
-                title: Text(ExpenseFormat.categoryName(l10n, c.id)),
-                onTap: () {
-                  setState(() => _category = c.id);
-                  Navigator.pop(ctx);
-                },
+              Expanded(
+                child: ListView(
+                  controller: controller,
+                  children: categories
+                      .map(
+                        (c) => ListTile(
+                          leading: Icon(c.iconData, color: c.color),
+                          title: Text(
+                            ExpenseFormat.categoryName(l10n, c.id),
+                          ),
+                          onTap: () {
+                            setState(() => _category = c.id);
+                            Navigator.pop(ctx);
+                          },
+                        ),
+                      )
+                      .toList(),
+                ),
               ),
-            ),
-            const SizedBox(height: 8),
-          ],
+            ],
+          ),
         ),
       ),
     );
