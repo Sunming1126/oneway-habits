@@ -36,7 +36,7 @@ class DatabaseService {
     }
     return openDatabase(
       path,
-      version: 17,
+      version: 18,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
     );
@@ -118,6 +118,7 @@ class DatabaseService {
         username TEXT NOT NULL,
         avatar_color INTEGER NOT NULL DEFAULT 4280391411,
         google_id TEXT,
+        apple_id TEXT,
         created_at INTEGER NOT NULL
       )
     ''');
@@ -188,6 +189,9 @@ class DatabaseService {
     );
     await db.execute(
       'CREATE INDEX IF NOT EXISTS idx_users_email ON users(email)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_users_apple ON users(apple_id)',
     );
     await db.execute(
       'CREATE INDEX IF NOT EXISTS idx_expenses_user ON expenses(user_id)',
@@ -304,6 +308,7 @@ class DatabaseService {
           username TEXT NOT NULL,
           avatar_color INTEGER NOT NULL DEFAULT 4280391411,
           google_id TEXT,
+          apple_id TEXT,
           created_at INTEGER NOT NULL
         )
       ''');
@@ -330,6 +335,9 @@ class DatabaseService {
       );
       await db.execute(
         'CREATE INDEX IF NOT EXISTS idx_users_email ON users(email)',
+      );
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_users_apple ON users(apple_id)',
       );
     }
     if (oldVersion < 7) {
@@ -504,6 +512,14 @@ class DatabaseService {
           'ALTER TABLE journals ADD COLUMN is_favorite INTEGER NOT NULL DEFAULT 0',
         );
       } catch (_) {}
+    }
+    if (oldVersion < 18) {
+      try {
+        await db.execute('ALTER TABLE users ADD COLUMN apple_id TEXT');
+      } catch (_) {}
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_users_apple ON users(apple_id)',
+      );
     }
   }
 
@@ -940,10 +956,13 @@ class DatabaseService {
     String password,
     String username, {
     String? googleId,
+    String? appleId,
   }) async {
     final database = await db;
     final id = googleId != null
         ? 'g_${googleId.substring(0, googleId.length.clamp(0, 16))}'
+        : appleId != null
+        ? 'a_${appleId.substring(0, appleId.length.clamp(0, 16))}'
         : 'u_${DateTime.now().millisecondsSinceEpoch}';
     final now = DateTime.now().millisecondsSinceEpoch;
     final avatarColors = [
@@ -962,6 +981,7 @@ class DatabaseService {
       'username': username.trim(),
       'avatar_color': color,
       'google_id': googleId,
+      'apple_id': appleId,
       'created_at': now,
     }, conflictAlgorithm: ConflictAlgorithm.replace);
     await database.insert('user_profile', {
@@ -983,6 +1003,7 @@ class DatabaseService {
     required String username,
     required int avatarColor,
     String? googleId,
+    String? appleId,
   }) async {
     final database = await db;
     final now = DateTime.now().millisecondsSinceEpoch;
@@ -993,6 +1014,7 @@ class DatabaseService {
       'username': username.trim(),
       'avatar_color': avatarColor,
       'google_id': googleId,
+      'apple_id': appleId,
       'created_at': now,
     }, conflictAlgorithm: ConflictAlgorithm.replace);
     await database.insert('user_profile', {
@@ -1065,6 +1087,7 @@ class DatabaseService {
     username: r['username'] as String,
     avatarColor: Color(r['avatar_color'] as int),
     googleId: r['google_id'] as String?,
+    appleId: r['apple_id'] as String?,
   );
 
   // ─── Activities ──────────────────────────────────────────

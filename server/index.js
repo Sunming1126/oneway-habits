@@ -306,6 +306,53 @@ app.post('/api/auth/google', (req, res) => {
   res.status(201).json({ user: newUser, isNew: true });
 });
 
+app.post('/api/auth/apple', (req, res) => {
+  const { appleId, email, name } = req.body;
+  if (!appleId || !email) {
+    return res.status(400).json({ error: 'Missing appleId or email' });
+  }
+
+  const users = load('users') || {};
+  const emailKey = email.trim().toLowerCase();
+  let user = Object.values(users).find(u => u.appleId === appleId);
+
+  if (user) {
+    user.appleId = appleId;
+    if (name) user.username = name;
+    if (!user.email) user.email = emailKey;
+    users[user.email] = user;
+    save('users', users);
+    return res.json({ user, isNew: false });
+  }
+
+  user = users[emailKey];
+  if (user) {
+    user.appleId = appleId;
+    if (name) user.username = user.username || name;
+    users[emailKey] = user;
+    save('users', users);
+    return res.json({ user, isNew: false });
+  }
+
+  const avatarColors = [0xFF5E5CE6, 0xFFFF453A, 0xFFFF9F0A, 0xFF30D158, 0xFF0A84FF, 0xFFBF5AF2];
+  const avatarColor = avatarColors[Math.abs(appleId.split('').reduce((a, c) => ((a << 5) - a + c.charCodeAt(0)), 0)) % avatarColors.length];
+  const newUser = {
+    id: 'a_' + appleId.substring(0, 16),
+    email: emailKey,
+    appleId,
+    username: name || emailKey.split('@')[0],
+    avatarColor,
+    isPremium: false,
+    subscriptionType: null,
+    subscriptionExpiry: 0,
+    purchaseToken: null,
+    createdAt: new Date().toISOString(),
+  };
+  users[emailKey] = newUser;
+  save('users', users);
+  res.status(201).json({ user: newUser, isNew: true });
+});
+
 // ── Groups ───────────────────────────────────────────────────
 
 app.post('/api/groups/register', (req, res) => {

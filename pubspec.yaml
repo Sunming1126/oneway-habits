@@ -53,10 +53,12 @@ dependencies:
   path_provider: ^2.1.4
   image_picker: ^1.1.2
 
-  # Firebase Auth / Google Sign-In
+  # Firebase Auth / social sign-in
   firebase_core: ^3.13.0
   firebase_auth: ^5.6.0
   google_sign_in: ^6.2.2
+  sign_in_with_apple: ^6.1.4
+  crypto: ^3.0.6
 
   # Google Play Billing
   in_app_purchase: ^3.2.3

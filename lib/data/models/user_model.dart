@@ -6,6 +6,7 @@ class UserModel {
   final String username;
   final Color avatarColor;
   final String? googleId;
+  final String? appleId;
 
   const UserModel({
     required this.id,
@@ -13,6 +14,7 @@ class UserModel {
     required this.username,
     this.avatarColor = Colors.blue,
     this.googleId,
+    this.appleId,
   });
 
   String get initial => username.isNotEmpty ? username[0].toUpperCase() : '?';
@@ -21,7 +23,9 @@ class UserModel {
     String? username,
     Color? avatarColor,
     String? googleId,
+    String? appleId,
     bool clearGoogle = false,
+    bool clearApple = false,
   }) {
     return UserModel(
       id: id,
@@ -29,6 +33,7 @@ class UserModel {
       username: username ?? this.username,
       avatarColor: avatarColor ?? this.avatarColor,
       googleId: clearGoogle ? null : (googleId ?? this.googleId),
+      appleId: clearApple ? null : (appleId ?? this.appleId),
     );
   }
 }

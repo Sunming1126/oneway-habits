@@ -492,6 +492,18 @@ abstract class AppLocalizations {
   /// **'Sign up with Google'**
   String get signUpWithGoogle;
 
+  /// No description provided for @signInWithApple.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue with Apple'**
+  String get signInWithApple;
+
+  /// No description provided for @signUpWithApple.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign up with Apple'**
+  String get signUpWithApple;
+
   /// No description provided for @signOut.
   ///
   /// In en, this message translates to:
@@ -1337,6 +1349,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Google sign-in cancelled or failed'**
   String get googleSignInCancelled;
+
+  /// No description provided for @appleOnlyAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'This account uses Apple sign-in. Continue with Apple.'**
+  String get appleOnlyAccount;
+
+  /// No description provided for @appleSignInCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Apple sign-in cancelled or failed'**
+  String get appleSignInCancelled;
 
   /// No description provided for @guideSkip.
   ///

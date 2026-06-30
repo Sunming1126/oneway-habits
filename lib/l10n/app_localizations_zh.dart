@@ -220,6 +220,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get signUpWithGoogle => '使用 Google 注册';
 
   @override
+  String get signInWithApple => '使用 Apple 登录';
+
+  @override
+  String get signUpWithApple => '使用 Apple 注册';
+
+  @override
   String get signOut => '退出登录';
 
   @override
@@ -699,6 +705,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get googleSignInCancelled => 'Google 登录已取消或失败';
+
+  @override
+  String get appleOnlyAccount => '这个账号使用 Apple 登录，请点击 Apple 登录继续。';
+
+  @override
+  String get appleSignInCancelled => 'Apple 登录已取消或失败';
 
   @override
   String get guideSkip => '跳过';

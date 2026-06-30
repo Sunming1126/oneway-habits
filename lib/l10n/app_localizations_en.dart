@@ -228,6 +228,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get signUpWithGoogle => 'Sign up with Google';
 
   @override
+  String get signInWithApple => 'Continue with Apple';
+
+  @override
+  String get signUpWithApple => 'Sign up with Apple';
+
+  @override
   String get signOut => 'Sign Out';
 
   @override
@@ -709,6 +715,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get googleSignInCancelled => 'Google sign-in cancelled or failed';
+
+  @override
+  String get appleOnlyAccount =>
+      'This account uses Apple sign-in. Continue with Apple.';
+
+  @override
+  String get appleSignInCancelled => 'Apple sign-in cancelled or failed';
 
   @override
   String get guideSkip => 'Skip';

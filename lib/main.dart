@@ -30,7 +30,7 @@ void main() async {
   ]);
   CloudService.instance.configure(
     baseUrl: defaultTargetPlatform == TargetPlatform.iOS
-        ? 'http://150.158.58.93/chatbill'
+        ? 'http://43.173.103.77:8013'
         : 'http://43.173.103.77/chatbill',
     apiKey: '',
   );

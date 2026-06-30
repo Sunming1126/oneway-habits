@@ -5,7 +5,6 @@ import 'dart:ui';
 import 'package:http/http.dart' as http;
 import 'package:web_socket_channel/web_socket_channel.dart';
 import '../models/task_model.dart';
-import '../models/journal_model.dart';
 import 'session_service.dart';
 import '../../core/constants/app_colors.dart';
 
@@ -22,7 +21,9 @@ class CloudService {
 
   /// 配置服务器地址，形如 https://your-server.com
   void configure({required String baseUrl, String apiKey = ''}) {
-    _baseUrl = baseUrl.endsWith('/') ? baseUrl.substring(0, baseUrl.length - 1) : baseUrl;
+    _baseUrl = baseUrl.endsWith('/')
+        ? baseUrl.substring(0, baseUrl.length - 1)
+        : baseUrl;
     _apiKey = apiKey;
   }
 
@@ -30,10 +31,10 @@ class CloudService {
   String? get baseUrl => _baseUrl;
 
   Map<String, String> get _headers => {
-        'Content-Type': 'application/json',
-        if (_apiKey != null && _apiKey!.isNotEmpty)
-          'Authorization': 'Bearer $_apiKey',
-      };
+    'Content-Type': 'application/json',
+    if (_apiKey != null && _apiKey!.isNotEmpty)
+      'Authorization': 'Bearer $_apiKey',
+  };
 
   // ─── Group Messages ─────────────────────────────────────────
 
@@ -64,13 +65,14 @@ class CloudService {
 
   /// 轮询拉取群组新消息（上次拉取之后的消息）
   Future<List<MessageModel>> fetchGroupMessages(
-      String groupId, {DateTime? since}) async {
+    String groupId, {
+    DateTime? since,
+  }) async {
     if (!isConfigured) return [];
     try {
-      final uri = Uri.parse('$_baseUrl/api/groups/$groupId/messages')
-          .replace(queryParameters: {
-        if (since != null) 'since': since.toIso8601String(),
-      });
+      final uri = Uri.parse('$_baseUrl/api/groups/$groupId/messages').replace(
+        queryParameters: {if (since != null) 'since': since.toIso8601String()},
+      );
       final resp = await http.get(uri, headers: _headers);
       if (resp.statusCode != 200) return [];
       final list = jsonDecode(resp.body) as List<dynamic>;
@@ -84,7 +86,9 @@ class CloudService {
           senderName: (m['senderName'] as String?) ?? '',
           senderColor: Color((m['senderColor'] as int?) ?? 0xFF5E5CE6),
           isMe: m['senderId'] == session.currentUserId,
-          createdAt: DateTime.tryParse((m['createdAt'] as String?) ?? '') ?? DateTime.now(),
+          createdAt:
+              DateTime.tryParse((m['createdAt'] as String?) ?? '') ??
+              DateTime.now(),
         );
       }).toList();
     } catch (_) {
@@ -147,7 +151,9 @@ class CloudService {
         return TaskModel(
           id: m['id'] as String,
           title: m['title'] as String,
-          dueDate: dueMs != null ? DateTime.fromMillisecondsSinceEpoch((dueMs as num).toInt()) : null,
+          dueDate: dueMs != null
+              ? DateTime.fromMillisecondsSinceEpoch((dueMs as num).toInt())
+              : null,
           priority: priority,
           status: status,
           createdBy: (m['createdBy'] as String?) ?? '',
@@ -185,7 +191,8 @@ class CloudService {
   // ─── Group Settings ─────────────────────────────────────────
 
   /// 更新群组权限设置
-  Future<bool> updateGroupSettings(String groupId, {
+  Future<bool> updateGroupSettings(
+    String groupId, {
     bool? membersCanCreateTasks,
   }) async {
     if (!isConfigured) return false;
@@ -270,14 +277,17 @@ class CloudService {
       }
       return null;
     } catch (e) {
-      if (e is Exception && e.toString().contains('already registered')) rethrow;
+      if (e is Exception && e.toString().contains('already registered'))
+        rethrow;
       return null;
     }
   }
 
   /// 在服务器登录，返回用户数据；账号不存在或密码错返回 Exception；网络失败返回 null。
   Future<Map<String, dynamic>?> loginUser(
-      String email, String passwordHash) async {
+    String email,
+    String passwordHash,
+  ) async {
     if (!isConfigured) return null;
     try {
       final resp = await http.post(
@@ -295,7 +305,9 @@ class CloudService {
     } catch (e) {
       if (e is Exception &&
           (e.toString().contains('not found') ||
-              e.toString().contains('Incorrect'))) rethrow;
+              e.toString().contains('Incorrect'))) {
+        rethrow;
+      }
       return null;
     }
   }
@@ -319,6 +331,29 @@ class CloudService {
           'name': name,
           if (photo != null) 'photo': photo,
         }),
+      );
+      if (resp.statusCode == 200 || resp.statusCode == 201) {
+        final data = jsonDecode(resp.body) as Map<String, dynamic>;
+        return data['user'] as Map<String, dynamic>?;
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// 在服务器通过 Apple 登录。成功返回用户数据；网络失败返回 null。
+  Future<Map<String, dynamic>?> loginWithApple({
+    required String appleId,
+    required String email,
+    required String name,
+  }) async {
+    if (!isConfigured) return null;
+    try {
+      final resp = await http.post(
+        Uri.parse('$_baseUrl/api/auth/apple'),
+        headers: _headers,
+        body: jsonEncode({'appleId': appleId, 'email': email, 'name': name}),
       );
       if (resp.statusCode == 200 || resp.statusCode == 201) {
         final data = jsonDecode(resp.body) as Map<String, dynamic>;
@@ -396,7 +431,8 @@ class CloudService {
     } catch (e) {
       if (e is Exception &&
           !e.toString().contains('SocketException') &&
-          !e.toString().contains('ClientException')) rethrow;
+          !e.toString().contains('ClientException'))
+        rethrow;
       return null;
     }
   }
@@ -411,7 +447,8 @@ class CloudService {
       );
       if (resp.statusCode != 200) return [];
       return List<Map<String, dynamic>>.from(
-          (jsonDecode(resp.body) as List).map((e) => e as Map<String, dynamic>));
+        (jsonDecode(resp.body) as List).map((e) => e as Map<String, dynamic>),
+      );
     } catch (_) {
       return [];
     }
@@ -422,7 +459,9 @@ class CloudService {
     if (!isConfigured) return false;
     try {
       final resp = await http.delete(
-        Uri.parse('$_baseUrl/api/groups/${joinCode.toUpperCase()}/members/$userId'),
+        Uri.parse(
+          '$_baseUrl/api/groups/${joinCode.toUpperCase()}/members/$userId',
+        ),
         headers: _headers,
       );
       return resp.statusCode == 200;
@@ -459,7 +498,9 @@ class CloudService {
 
   /// Subscribe [handler] to [channel]. Auto-connects the WS if needed.
   void subscribeChannel(
-      String channel, void Function(Map<String, dynamic>) handler) {
+    String channel,
+    void Function(Map<String, dynamic>) handler,
+  ) {
     _wsHandlers.putIfAbsent(channel, () => []).add(handler);
     _ensureWsConnected();
     // If already connected, send subscribe immediately.
@@ -470,7 +511,9 @@ class CloudService {
 
   /// Remove [handler] from [channel]. Does not disconnect the WS.
   void unsubscribeChannel(
-      String channel, void Function(Map<String, dynamic>) handler) {
+    String channel,
+    void Function(Map<String, dynamic>) handler,
+  ) {
     _wsHandlers[channel]?.remove(handler);
     if (_wsHandlers[channel]?.isEmpty == true) {
       _wsHandlers.remove(channel);
@@ -524,18 +567,18 @@ class CloudService {
     _ws = null;
     _wsSub = null;
     _wsConnecting = false;
-    
+
     // 带有随机抖动的指数退避重连 (Exponential Backoff with Jitter)
     // 保护客户端电池和服务器端连接池，防止重试风暴
     if (_wsHandlers.isNotEmpty) {
       final delay = _reconnectDelaySec;
       final jitterMs = _random.nextInt(500); // 0-500ms 随机抖动
-      
+
       Future.delayed(
         Duration(seconds: delay, milliseconds: jitterMs),
         _ensureWsConnected,
       );
-      
+
       _reconnectDelaySec = (_reconnectDelaySec * 2).clamp(2, 30);
     }
   }
@@ -551,7 +594,8 @@ class CloudService {
       );
       if (resp.statusCode != 200) return [];
       return List<Map<String, dynamic>>.from(
-          (jsonDecode(resp.body) as List).map((e) => e as Map<String, dynamic>));
+        (jsonDecode(resp.body) as List).map((e) => e as Map<String, dynamic>),
+      );
     } catch (_) {
       return [];
     }
@@ -601,8 +645,9 @@ class CloudService {
   Future<Map<String, dynamic>?> fetchExpenseStats({String? month}) async {
     if (!isConfigured) return null;
     try {
-      final uri = Uri.parse('$_baseUrl/api/expenses/stats')
-          .replace(queryParameters: month != null ? {'month': month} : null);
+      final uri = Uri.parse(
+        '$_baseUrl/api/expenses/stats',
+      ).replace(queryParameters: month != null ? {'month': month} : null);
       final resp = await http.get(uri, headers: _headers);
       if (resp.statusCode != 200) return null;
       return jsonDecode(resp.body) as Map<String, dynamic>;
@@ -620,7 +665,8 @@ class CloudService {
       );
       if (resp.statusCode != 200) return [];
       return List<Map<String, dynamic>>.from(
-          (jsonDecode(resp.body) as List).map((e) => e as Map<String, dynamic>));
+        (jsonDecode(resp.body) as List).map((e) => e as Map<String, dynamic>),
+      );
     } catch (_) {
       return [];
     }
@@ -635,7 +681,8 @@ class CloudService {
       );
       if (resp.statusCode != 200) return [];
       return List<Map<String, dynamic>>.from(
-          (jsonDecode(resp.body) as List).map((e) => e as Map<String, dynamic>));
+        (jsonDecode(resp.body) as List).map((e) => e as Map<String, dynamic>),
+      );
     } catch (_) {
       return [];
     }

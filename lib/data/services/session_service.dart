@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/locale/app_localizations_lookup.dart';
 import '../models/user_model.dart';
+import 'apple_auth_service.dart';
 import 'database_service.dart';
 import 'cloud_service.dart';
 import 'google_auth_service.dart';
@@ -103,6 +104,7 @@ class SessionService {
             username: serverUser['username'] as String,
             avatarColor: (serverUser['avatarColor'] as num).toInt(),
             googleId: serverUser['googleId'] as String?,
+            appleId: serverUser['appleId'] as String?,
           );
           _currentUser = user;
           await _saveSession(user.id);
@@ -127,8 +129,14 @@ class SessionService {
     final isGoogleOnlyAccount =
         user.googleId != null &&
         (storedHash.isEmpty || storedHash == db.hashPassword(''));
+    final isAppleOnlyAccount =
+        user.appleId != null &&
+        (storedHash.isEmpty || storedHash == db.hashPassword(''));
     if (isGoogleOnlyAccount) {
       throw Exception(appL10n().googleOnlyAccount);
+    }
+    if (isAppleOnlyAccount) {
+      throw Exception(appL10n().appleOnlyAccount);
     }
     if (!db.verifyPassword(password, storedHash)) {
       throw Exception(appL10n().incorrectLoginPassword);
@@ -140,6 +148,7 @@ class SessionService {
 
   Future<void> logout() async {
     await GoogleAuthService.instance.signOut();
+    await AppleAuthService.instance.signOut();
     _currentUser = null;
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('session_user_id');
@@ -174,6 +183,7 @@ class SessionService {
         username: serverUser['username'] as String,
         avatarColor: (serverUser['avatarColor'] as num?)?.toInt() ?? 0xFF5E5CE6,
         googleId: serverUser['googleId'] as String?,
+        appleId: serverUser['appleId'] as String?,
       );
       _currentUser = user;
       await _saveSession(user.id);
@@ -193,6 +203,7 @@ class SessionService {
         username: googleResult.name,
         avatarColor: existing.avatarColor.toARGB32(),
         googleId: googleResult.googleId,
+        appleId: existing.appleId,
       );
       _currentUser = updated;
       await _saveSession(updated.id);
@@ -203,6 +214,66 @@ class SessionService {
       '', // 无密码
       googleResult.name,
       googleId: googleResult.googleId,
+    );
+    _currentUser = newUser;
+    await _saveSession(newUser.id);
+    return newUser;
+  }
+
+  /// Apple 登录：触发 Apple OAuth 流程，将 Firebase Apple 用户同步到服务器和本地数据库。
+  Future<UserModel> loginWithApple() async {
+    final appleResult = await AppleAuthService.instance.signIn();
+    if (appleResult == null) {
+      throw Exception(appL10n().appleSignInCancelled);
+    }
+
+    final cloud = CloudService.instance;
+    Map<String, dynamic>? serverUser;
+    if (cloud.isConfigured) {
+      serverUser = await cloud.loginWithApple(
+        appleId: appleResult.appleId,
+        email: appleResult.email,
+        name: appleResult.name,
+      );
+    }
+
+    if (serverUser != null) {
+      final user = await DatabaseService.instance.upsertUser(
+        id: serverUser['id'] as String,
+        email: serverUser['email'] as String,
+        passwordHash: (serverUser['passwordHash'] as String?) ?? '',
+        username: serverUser['username'] as String,
+        avatarColor: (serverUser['avatarColor'] as num?)?.toInt() ?? 0xFF5E5CE6,
+        googleId: serverUser['googleId'] as String?,
+        appleId: (serverUser['appleId'] as String?) ?? appleResult.appleId,
+      );
+      _currentUser = user;
+      await _saveSession(user.id);
+      return user;
+    }
+
+    final db = DatabaseService.instance;
+    final existing = await db.getUserByEmail(appleResult.email);
+    if (existing != null) {
+      final updated = await db.upsertUser(
+        id: existing.id,
+        email: existing.email,
+        passwordHash: await db.getUserPasswordHash(existing.id),
+        username: appleResult.name,
+        avatarColor: existing.avatarColor.toARGB32(),
+        googleId: existing.googleId,
+        appleId: appleResult.appleId,
+      );
+      _currentUser = updated;
+      await _saveSession(updated.id);
+      return updated;
+    }
+
+    final newUser = await db.createUser(
+      appleResult.email,
+      '',
+      appleResult.name,
+      appleId: appleResult.appleId,
     );
     _currentUser = newUser;
     await _saveSession(newUser.id);

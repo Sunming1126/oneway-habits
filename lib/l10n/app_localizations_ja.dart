@@ -221,6 +221,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get signUpWithGoogle => 'Google で登録';
 
   @override
+  String get signInWithApple => 'Apple でログイン';
+
+  @override
+  String get signUpWithApple => 'Apple で登録';
+
+  @override
   String get signOut => 'ログアウト';
 
   @override
@@ -701,6 +707,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get googleSignInCancelled => 'Google ログインがキャンセルされたか失敗しました';
+
+  @override
+  String get appleOnlyAccount => 'このアカウントは Apple ログインを使用しています。Apple で続行してください。';
+
+  @override
+  String get appleSignInCancelled => 'Apple ログインがキャンセルされたか失敗しました';
 
   @override
   String get guideSkip => 'スキップ';

@@ -314,12 +314,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   accentColor: AppColors.accent,
                   icon: Icons.person_outline_rounded,
                   children: [
-                    if (!widget.isLoggedIn)
-                      _ArrowRow(
-                        label: l10n.signInWithEmail,
-                        labelColor: AppColors.accent,
-                        onTap: () => _showLoginSheet(context),
-                      ),
+	                    if (!widget.isLoggedIn)
+	                      _ArrowRow(
+	                        label: l10n.signIn,
+	                        labelColor: AppColors.accent,
+	                        onTap: () => _showLoginSheet(context),
+	                      ),
                     if (widget.isLoggedIn) ...[
                       _ArrowRow(
                         label: l10n.signOut,
@@ -680,6 +680,43 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                   ),
                   style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    side: BorderSide(color: Colors.grey.shade300),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: isLoading
+                      ? null
+                      : () async {
+                          setSheetState(() {
+                            isLoading = true;
+                            sheetError = null;
+                          });
+                          try {
+                            await SessionService.instance.loginWithApple();
+                            widget.onProfileUpdated?.call();
+                            if (ctx.mounted) Navigator.pop(ctx);
+                          } catch (e) {
+                            setSheetState(() {
+                              sheetError = e.toString().replaceFirst(
+                                'Exception: ',
+                                '',
+                              );
+                              isLoading = false;
+                            });
+                          }
+                        },
+                  icon: const Icon(Icons.apple, size: 20),
+                  label: Text(
+                    isRegister ? l10n.signUpWithApple : l10n.signInWithApple,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.fg,
                     padding: const EdgeInsets.symmetric(vertical: 13),
                     side: BorderSide(color: Colors.grey.shade300),
                   ),

@@ -92,6 +92,25 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     }
   }
 
+  Future<void> _signInWithApple() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      await SessionService.instance.loginWithApple();
+      if (!mounted) return;
+      Navigator.of(
+        context,
+      ).pushReplacementNamed('/main', arguments: {'isLoggedIn': true});
+    } catch (e) {
+      setState(() {
+        _error = e.toString().replaceFirst('Exception: ', '');
+        _loading = false;
+      });
+    }
+  }
+
   void _skip() {
     Navigator.of(
       context,
@@ -301,6 +320,31 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                             ),
                           ),
                           style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            side: BorderSide(color: Colors.grey.shade300),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          onPressed: _loading ? null : _signInWithApple,
+                          icon: const Icon(Icons.apple, size: 22),
+                          label: Text(
+                            _isRegister
+                                ? l10n.signUpWithApple
+                                : l10n.signInWithApple,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.fg,
                             padding: const EdgeInsets.symmetric(vertical: 14),
                             side: BorderSide(color: Colors.grey.shade300),
                             shape: RoundedRectangleBorder(
