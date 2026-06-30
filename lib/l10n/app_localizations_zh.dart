@@ -67,6 +67,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get goToToday => '今天';
 
   @override
+  String get scheduleCompactMode => '紧凑';
+
+  @override
+  String get scheduleFullDayMode => '全天';
+
+  @override
   String get activity => '动态';
 
   @override
@@ -1378,6 +1384,11 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String dayExpenseFormat(Object day) {
     return '$day日 支出';
+  }
+
+  @override
+  String dayExpenseTodayFormat(Object day) {
+    return '今天 · $day日 支出';
   }
 
   @override

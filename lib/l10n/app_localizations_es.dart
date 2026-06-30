@@ -68,6 +68,12 @@ class AppLocalizationsEs extends AppLocalizations {
   String get goToToday => 'Hoy';
 
   @override
+  String get scheduleCompactMode => 'Compacto';
+
+  @override
+  String get scheduleFullDayMode => 'Todo el día';
+
+  @override
   String get activity => 'Actividad';
 
   @override
@@ -1398,6 +1404,11 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String dayExpenseFormat(Object day) {
     return 'Día $day';
+  }
+
+  @override
+  String dayExpenseTodayFormat(Object day) {
+    return 'Hoy · Día $day';
   }
 
   @override

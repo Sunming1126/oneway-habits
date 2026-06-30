@@ -841,8 +841,8 @@ class _ExpenseScreenState extends State<ExpenseScreen>
             DateTime.now().day,
           ),
         )
-        ? '$dayNumber 日（${l10n.today}） 支出'
-        : '$dayNumber 日 支出';
+        ? l10n.dayExpenseTodayFormat(dayNumber)
+        : l10n.dayExpenseFormat(dayNumber);
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
@@ -1104,16 +1104,20 @@ class _CategoryShareCardState extends State<_CategoryShareCard> {
         children: [
           Row(
             children: [
-              Text(
-                context.l10n.categoryShareTitle,
-                style: const TextStyle(
-                  color: AppColors.fg,
-                  fontSize: 19,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: -0.2,
+              Expanded(
+                child: Text(
+                  context.l10n.categoryShareTitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: AppColors.fg,
+                    fontSize: 19,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: -0.2,
+                  ),
                 ),
               ),
-              const Spacer(),
+              const SizedBox(width: 10),
               _ShareModeSwitch(
                 isExpenseMode: widget.isExpenseMode,
                 onChanged: widget.onModeChanged,
@@ -1332,7 +1336,7 @@ class _ShareModeSegment extends StatelessWidget {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
         curve: Curves.easeOutCubic,
-        padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
         decoration: BoxDecoration(
           color: selected ? Colors.white : Colors.transparent,
           borderRadius: BorderRadius.circular(12),
@@ -1350,7 +1354,7 @@ class _ShareModeSegment extends StatelessWidget {
           label,
           style: TextStyle(
             color: selected ? AppColors.fg : AppColors.muted,
-            fontSize: 13.5,
+            fontSize: 13,
             fontWeight: FontWeight.w900,
           ),
         ),

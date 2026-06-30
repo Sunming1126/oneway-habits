@@ -478,6 +478,8 @@ class _MainShellState extends State<MainShell>
       _isCancelZone = false;
       _amp = 0.2;
     });
+    final voiceTarget = _voiceParseTargetForCurrentTab();
+    var fallbackVoiceText = _recText.replaceAll('[processing]', '').trim();
     try {
       final transcript = await _session!.stop().timeout(
         const Duration(seconds: 12),
@@ -490,6 +492,7 @@ class _MainShellState extends State<MainShell>
       // 清理设备 STT 可能产生的 [processing] 标记
       final cleanDeviceText = _recText.replaceAll('[processing]', '').trim();
       final input = transcript.isNotEmpty ? transcript : cleanDeviceText;
+      fallbackVoiceText = input.isNotEmpty ? input : fallbackVoiceText;
       if (input.isEmpty) {
         setState(() {
           _processing = false;
@@ -509,6 +512,7 @@ class _MainShellState extends State<MainShell>
         input,
         groups: const [],
         locale: LocaleService.instance.localeCode,
+        target: voiceTarget,
       );
 
       _resetRecording();
@@ -576,35 +580,89 @@ class _MainShellState extends State<MainShell>
           duration: const Duration(milliseconds: 2200),
         );
 
-        final userId = SessionService.instance.currentUserId;
-
-        final partialPrefill = _recText.replaceAll('[processing]', '').trim();
-
-        showModalBottomSheet(
-          context: context,
-          isScrollControlled: true,
-          backgroundColor: Colors.transparent,
-          barrierColor: Colors.black.withValues(alpha: 0.22),
-          builder: (_) => AddTaskSheet(
-            groups: const [],
-            prefillText: partialPrefill.isNotEmpty ? partialPrefill : null,
-            onAdd: (title, priority, groupId, dueDate) async {
-              final task = TaskModel(
-                id: const Uuid().v4(),
-                title: title,
-                priority: priority,
-                dueDate: dueDate,
-                createdBy: userId,
-                createdAt: DateTime.now(),
-              );
-              await DatabaseService.instance.insertTask(task);
-              _homeReloadNotifier.value++;
-              setState(() => _index = 0);
-            },
-          ),
+        await _showVoiceFallbackForTarget(
+          voiceTarget,
+          partialPrefill: fallbackVoiceText,
         );
       }
     }
+  }
+
+  VoiceParseTarget _voiceParseTargetForCurrentTab() {
+    switch (_index) {
+      case 0:
+        return VoiceParseTarget.memo;
+      case 1:
+        return VoiceParseTarget.expense;
+      case 2:
+        return VoiceParseTarget.journal;
+      default:
+        return VoiceParseTarget.auto;
+    }
+  }
+
+  Future<void> _showVoiceFallbackForTarget(
+    VoiceParseTarget target, {
+    required String partialPrefill,
+  }) async {
+    if (!mounted) return;
+    final text = partialPrefill.isNotEmpty ? partialPrefill : null;
+    if (target == VoiceParseTarget.expense) {
+      final saved = await ExpenseConfirmSheet.show(
+        context,
+        amount: 0,
+        currency: _defaultExpenseCurrency(),
+        category: 'other',
+        description: text,
+        expenseDate: DateTime.now(),
+        notes: partialPrefill,
+      );
+      if (saved == true && mounted) {
+        await QuotaService.instance.recordUsage();
+        _expenseReloadNotifier.value++;
+        setState(() => _index = 1);
+      }
+      return;
+    }
+
+    if (target == VoiceParseTarget.journal) {
+      final saved = await JournalConfirmSheet.show(
+        context,
+        content: partialPrefill,
+        journalDate: DateTime.now(),
+      );
+      if (saved == true && mounted) {
+        await QuotaService.instance.recordUsage();
+        _journalReloadNotifier.value++;
+        setState(() => _index = 2);
+      }
+      return;
+    }
+
+    final userId = SessionService.instance.currentUserId;
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      barrierColor: Colors.black.withValues(alpha: 0.22),
+      builder: (_) => AddTaskSheet(
+        groups: const [],
+        prefillText: text,
+        onAdd: (title, priority, groupId, dueDate) async {
+          final task = TaskModel(
+            id: const Uuid().v4(),
+            title: title,
+            priority: priority,
+            dueDate: dueDate,
+            createdBy: userId,
+            createdAt: DateTime.now(),
+          );
+          await DatabaseService.instance.insertTask(task);
+          _homeReloadNotifier.value++;
+          if (mounted) setState(() => _index = 0);
+        },
+      ),
+    );
   }
 
   String _defaultExpenseCurrency() {

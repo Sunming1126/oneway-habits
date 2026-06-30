@@ -67,6 +67,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get goToToday => '今日へ';
 
   @override
+  String get scheduleCompactMode => 'コンパクト';
+
+  @override
+  String get scheduleFullDayMode => '終日';
+
+  @override
   String get activity => 'アクティビティ';
 
   @override
@@ -1378,6 +1384,11 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String dayExpenseFormat(Object day) {
     return '$day日 支出';
+  }
+
+  @override
+  String dayExpenseTodayFormat(Object day) {
+    return '今日 · $day日 支出';
   }
 
   @override

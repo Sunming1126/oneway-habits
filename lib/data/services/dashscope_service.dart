@@ -135,12 +135,25 @@ class DashScopeLlmService implements LlmService {
     return '${now.toIso8601String()} UTC$sign$hours:$minutes (${now.timeZoneName})';
   }
 
-  String _buildMemoPrompt(List<UserGroupRef> groups, String locale) {
+  String _buildMemoPrompt(
+    List<UserGroupRef> groups,
+    String locale, {
+    bool forceTaskContext = false,
+  }) {
     final today = DateTime.now().toIso8601String().substring(0, 10);
     final nowContext = _currentTimeContext();
     final groupList = groups.isEmpty
         ? (locale == 'zh' ? '（暂无群组）' : '(No groups)')
         : groups.map((g) => '"${g.name}"').join(', ');
+    final forceTaskRules = forceTaskContext
+        ? '''
+页面上下文：用户当前在「待办」页面。无论句子听起来像日记、经历还是感想，都必须抽取成待办任务，不要返回日记内容。
+- 标题只保留可以作为待办事项的动作或事情，例如「我今天去看电影了」应输出 title「去看电影」。
+- 如果只提到日期但没有具体几点，due 填当天 00:00:00，代表全天。
+- 如果完全没有提到日期或时间，due 填今天 00:00:00，代表今天全天。
+- 严禁把「去了、看了、吃了」这类过去式口语作为日记处理；在待办页一律转成待办标题。
+'''
+        : '';
 
     if (locale == 'zh') {
       return '''
@@ -156,6 +169,7 @@ class DashScopeLlmService implements LlmService {
 今天是 $today。
 当前本地时间是 $nowContext。
 用户的群组列表：$groupList
+$forceTaskRules
 规则：
 - 解析「半小时后」「30分钟后」「2小时后」「今晚」「明早」等相对时间时，必须以“当前本地时间”为基准计算 due。
 - 用户说「提醒我……」时，due 字段填写用户希望被提醒的准确时间，而不是随意推测的下午或晚上时间。
@@ -209,6 +223,7 @@ Return format (strict JSON, no markdown):
 Today is $today.
 Current local time is $nowContext.
 For relative reminders like "in 30 minutes" or "in 2 hours", compute due from the current local time.
+${forceTaskContext ? 'Page context: the user is on the Tasks page. Always extract a task, even if the sentence sounds like a journal entry. If no specific time is mentioned, set due to today at 00:00:00 as all-day.' : ''}
 ''';
   }
 
@@ -415,10 +430,47 @@ Return JSON only, no markdown.
     String transcript, {
     List<UserGroupRef> groups = const [],
   }) async {
-    final prompt = _buildMemoPrompt(groups, LocaleService.instance.localeCode);
+    return _parseMemoInternal(transcript, groups: groups);
+  }
+
+  Future<ParsedMemo> _parseMemoForTaskContext(
+    String transcript, {
+    List<UserGroupRef> groups = const [],
+  }) {
+    return _parseMemoInternal(
+      transcript,
+      groups: groups,
+      forceTaskContext: true,
+    );
+  }
+
+  Future<ParsedMemo> _parseMemoInternal(
+    String transcript, {
+    List<UserGroupRef> groups = const [],
+    bool forceTaskContext = false,
+  }) async {
+    final prompt = _buildMemoPrompt(
+      groups,
+      LocaleService.instance.localeCode,
+      forceTaskContext: forceTaskContext,
+    );
     final result = await _callLlm(prompt, transcript);
     if (result == null) {
-      return DefaultLlmService.instance.parseMemo(transcript, groups: groups);
+      final fallback = await DefaultLlmService.instance.parseMemo(
+        transcript,
+        groups: groups,
+      );
+      if (!forceTaskContext) return fallback;
+      final due = fallback.dueDate ?? _parseAllDayDueFallback(transcript);
+      return fallback.copyWith(
+        title: _cleanMemoTitle(
+          transcript: transcript,
+          rawTitle: fallback.title,
+          dueDate: due,
+          forceTaskContext: true,
+        ),
+        dueDate: due,
+      );
     }
 
     DateTime? due;
@@ -441,12 +493,22 @@ Return JSON only, no markdown.
       groupName = rawGroup.toString().trim();
     }
 
-    final parsedDue = localRelativeDue ?? due;
+    var parsedDue =
+        localRelativeDue ??
+        due ??
+        (forceTaskContext ? _parseAllDayDueFallback(transcript) : null);
+    if (forceTaskContext &&
+        parsedDue != null &&
+        localRelativeDue == null &&
+        !_hasSpecificTimeSignal(transcript)) {
+      parsedDue = DateTime(parsedDue.year, parsedDue.month, parsedDue.day);
+    }
     return ParsedMemo(
       title: _cleanMemoTitle(
         transcript: transcript,
         rawTitle: result['title'] as String?,
         dueDate: parsedDue,
+        forceTaskContext: forceTaskContext,
       ),
       dueDate: parsedDue,
       priority: priority,
@@ -459,6 +521,7 @@ Return JSON only, no markdown.
     required String transcript,
     required String? rawTitle,
     required DateTime? dueDate,
+    bool forceTaskContext = false,
   }) {
     final source = rawTitle?.trim().isNotEmpty == true
         ? rawTitle!.trim()
@@ -469,6 +532,9 @@ Return JSON only, no markdown.
       title = _stripMemoTimePhrases(title);
     }
     title = _stripMemoTriggerWords(title);
+    if (forceTaskContext) {
+      title = _stripTaskContextSpeechShell(title);
+    }
     return title.isEmpty ? fallback : title;
   }
 
@@ -483,6 +549,70 @@ Return JSON only, no markdown.
       '',
     );
     return text.replaceAll(RegExp(r'\s+'), ' ').trim();
+  }
+
+  String _stripTaskContextSpeechShell(String value) {
+    var text = value
+        .replaceAll(RegExp(r'[，,。；;！!？?]+'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    text = text.replaceFirst(RegExp(r'^(今天我|明天我|后天我|我们|俺|我)\s*'), '');
+    text = text.replaceFirstMapped(RegExp(r'^(去过|去了|看了|吃了|买了|做了|到了)(?=\S)'), (
+      m,
+    ) {
+      final matched = m.group(0) ?? '';
+      if (matched == '去了') return '去';
+      if (matched == '看了') return '看';
+      if (matched == '吃了') return '吃';
+      if (matched == '买了') return '买';
+      if (matched == '做了') return '做';
+      if (matched == '到了') return '到';
+      return matched;
+    });
+    text = text.replaceFirst(RegExp(r'(了|啦|啊|呀|哈)$'), '');
+    return text.replaceAll(RegExp(r'\s+'), ' ').trim();
+  }
+
+  DateTime _parseAllDayDueFallback(String transcript) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final text = transcript.toLowerCase();
+    if (transcript.contains('大后天')) {
+      return today.add(const Duration(days: 3));
+    }
+    if (transcript.contains('后天')) {
+      return today.add(const Duration(days: 2));
+    }
+    if (transcript.contains('明天') || transcript.contains('明日')) {
+      return today.add(const Duration(days: 1));
+    }
+    if (transcript.contains('前天')) {
+      return today.subtract(const Duration(days: 2));
+    }
+    if (transcript.contains('昨天') || transcript.contains('昨日')) {
+      return today.subtract(const Duration(days: 1));
+    }
+    if (text.contains('day after tomorrow')) {
+      return today.add(const Duration(days: 2));
+    }
+    if (text.contains('tomorrow')) return today.add(const Duration(days: 1));
+    if (text.contains('day before yesterday')) {
+      return today.subtract(const Duration(days: 2));
+    }
+    if (text.contains('yesterday')) {
+      return today.subtract(const Duration(days: 1));
+    }
+    return today;
+  }
+
+  bool _hasSpecificTimeSignal(String transcript) {
+    if (MemoTimeParser.parseDueDate(transcript) != null) return true;
+    final text = transcript.toLowerCase();
+    if (RegExp(r'\b\d{1,2}:\d{2}\b').hasMatch(text)) return true;
+    if (RegExp(r'\b\d{1,2}\s*(am|pm)\b').hasMatch(text)) return true;
+    return RegExp(
+      r'([0-2]?\d|[一二两三四五六七八九十十一十二]+)\s*(点|:|：)',
+    ).hasMatch(transcript);
   }
 
   String _stripMemoTimePhrases(String value) {
@@ -569,7 +699,22 @@ Return JSON only, no markdown.
     String transcript, {
     List<UserGroupRef> groups = const [],
     String locale = 'zh',
+    VoiceParseTarget target = VoiceParseTarget.auto,
   }) async {
+    switch (target) {
+      case VoiceParseTarget.memo:
+        final memo = await _parseMemoForTaskContext(transcript, groups: groups);
+        return VoiceIntentResult.memo(memo);
+      case VoiceParseTarget.expense:
+        final expense = await parseExpense(transcript, locale: locale);
+        return VoiceIntentResult.expense(expense);
+      case VoiceParseTarget.journal:
+        final journal = await _parseJournal(transcript, locale: locale);
+        return VoiceIntentResult.journal(journal);
+      case VoiceParseTarget.auto:
+        break;
+    }
+
     if (_shouldForceMemoIntent(transcript)) {
       final memo = await parseMemo(transcript, groups: groups);
       return VoiceIntentResult.memo(memo);

@@ -210,6 +210,18 @@ abstract class AppLocalizations {
   /// **'Today'**
   String get goToToday;
 
+  /// No description provided for @scheduleCompactMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Compact'**
+  String get scheduleCompactMode;
+
+  /// No description provided for @scheduleFullDayMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Full day'**
+  String get scheduleFullDayMode;
+
   /// No description provided for @activity.
   ///
   /// In en, this message translates to:
@@ -2621,6 +2633,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Day {day}'**
   String dayExpenseFormat(Object day);
+
+  /// No description provided for @dayExpenseTodayFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'Today · Day {day}'**
+  String dayExpenseTodayFormat(Object day);
 
   /// No description provided for @transactionCount.
   ///

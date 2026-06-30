@@ -476,11 +476,14 @@ class _JournalConfirmSheetState extends State<JournalConfirmSheet> {
   }
 
   String _dateLabel(DateTime d) {
+    final l10n = context.l10n;
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final dateDay = DateTime(d.year, d.month, d.day);
-    if (dateDay == today) return 'Today';
-    if (dateDay == today.subtract(const Duration(days: 1))) return 'Yesterday';
+    if (dateDay == today) return l10n.todayLabel;
+    if (dateDay == today.subtract(const Duration(days: 1))) {
+      return l10n.yesterdayLabel;
+    }
     return '${d.month}/${d.day}';
   }
 }

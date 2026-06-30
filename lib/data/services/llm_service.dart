@@ -3,6 +3,8 @@ import 'memo_time_parser.dart';
 
 enum IntentType { memo, expense, journal }
 
+enum VoiceParseTarget { auto, memo, expense, journal }
+
 /// 用户小组引用，供语音解析匹配群组名。
 class UserGroupRef {
   final String id;
@@ -156,6 +158,7 @@ abstract class LlmService {
     String transcript, {
     List<UserGroupRef> groups = const [],
     String locale = 'zh',
+    VoiceParseTarget target = VoiceParseTarget.auto,
   });
 }
 
@@ -191,8 +194,22 @@ class DefaultLlmService implements LlmService {
     String transcript, {
     List<UserGroupRef> groups = const [],
     String locale = 'zh',
+    VoiceParseTarget target = VoiceParseTarget.auto,
   }) async {
     await Future.delayed(const Duration(milliseconds: 600));
+    if (target == VoiceParseTarget.memo) {
+      final memo = await parseMemo(transcript, groups: groups);
+      return VoiceIntentResult.memo(memo);
+    }
+    if (target == VoiceParseTarget.expense) {
+      final expense = await parseExpense(transcript, locale: locale);
+      return VoiceIntentResult.expense(expense);
+    }
+    if (target == VoiceParseTarget.journal) {
+      return VoiceIntentResult.journal(
+        ParsedJournal(content: transcript.trim(), journalDate: DateTime.now()),
+      );
+    }
     final lower = transcript.toLowerCase();
     final expenseKeywords = [
       '花了',
