@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OneSay memo - Voice notes, tasks, expenses, and journals</title>
+  <meta name="description" content="OneSay memo helps you capture tasks, expenses, notes, and journal moments with voice and AI." />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: #211f29;
+      background: linear-gradient(180deg, #f3e9ff 0%, #f5fbff 52%, #fff8f5 100%);
+    }
+    header {
+      width: min(1120px, calc(100% - 40px));
+      margin: 0 auto;
+      padding: 26px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 800;
+      font-size: 20px;
+      letter-spacing: -0.02em;
+    }
+    .logo {
+      width: 42px;
+      height: 42px;
+      border-radius: 14px;
+      display: grid;
+      place-items: center;
+      color: white;
+      background: linear-gradient(135deg, #c45f4b, #8358ff);
+      box-shadow: 0 12px 30px rgba(131, 88, 255, 0.24);
+    }
+    nav { display: flex; align-items: center; gap: 22px; }
+    nav a {
+      color: #504b5b;
+      font-size: 14px;
+      font-weight: 700;
+      text-decoration: none;
+    }
+    .hero {
+      width: min(1120px, calc(100% - 40px));
+      margin: 54px auto 0;
+      padding-bottom: 76px;
+      display: grid;
+      grid-template-columns: 1.02fr 0.98fr;
+      gap: 54px;
+      align-items: center;
+    }
+    .eyebrow {
+      display: inline-flex;
+      margin-bottom: 22px;
+      padding: 8px 12px;
+      border: 1px solid rgba(184, 91, 72, 0.18);
+      border-radius: 999px;
+      color: #b85b48;
+      background: rgba(255, 255, 255, 0.68);
+      font-size: 13px;
+      font-weight: 800;
+    }
+    h1 {
+      max-width: 680px;
+      font-size: clamp(42px, 7vw, 78px);
+      line-height: 0.98;
+      letter-spacing: -0.06em;
+    }
+    .lead {
+      max-width: 610px;
+      margin-top: 24px;
+      color: #665f70;
+      font-size: 20px;
+      line-height: 1.65;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-top: 32px;
+    }
+    .button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 48px;
+      padding: 0 20px;
+      border-radius: 16px;
+      font-weight: 800;
+      text-decoration: none;
+    }
+    .primary { color: white; background: #bf5f4e; }
+    .secondary {
+      color: #403a49;
+      border: 1px solid rgba(120, 112, 142, 0.18);
+      background: rgba(255, 255, 255, 0.72);
+    }
+    .phone {
+      justify-self: center;
+      width: min(360px, 86vw);
+      aspect-ratio: 1179 / 2556;
+      padding: 18px;
+      border-radius: 52px;
+      background: rgba(255, 255, 255, 0.62);
+      box-shadow: 0 34px 100px rgba(73, 55, 103, 0.18);
+    }
+    .screen {
+      height: 100%;
+      border-radius: 40px;
+      overflow: hidden;
+      background: linear-gradient(180deg, #efe3ff, #eef7ff 46%, #fff9f4);
+      border: 1px solid rgba(120, 112, 142, 0.14);
+      padding: 38px 24px;
+    }
+    .screen h2 {
+      font-size: 34px;
+      letter-spacing: -0.05em;
+      margin-bottom: 24px;
+    }
+    .pill {
+      margin-bottom: 16px;
+      padding: 18px;
+      border-radius: 24px;
+      background: rgba(255, 255, 255, 0.82);
+      box-shadow: 0 14px 40px rgba(73, 55, 103, 0.08);
+    }
+    .pill strong { display: block; margin-bottom: 6px; font-size: 18px; }
+    .pill span { color: #81798d; font-size: 14px; }
+    .features {
+      width: min(1120px, calc(100% - 40px));
+      margin: 0 auto 72px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+    }
+    .feature {
+      padding: 28px;
+      border: 1px solid rgba(120, 112, 142, 0.14);
+      border-radius: 28px;
+      background: rgba(255, 255, 255, 0.76);
+    }
+    .feature h3 { margin-bottom: 10px; font-size: 22px; }
+    .feature p { color: #665f70; line-height: 1.65; }
+    footer {
+      width: min(1120px, calc(100% - 40px));
+      margin: 0 auto;
+      padding: 34px 0 46px;
+      display: flex;
+      justify-content: space-between;
+      gap: 20px;
+      color: #81798d;
+      border-top: 1px solid rgba(120, 112, 142, 0.16);
+      font-size: 14px;
+    }
+    footer a { color: #81798d; text-decoration: none; margin-left: 18px; }
+    @media (max-width: 860px) {
+      header, footer { align-items: flex-start; flex-direction: column; }
+      nav { flex-wrap: wrap; }
+      .hero { grid-template-columns: 1fr; margin-top: 26px; }
+      .features { grid-template-columns: 1fr; }
+      .phone { justify-self: start; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand"><div class="logo">O</div>OneSay memo</div>
+    <nav>
+      <a href="./support.html">Support</a>
+      <a href="./Privacy.html">Privacy</a>
+      <a href="./delete-account.html">Delete Account</a>
+    </nav>
+  </header>
+
+  <section class="hero">
+    <div>
+      <div class="eyebrow">Voice-first life capture</div>
+      <h1>Say it once. Keep life organized.</h1>
+      <p class="lead">OneSay memo turns quick voice or text input into tasks, expense records, notes, and journal moments with a calm AI-assisted workflow.</p>
+      <div class="actions">
+        <a class="button primary" href="./support.html">Get Support</a>
+        <a class="button secondary" href="./Privacy.html">Privacy Policy</a>
+      </div>
+    </div>
+    <div class="phone" aria-hidden="true">
+      <div class="screen">
+        <h2>Today</h2>
+        <div class="pill"><strong>Meeting at 5 PM</strong><span>Created from voice</span></div>
+        <div class="pill"><strong>Lunch - ¥20</strong><span>Expense, Food</span></div>
+        <div class="pill"><strong>Evening thoughts</strong><span>Journal with photo and mood</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="features">
+    <article class="feature">
+      <h3>Tasks</h3>
+      <p>Create reminders and daily plans from natural language, then keep track of what needs attention.</p>
+    </article>
+    <article class="feature">
+      <h3>Expenses</h3>
+      <p>Record spending and income quickly, with categories, summaries, and a visual monthly overview.</p>
+    </article>
+    <article class="feature">
+      <h3>Notes</h3>
+      <p>Save thoughts, diary entries, photos, and mood records in one lightweight place.</p>
+    </article>
+  </section>
+
+  <footer>
+    <div>© 2026 OneSay memo. All rights reserved.</div>
+    <div>
+      <a href="./support.html">Support</a>
+      <a href="./Privacy.html">Privacy</a>
+    </div>
+  </footer>
+</body>
+</html>

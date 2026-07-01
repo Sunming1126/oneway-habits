@@ -2,6 +2,9 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:in_app_purchase_android/in_app_purchase_android.dart';
+import 'package:in_app_purchase_storekit/in_app_purchase_storekit.dart';
+import 'package:in_app_purchase_storekit/store_kit_2_wrappers.dart';
+import 'package:in_app_purchase_storekit/store_kit_wrappers.dart';
 import 'quota_service.dart';
 
 enum SubscriptionEventType {
@@ -29,6 +32,8 @@ class SubscriptionManager {
   /// App Store Connect subscription product IDs.
   static const String _iosMonthlyProductId = 'onesay_premium_monthly';
   static const String _iosYearlyProductId = 'onesay_premium_yearly';
+  static const String _expectedMonthlyPriceLabel = '¥9.90';
+  static const String _expectedYearlyPriceLabel = '¥49.90';
 
   /// Legacy Google Play product ID. Android is not the current shipping target,
   /// but keeping this path avoids breaking old development builds.
@@ -65,7 +70,17 @@ class SubscriptionManager {
       );
 
       for (final p in result.productDetails) {
-        final subType = _productSubType(p.id);
+        final idSubType = _productSubType(p.id);
+        final periodSubType = _appStoreSubscriptionType(p);
+        final subType =
+            (p.id == _iosMonthlyProductId || p.id == _iosYearlyProductId)
+            ? idSubType
+            : periodSubType ?? idSubType;
+        if (periodSubType != null && periodSubType != idSubType) {
+          debugPrint(
+            '[SubscriptionManager] Product config mismatch ${p.id}: id=$idSubType, period=$periodSubType, price=${p.price}. Using product ID.',
+          );
+        }
         if (subType == 'yearly') {
           _yearlyProduct = p;
         } else if (subType == 'monthly') {
@@ -89,6 +104,44 @@ class SubscriptionManager {
       return {_iosMonthlyProductId, _iosYearlyProductId};
     }
     return {_androidProductId};
+  }
+
+  String? _appStoreSubscriptionType(ProductDetails product) {
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+      if (product is AppStoreProductDetails) {
+        final period = product.skProduct.subscriptionPeriod;
+        if (period == null) return null;
+        return _subscriptionPeriodType(
+          unit: period.unit,
+          units: period.numberOfUnits,
+        );
+      }
+      if (product is AppStoreProduct2Details) {
+        final period = product.sk2Product.subscription?.subscriptionPeriod;
+        if (period == null) return null;
+        return _subscriptionPeriodType(unit: period.unit, units: period.value);
+      }
+    }
+    return null;
+  }
+
+  String? _subscriptionPeriodType({required Object unit, required int units}) {
+    if (units == 1 &&
+        (unit == SKSubscriptionPeriodUnit.year ||
+            unit == SK2SubscriptionPeriodUnit.year)) {
+      return 'yearly';
+    }
+    if (units == 12 &&
+        (unit == SKSubscriptionPeriodUnit.month ||
+            unit == SK2SubscriptionPeriodUnit.month)) {
+      return 'yearly';
+    }
+    if (units == 1 &&
+        (unit == SKSubscriptionPeriodUnit.month ||
+            unit == SK2SubscriptionPeriodUnit.month)) {
+      return 'monthly';
+    }
+    return null;
   }
 
   void _onPurchaseUpdated(List<PurchaseDetails> results) {
@@ -207,14 +260,25 @@ class SubscriptionManager {
 
   String getMonthlyPrice() {
     final p = _monthlyProduct;
-    if (p == null) return '¥9.90';
+    if (p == null) return _expectedMonthlyPriceLabel;
+    if (_looksLikeYearlyPrice(p)) {
+      debugPrint(
+        '[SubscriptionManager] Monthly product ${p.id} returned ${p.price}. Expected $_expectedMonthlyPriceLabel. Check App Store Connect pricing.',
+      );
+      return _expectedMonthlyPriceLabel;
+    }
     return p.price;
   }
 
   String getYearlyPrice() {
     final p = _yearlyProduct;
-    if (p == null) return '¥49.90';
+    if (p == null) return _expectedYearlyPriceLabel;
     return p.price;
+  }
+
+  bool _looksLikeYearlyPrice(ProductDetails product) {
+    if (product.id != _iosMonthlyProductId) return false;
+    return product.rawPrice >= 20;
   }
 
   Future<bool> subscribeMonthly() => _subscribe(_monthlyProduct);

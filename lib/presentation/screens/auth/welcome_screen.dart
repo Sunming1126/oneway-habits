@@ -6,6 +6,8 @@ import '../../widgets/google_logo_icon.dart';
 
 enum _EmailAuthMode { codeLogin, passwordLogin, register, resetPassword }
 
+enum _AuthAction { email, code, google, apple }
+
 class WelcomeScreen extends StatefulWidget {
   const WelcomeScreen({super.key});
 
@@ -21,12 +23,16 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   final _nameCtrl = TextEditingController();
   final _inviteCtrl = TextEditingController();
   _EmailAuthMode _mode = _EmailAuthMode.codeLogin;
-  bool _loading = false;
+  _AuthAction? _loadingAction;
   String? _error;
   String? _info;
   bool _codeSent = false;
+  bool _obscurePassword = true;
+  bool _obscureConfirmPassword = true;
 
   bool get _isRegister => _mode == _EmailAuthMode.register;
+  bool get _loading => _loadingAction != null;
+  bool _isLoading(_AuthAction action) => _loadingAction == action;
 
   @override
   void dispose() {
@@ -60,16 +66,6 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     };
   }
 
-  String _title(BuildContext context) {
-    final l10n = context.l10n;
-    return switch (_mode) {
-      _EmailAuthMode.codeLogin => l10n.emailCodeLogin,
-      _EmailAuthMode.passwordLogin => l10n.emailPasswordLogin,
-      _EmailAuthMode.register => l10n.createAccount,
-      _EmailAuthMode.resetPassword => l10n.resetPassword,
-    };
-  }
-
   String _primaryLabel(BuildContext context) {
     final l10n = context.l10n;
     return switch (_mode) {
@@ -97,7 +93,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       return;
     }
     setState(() {
-      _loading = true;
+      _loadingAction = _AuthAction.code;
       _error = null;
       _info = null;
     });
@@ -112,13 +108,13 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         _info = result.debugCode == null
             ? l10n.verificationCodeSent
             : l10n.verificationCodeSentDebug(result.debugCode!);
-        _loading = false;
+        _loadingAction = null;
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _error = e.toString().replaceFirst('Exception: ', '');
-        _loading = false;
+        _loadingAction = null;
       });
     }
   }
@@ -143,7 +139,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       return;
     }
     setState(() {
-      _loading = true;
+      _loadingAction = _AuthAction.email;
       _error = null;
       _info = null;
     });
@@ -153,7 +149,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         if (name.isEmpty) {
           setState(() {
             _error = l10n.enterUsername;
-            _loading = false;
+            _loadingAction = null;
           });
           return;
         }
@@ -179,14 +175,14 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     } catch (e) {
       setState(() {
         _error = e.toString().replaceFirst('Exception: ', '');
-        _loading = false;
+        _loadingAction = null;
       });
     }
   }
 
   Future<void> _signInWithGoogle() async {
     setState(() {
-      _loading = true;
+      _loadingAction = _AuthAction.google;
       _error = null;
       _info = null;
     });
@@ -199,14 +195,14 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     } catch (e) {
       setState(() {
         _error = e.toString().replaceFirst('Exception: ', '');
-        _loading = false;
+        _loadingAction = null;
       });
     }
   }
 
   Future<void> _signInWithApple() async {
     setState(() {
-      _loading = true;
+      _loadingAction = _AuthAction.apple;
       _error = null;
       _info = null;
     });
@@ -219,7 +215,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     } catch (e) {
       setState(() {
         _error = e.toString().replaceFirst('Exception: ', '');
-        _loading = false;
+        _loadingAction = null;
       });
     }
   }
@@ -232,390 +228,38 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final top = MediaQuery.of(context).padding.top;
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
     return Scaffold(
+      resizeToAvoidBottomInset: true,
       backgroundColor: AppColors.bg,
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          Positioned.fill(
-            child: Container(
-              decoration: BoxDecoration(gradient: AppColors.backgroundGradient),
-            ),
-          ),
-          Positioned(
-            top: -60,
-            left: 0,
-            right: 0,
-            height: 320,
-            child: Container(
-              decoration: const BoxDecoration(
-                gradient: RadialGradient(
-                  center: Alignment.topCenter,
-                  radius: 0.9,
-                  colors: [Color(0x55EDE6FA), Colors.transparent],
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            bottom: -40,
-            right: -40,
-            width: 260,
-            height: 260,
-            child: Container(
-              decoration: const BoxDecoration(
-                gradient: RadialGradient(
-                  colors: [Color(0x50F5E2D8), Colors.transparent],
-                ),
-              ),
-            ),
-          ),
-          LayoutBuilder(
+      body: Container(
+        decoration: BoxDecoration(gradient: AppColors.backgroundGradient),
+        child: SafeArea(
+          child: LayoutBuilder(
             builder: (context, constraints) {
               return SingleChildScrollView(
-                padding: EdgeInsets.fromLTRB(28, top + 40, 28, 40),
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: EdgeInsets.fromLTRB(20, 18, 20, 24 + bottomInset),
                 child: ConstrainedBox(
                   constraints: BoxConstraints(
-                    minHeight: constraints.maxHeight - top - 80,
+                    minHeight: constraints.maxHeight - 42,
                   ),
                   child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const SizedBox(height: 20),
-                      Container(
-                        width: 72,
-                        height: 72,
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [AppColors.accent, AppColors.accentPurple],
-                          ),
-                          borderRadius: BorderRadius.circular(20),
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppColors.accent.withValues(alpha: 0.35),
-                              blurRadius: 28,
-                              offset: const Offset(0, 10),
-                            ),
-                          ],
-                        ),
-                        child: const Icon(
-                          Icons.mic_rounded,
-                          color: Colors.white,
-                          size: 34,
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                      Text(
-                        _title(context),
-                        style: const TextStyle(
-                          fontSize: 26,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.fg,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        _isRegister ? l10n.joinSubtitle : l10n.signInSubtitle,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          color: AppColors.muted,
-                        ),
-                      ),
-                      const SizedBox(height: 28),
-                      if (_mode == _EmailAuthMode.codeLogin ||
-                          _mode == _EmailAuthMode.passwordLogin) ...[
-                        Container(
-                          padding: const EdgeInsets.all(3),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.55),
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.62),
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: _AuthModeButton(
-                                  label: l10n.loginWithCode,
-                                  selected: _mode == _EmailAuthMode.codeLogin,
-                                  onTap: () =>
-                                      _switchMode(_EmailAuthMode.codeLogin),
-                                ),
-                              ),
-                              Expanded(
-                                child: _AuthModeButton(
-                                  label: l10n.loginWithPassword,
-                                  selected:
-                                      _mode == _EmailAuthMode.passwordLogin,
-                                  onTap: () =>
-                                      _switchMode(_EmailAuthMode.passwordLogin),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                      ],
-                      if (_isRegister) ...[
-                        TextField(
-                          controller: _nameCtrl,
-                          onChanged: (_) => setState(() {
-                            _error = null;
-                            _info = null;
-                          }),
-                          decoration: InputDecoration(hintText: l10n.username),
-                          style: const TextStyle(fontSize: 15),
-                          textInputAction: TextInputAction.next,
-                        ),
-                        const SizedBox(height: 12),
-                      ],
-                      TextField(
-                        controller: _emailCtrl,
-                        onChanged: (_) => setState(() {
-                          _error = null;
-                          _info = null;
-                        }),
-                        keyboardType: TextInputType.emailAddress,
-                        decoration: InputDecoration(hintText: l10n.email),
-                        style: const TextStyle(fontSize: 15),
-                        textInputAction: TextInputAction.next,
-                      ),
-                      if (_needsCode(_mode)) ...[
-                        const SizedBox(height: 12),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: TextField(
-                                controller: _codeCtrl,
-                                onChanged: (_) => setState(() {
-                                  _error = null;
-                                  _info = null;
-                                }),
-                                keyboardType: TextInputType.number,
-                                decoration: InputDecoration(
-                                  hintText: l10n.verificationCode,
-                                ),
-                                style: const TextStyle(fontSize: 15),
-                                textInputAction: TextInputAction.next,
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            TextButton(
-                              onPressed: _loading ? null : _sendCode,
-                              child: Text(
-                                _codeSent
-                                    ? l10n.resendVerificationCode
-                                    : l10n.sendVerificationCode,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                      if (_needsPassword(_mode)) ...[
-                        const SizedBox(height: 12),
-                        TextField(
-                          controller: _pwCtrl,
-                          onChanged: (_) => setState(() => _error = null),
-                          obscureText: true,
-                          decoration: InputDecoration(
-                            hintText: _mode == _EmailAuthMode.resetPassword
-                                ? l10n.newPassword
-                                : l10n.password,
-                          ),
-                          style: const TextStyle(fontSize: 15),
-                          textInputAction: _needsConfirmPassword(_mode)
-                              ? TextInputAction.next
-                              : TextInputAction.done,
-                          onSubmitted: _needsConfirmPassword(_mode)
-                              ? null
-                              : (_) => _submit(),
-                        ),
-                      ],
-                      if (_needsConfirmPassword(_mode)) ...[
-                        const SizedBox(height: 12),
-                        TextField(
-                          controller: _confirmPwCtrl,
-                          onChanged: (_) => setState(() => _error = null),
-                          obscureText: true,
-                          decoration: InputDecoration(
-                            hintText: l10n.confirmPassword,
-                          ),
-                          style: const TextStyle(fontSize: 15),
-                          textInputAction: _isRegister
-                              ? TextInputAction.next
-                              : TextInputAction.done,
-                          onSubmitted: _isRegister ? null : (_) => _submit(),
-                        ),
-                      ],
-                      if (_isRegister) ...[
-                        const SizedBox(height: 12),
-                        TextField(
-                          controller: _inviteCtrl,
-                          onChanged: (_) => setState(() => _error = null),
-                          decoration: InputDecoration(
-                            hintText: l10n.inviteCode,
-                            prefixIcon: const Icon(
-                              Icons.vpn_key_outlined,
-                              size: 18,
-                            ),
-                          ),
-                          style: const TextStyle(fontSize: 15),
-                          textInputAction: TextInputAction.done,
-                          onSubmitted: (_) => _submit(),
-                        ),
-                      ],
-                      if (_info != null)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 16),
-                          child: Text(
-                            _info!,
-                            style: const TextStyle(
-                              color: AppColors.accentGreen,
-                              fontSize: 13,
-                            ),
-                            textAlign: TextAlign.center,
-                          ),
-                        ),
-                      if (_error != null)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 16),
-                          child: Text(
-                            _error!,
-                            style: const TextStyle(
-                              color: AppColors.accentRed,
-                              fontSize: 13,
-                            ),
-                            textAlign: TextAlign.center,
-                          ),
-                        ),
-                      const SizedBox(height: 24),
-                      SizedBox(
-                        width: double.infinity,
-                        child: FilledButton(
-                          onPressed: _loading ? null : _submit,
-                          style: FilledButton.styleFrom(
-                            backgroundColor: AppColors.accent,
-                            padding: const EdgeInsets.symmetric(vertical: 15),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                          ),
-                          child: _loading
-                              ? const SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    valueColor: AlwaysStoppedAnimation(
-                                      Colors.white,
-                                    ),
-                                  ),
-                                )
-                              : Text(
-                                  _primaryLabel(context),
-                                  style: const TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                        ),
-                      ),
-                      if (_mode != _EmailAuthMode.resetPassword) ...[
-                        const SizedBox(height: 12),
-                        SizedBox(
-                          width: double.infinity,
-                          child: OutlinedButton.icon(
-                            onPressed: _loading ? null : _signInWithGoogle,
-                            icon: const GoogleLogoIcon(),
-                            label: Text(
-                              _isRegister
-                                  ? l10n.signUpWithGoogle
-                                  : l10n.signInWithGoogle,
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            style: OutlinedButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(vertical: 14),
-                              side: BorderSide(color: Colors.grey.shade300),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        SizedBox(
-                          width: double.infinity,
-                          child: OutlinedButton.icon(
-                            onPressed: _loading ? null : _signInWithApple,
-                            icon: const Icon(Icons.apple, size: 22),
-                            label: Text(
-                              _isRegister
-                                  ? l10n.signUpWithApple
-                                  : l10n.signInWithApple,
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: AppColors.fg,
-                              padding: const EdgeInsets.symmetric(vertical: 14),
-                              side: BorderSide(color: Colors.grey.shade300),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
+                      _buildHeader(context),
+                      const SizedBox(height: 22),
+                      _buildAuthPanel(context),
                       const SizedBox(height: 12),
-                      if (_mode != _EmailAuthMode.resetPassword)
-                        TextButton(
-                          onPressed: _loading
-                              ? null
-                              : () => _switchMode(
-                                  _isRegister
-                                      ? _EmailAuthMode.codeLogin
-                                      : _EmailAuthMode.register,
-                                ),
-                          child: Text(
-                            _isRegister
-                                ? l10n.alreadyHaveAccountSignIn
-                                : l10n.noAccountSignUp,
-                            style: TextStyle(color: AppColors.accent),
-                          ),
-                        ),
                       TextButton(
-                        onPressed: _loading
-                            ? null
-                            : () => _switchMode(
-                                _mode == _EmailAuthMode.resetPassword
-                                    ? _EmailAuthMode.codeLogin
-                                    : _EmailAuthMode.resetPassword,
-                              ),
+                        onPressed: _loading ? null : _skip,
                         child: Text(
-                          _mode == _EmailAuthMode.resetPassword
-                              ? l10n.backToSignIn
-                              : l10n.forgotPassword,
+                          context.l10n.skipForNow,
                           style: const TextStyle(
                             color: AppColors.muted,
                             fontSize: 14,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      TextButton(
-                        onPressed: _skip,
-                        child: Text(
-                          l10n.skipForNow,
-                          style: const TextStyle(
-                            color: AppColors.muted,
-                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
@@ -625,9 +269,364 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
               );
             },
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeader(BuildContext context) {
+    return Column(
+      children: [
+        _buildBrandMark(),
+        const SizedBox(height: 18),
+        Text(
+          _heroTitle(context),
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontSize: 30,
+            fontWeight: FontWeight.w900,
+            color: AppColors.fg,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          _heroSubtitle(context),
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontSize: 14,
+            height: 1.45,
+            fontWeight: FontWeight.w500,
+            color: AppColors.muted,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildBrandMark() {
+    return Container(
+      width: 76,
+      height: 76,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [AppColors.accent, AppColors.accentPurple],
+        ),
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.accent.withValues(alpha: 0.28),
+            blurRadius: 28,
+            offset: const Offset(0, 12),
+          ),
+        ],
+      ),
+      child: const Icon(Icons.mic_rounded, color: Colors.white, size: 36),
+    );
+  }
+
+  Widget _buildAuthPanel(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.78),
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.72)),
+        boxShadow: AppColors.cardShadow,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_mode != _EmailAuthMode.resetPassword) ...[
+            _buildSocialButtons(context),
+            const SizedBox(height: 18),
+            _buildSectionDivider(context.l10n.signInWithEmail),
+            const SizedBox(height: 16),
+          ],
+          _buildEmailForm(context),
+          _buildFeedback(context),
+          const SizedBox(height: 18),
+          _PrimaryAuthButton(
+            label: _primaryLabel(context),
+            loading: _isLoading(_AuthAction.email),
+            onPressed: _loading ? null : _submit,
+          ),
+          const SizedBox(height: 10),
+          _buildAccountLinks(context),
         ],
       ),
     );
+  }
+
+  Widget _buildSocialButtons(BuildContext context) {
+    final l10n = context.l10n;
+    return Column(
+      children: [
+        _SocialAuthButton(
+          label: _isRegister ? l10n.signUpWithApple : l10n.signInWithApple,
+          icon: const Icon(Icons.apple_rounded, size: 24),
+          loading: _isLoading(_AuthAction.apple),
+          onPressed: _loading ? null : _signInWithApple,
+          dark: true,
+        ),
+        const SizedBox(height: 10),
+        _SocialAuthButton(
+          label: _isRegister ? l10n.signUpWithGoogle : l10n.signInWithGoogle,
+          icon: const GoogleLogoIcon(size: 20),
+          loading: _isLoading(_AuthAction.google),
+          onPressed: _loading ? null : _signInWithGoogle,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSectionDivider(String label) {
+    return Row(
+      children: [
+        const Expanded(child: Divider(color: Color(0x1F2A2528), height: 1)),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Text(
+            label,
+            style: const TextStyle(
+              color: AppColors.muted,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+        const Expanded(child: Divider(color: Color(0x1F2A2528), height: 1)),
+      ],
+    );
+  }
+
+  Widget _buildEmailForm(BuildContext context) {
+    final l10n = context.l10n;
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 180),
+      child: Column(
+        key: ValueKey(_mode),
+        children: [
+          if (_mode == _EmailAuthMode.codeLogin ||
+              _mode == _EmailAuthMode.passwordLogin) ...[
+            Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF1EDF5),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _AuthModeButton(
+                      label: l10n.loginWithCode,
+                      selected: _mode == _EmailAuthMode.codeLogin,
+                      onTap: _loading
+                          ? () {}
+                          : () => _switchMode(_EmailAuthMode.codeLogin),
+                    ),
+                  ),
+                  Expanded(
+                    child: _AuthModeButton(
+                      label: l10n.loginWithPassword,
+                      selected: _mode == _EmailAuthMode.passwordLogin,
+                      onTap: _loading
+                          ? () {}
+                          : () => _switchMode(_EmailAuthMode.passwordLogin),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+          ],
+          if (_isRegister) ...[
+            _AuthTextField(
+              controller: _nameCtrl,
+              hintText: l10n.username,
+              icon: Icons.person_outline_rounded,
+              onChanged: (_) => _clearMessages(),
+              textInputAction: TextInputAction.next,
+            ),
+            const SizedBox(height: 12),
+          ],
+          _AuthTextField(
+            controller: _emailCtrl,
+            hintText: l10n.email,
+            icon: Icons.alternate_email_rounded,
+            keyboardType: TextInputType.emailAddress,
+            onChanged: (_) => _clearMessages(),
+            textInputAction: TextInputAction.next,
+          ),
+          if (_needsCode(_mode)) ...[
+            const SizedBox(height: 12),
+            _AuthTextField(
+              controller: _codeCtrl,
+              hintText: l10n.verificationCode,
+              icon: Icons.pin_outlined,
+              keyboardType: TextInputType.number,
+              onChanged: (_) => _clearMessages(),
+              textInputAction: TextInputAction.next,
+              suffix: _InlineActionButton(
+                label: _codeSent
+                    ? l10n.resendVerificationCode
+                    : l10n.sendVerificationCode,
+                loading: _isLoading(_AuthAction.code),
+                onPressed: _loading ? null : _sendCode,
+              ),
+            ),
+          ],
+          if (_needsPassword(_mode)) ...[
+            const SizedBox(height: 12),
+            _AuthTextField(
+              controller: _pwCtrl,
+              hintText: _mode == _EmailAuthMode.resetPassword
+                  ? l10n.newPassword
+                  : l10n.password,
+              icon: Icons.lock_outline_rounded,
+              obscureText: _obscurePassword,
+              onChanged: (_) => _clearMessages(),
+              textInputAction: _needsConfirmPassword(_mode)
+                  ? TextInputAction.next
+                  : TextInputAction.done,
+              onSubmitted: _needsConfirmPassword(_mode)
+                  ? null
+                  : (_) => _submit(),
+              suffix: IconButton(
+                onPressed: () =>
+                    setState(() => _obscurePassword = !_obscurePassword),
+                icon: Icon(
+                  _obscurePassword
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                  size: 20,
+                ),
+              ),
+            ),
+          ],
+          if (_needsConfirmPassword(_mode)) ...[
+            const SizedBox(height: 12),
+            _AuthTextField(
+              controller: _confirmPwCtrl,
+              hintText: l10n.confirmPassword,
+              icon: Icons.verified_user_outlined,
+              obscureText: _obscureConfirmPassword,
+              onChanged: (_) => _clearMessages(),
+              textInputAction: _isRegister
+                  ? TextInputAction.next
+                  : TextInputAction.done,
+              onSubmitted: _isRegister ? null : (_) => _submit(),
+              suffix: IconButton(
+                onPressed: () => setState(
+                  () => _obscureConfirmPassword = !_obscureConfirmPassword,
+                ),
+                icon: Icon(
+                  _obscureConfirmPassword
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                  size: 20,
+                ),
+              ),
+            ),
+          ],
+          if (_isRegister) ...[
+            const SizedBox(height: 12),
+            _AuthTextField(
+              controller: _inviteCtrl,
+              hintText: l10n.inviteCode,
+              icon: Icons.vpn_key_outlined,
+              onChanged: (_) => _clearMessages(),
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => _submit(),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFeedback(BuildContext context) {
+    final message = _error ?? _info;
+    if (message == null) return const SizedBox.shrink();
+    final isError = _error != null;
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: _AuthMessage(message: message, isError: isError),
+    );
+  }
+
+  Widget _buildAccountLinks(BuildContext context) {
+    final l10n = context.l10n;
+    return Column(
+      children: [
+        if (_mode != _EmailAuthMode.resetPassword)
+          TextButton(
+            onPressed: _loading
+                ? null
+                : () => _switchMode(
+                    _isRegister
+                        ? _EmailAuthMode.codeLogin
+                        : _EmailAuthMode.register,
+                  ),
+            child: Text(
+              _isRegister
+                  ? l10n.alreadyHaveAccountSignIn
+                  : l10n.noAccountSignUp,
+              style: TextStyle(
+                color: AppColors.accent,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        TextButton(
+          onPressed: _loading
+              ? null
+              : () => _switchMode(
+                  _mode == _EmailAuthMode.resetPassword
+                      ? _EmailAuthMode.codeLogin
+                      : _EmailAuthMode.resetPassword,
+                ),
+          child: Text(
+            _mode == _EmailAuthMode.resetPassword
+                ? l10n.backToSignIn
+                : l10n.forgotPassword,
+            style: const TextStyle(
+              color: AppColors.muted,
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _clearMessages() {
+    if (_error == null && _info == null) return;
+    setState(() {
+      _error = null;
+      _info = null;
+    });
+  }
+
+  String _heroTitle(BuildContext context) {
+    final l10n = context.l10n;
+    return switch (_mode) {
+      _EmailAuthMode.register => l10n.createAccount,
+      _EmailAuthMode.resetPassword => l10n.resetPassword,
+      _ => l10n.welcomeBack,
+    };
+  }
+
+  String _heroSubtitle(BuildContext context) {
+    final l10n = context.l10n;
+    return switch (_mode) {
+      _EmailAuthMode.register => l10n.joinSubtitle,
+      _EmailAuthMode.resetPassword => l10n.resetPasswordSubtitle,
+      _ => l10n.signInSubtitle,
+    };
   }
 }
 
@@ -665,6 +664,286 @@ class _AuthModeButton extends StatelessWidget {
             fontWeight: FontWeight.w700,
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _AuthTextField extends StatelessWidget {
+  final TextEditingController controller;
+  final String hintText;
+  final IconData icon;
+  final TextInputType? keyboardType;
+  final TextInputAction? textInputAction;
+  final bool obscureText;
+  final Widget? suffix;
+  final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onSubmitted;
+
+  const _AuthTextField({
+    required this.controller,
+    required this.hintText,
+    required this.icon,
+    this.keyboardType,
+    this.textInputAction,
+    this.obscureText = false,
+    this.suffix,
+    this.onChanged,
+    this.onSubmitted,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: controller,
+      keyboardType: keyboardType,
+      textInputAction: textInputAction,
+      obscureText: obscureText,
+      onChanged: onChanged,
+      onSubmitted: onSubmitted,
+      style: const TextStyle(
+        fontSize: 15,
+        fontWeight: FontWeight.w600,
+        color: AppColors.fg,
+      ),
+      decoration: InputDecoration(
+        hintText: hintText,
+        hintStyle: const TextStyle(
+          color: AppColors.muted,
+          fontSize: 15,
+          fontWeight: FontWeight.w500,
+        ),
+        prefixIcon: Icon(icon, size: 20, color: AppColors.muted),
+        suffixIcon: suffix,
+        suffixIconConstraints: const BoxConstraints(
+          minWidth: 44,
+          minHeight: 44,
+        ),
+        filled: true,
+        fillColor: Colors.white.withValues(alpha: 0.86),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 15,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(18),
+          borderSide: BorderSide(color: Colors.black.withValues(alpha: 0.04)),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(18),
+          borderSide: BorderSide(color: Colors.black.withValues(alpha: 0.04)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(18),
+          borderSide: BorderSide(color: AppColors.accent, width: 1.4),
+        ),
+      ),
+    );
+  }
+}
+
+class _InlineActionButton extends StatelessWidget {
+  final String label;
+  final bool loading;
+  final VoidCallback? onPressed;
+
+  const _InlineActionButton({
+    required this.label,
+    required this.loading,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: TextButton(
+        onPressed: onPressed,
+        style: TextButton.styleFrom(
+          minimumSize: const Size(0, 36),
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          foregroundColor: AppColors.accent,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          visualDensity: VisualDensity.compact,
+        ),
+        child: loading
+            ? SizedBox(
+                width: 14,
+                height: 14,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: AppColors.accent,
+                ),
+              )
+            : Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+      ),
+    );
+  }
+}
+
+class _PrimaryAuthButton extends StatelessWidget {
+  final String label;
+  final bool loading;
+  final VoidCallback? onPressed;
+
+  const _PrimaryAuthButton({
+    required this.label,
+    required this.loading,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 54,
+      child: FilledButton(
+        onPressed: onPressed,
+        style: FilledButton.styleFrom(
+          backgroundColor: AppColors.accent,
+          disabledBackgroundColor: AppColors.accent.withValues(alpha: 0.5),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+          ),
+        ),
+        child: loading
+            ? const SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  valueColor: AlwaysStoppedAnimation(Colors.white),
+                ),
+              )
+            : Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white,
+                ),
+              ),
+      ),
+    );
+  }
+}
+
+class _SocialAuthButton extends StatelessWidget {
+  final String label;
+  final Widget icon;
+  final bool loading;
+  final VoidCallback? onPressed;
+  final bool dark;
+
+  const _SocialAuthButton({
+    required this.label,
+    required this.icon,
+    required this.loading,
+    required this.onPressed,
+    this.dark = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final foreground = dark ? Colors.white : AppColors.fg;
+    return SizedBox(
+      height: 54,
+      width: double.infinity,
+      child: TextButton(
+        onPressed: onPressed,
+        style: TextButton.styleFrom(
+          backgroundColor: dark ? const Color(0xFF121214) : Colors.white,
+          foregroundColor: foreground,
+          disabledForegroundColor: foreground.withValues(alpha: 0.55),
+          side: BorderSide(
+            color: dark
+                ? Colors.black.withValues(alpha: 0.08)
+                : Colors.black.withValues(alpha: 0.08),
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+          ),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (loading)
+              SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: dark ? Colors.white : AppColors.accent,
+                ),
+              )
+            else
+              IconTheme(
+                data: IconThemeData(color: foreground),
+                child: icon,
+              ),
+            const SizedBox(width: 10),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: foreground,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AuthMessage extends StatelessWidget {
+  final String message;
+  final bool isError;
+
+  const _AuthMessage({required this.message, required this.isError});
+
+  @override
+  Widget build(BuildContext context) {
+    final color = isError ? AppColors.accentRed : AppColors.accentGreen;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: color.withValues(alpha: 0.22)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            isError ? Icons.error_outline_rounded : Icons.check_circle_rounded,
+            color: color,
+            size: 18,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              message,
+              style: TextStyle(
+                color: color,
+                fontSize: 13,
+                height: 1.35,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

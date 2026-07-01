@@ -187,215 +187,241 @@ class _MemoConfirmSheetState extends State<MemoConfirmSheet> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final progress = _remaining / _totalSeconds;
-    return Padding(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom,
-      ),
-      child: SheetSurface(
-        padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppColors.border,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                Icon(Icons.auto_awesome, size: 18, color: AppColors.accent),
-                const SizedBox(width: 6),
-                Text(
-                  l10n.aiDraftedMemo,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.fg,
-                  ),
-                ),
-                const Spacer(),
-                Text(
-                  '${_remaining}s',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: _remaining <= 10
-                        ? AppColors.accentRed
-                        : AppColors.muted,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(
-                value: progress,
-                minHeight: 4,
-                backgroundColor: AppColors.surfaceStrong,
-                valueColor: AlwaysStoppedAnimation(
-                  _remaining <= 10 ? AppColors.accentRed : AppColors.accent,
-                ),
-              ),
-            ),
-            const SizedBox(height: 18),
-            TextField(
-              controller: _titleCtrl,
-              maxLines: null,
-              decoration: InputDecoration(
-                labelText: l10n.title,
-                border: const OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 12),
-            _row(
-              icon: Icons.schedule,
-              label: _memo.dueDate == null
-                  ? l10n.noDueTime
-                  : TaskFormat.dateTimePickerLabel(l10n, _memo.dueDate!),
-              onTap: _pickDate,
-              trailing: _memo.dueDate == null
-                  ? null
-                  : IconButton(
-                      icon: const Icon(
-                        Icons.close,
-                        size: 16,
-                        color: AppColors.muted,
-                      ),
-                      onPressed: () => setState(
-                        () => _memo = _memo.copyWith(clearDueDate: true),
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    return AnimatedPadding(
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOutCubic,
+      padding: EdgeInsets.only(bottom: bottomInset),
+      child: SafeArea(
+        top: false,
+        child: Container(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.86,
+          ),
+          child: SheetSurface(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+            child: SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: AppColors.border,
+                        borderRadius: BorderRadius.circular(2),
                       ),
                     ),
-            ),
-            const SizedBox(height: 8),
-            _row(
-              icon: Icons.flag_outlined,
-              label: l10n.priorityLabel(
-                TaskFormat.priorityName(l10n, _memo.priority),
-              ),
-              onTap: () async {
-                final p = await showModalBottomSheet<TaskPriority>(
-                  context: context,
-                  builder: (ctx) => SafeArea(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: TaskPriority.values
-                          .map(
-                            (p) => ListTile(
-                              title: Text(TaskFormat.priorityName(l10n, p)),
-                              onTap: () => Navigator.pop(ctx, p),
-                            ),
-                          )
-                          .toList(),
-                    ),
                   ),
-                );
-                if (p != null) {
-                  setState(() => _memo = _memo.copyWith(priority: p));
-                }
-              },
-            ),
-            const SizedBox(height: 8),
-            _row(
-              icon: Icons.group_outlined,
-              label: _memo.groupName == null
-                  ? l10n.noGroup
-                  : l10n.groupLabel(_memo.groupName!),
-              onTap: () async {
-                final groups = await DatabaseService.instance.getGroupRows(
-                  userId: SessionService.instance.currentUserId,
-                );
-                if (!mounted) return;
-                final name = await showModalBottomSheet<String>(
-                  context: context,
-                  builder: (ctx) => SafeArea(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        ListTile(
-                          leading: const Icon(Icons.block),
-                          title: Text(l10n.noGroup),
-                          onTap: () => Navigator.pop(ctx, ''),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.auto_awesome,
+                        size: 18,
+                        color: AppColors.accent,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        l10n.aiDraftedMemo,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.fg,
                         ),
-                        ...groups.map(
-                          (g) => ListTile(
-                            title: Text(g['name'] as String),
-                            onTap: () =>
-                                Navigator.pop(ctx, g['name'] as String),
+                      ),
+                      const Spacer(),
+                      Text(
+                        '${_remaining}s',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: _remaining <= 10
+                              ? AppColors.accentRed
+                              : AppColors.muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(
+                      value: progress,
+                      minHeight: 4,
+                      backgroundColor: AppColors.surfaceStrong,
+                      valueColor: AlwaysStoppedAnimation(
+                        _remaining <= 10
+                            ? AppColors.accentRed
+                            : AppColors.accent,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  TextField(
+                    controller: _titleCtrl,
+                    maxLines: null,
+                    decoration: InputDecoration(
+                      labelText: l10n.title,
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  _row(
+                    icon: Icons.schedule,
+                    label: _memo.dueDate == null
+                        ? l10n.noDueTime
+                        : TaskFormat.dateTimePickerLabel(l10n, _memo.dueDate!),
+                    onTap: _pickDate,
+                    trailing: _memo.dueDate == null
+                        ? null
+                        : IconButton(
+                            icon: const Icon(
+                              Icons.close,
+                              size: 16,
+                              color: AppColors.muted,
+                            ),
+                            onPressed: () => setState(
+                              () => _memo = _memo.copyWith(clearDueDate: true),
+                            ),
+                          ),
+                  ),
+                  const SizedBox(height: 8),
+                  _row(
+                    icon: Icons.flag_outlined,
+                    label: l10n.priorityLabel(
+                      TaskFormat.priorityName(l10n, _memo.priority),
+                    ),
+                    onTap: () async {
+                      final p = await showModalBottomSheet<TaskPriority>(
+                        context: context,
+                        builder: (ctx) => SafeArea(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: TaskPriority.values
+                                .map(
+                                  (p) => ListTile(
+                                    title: Text(
+                                      TaskFormat.priorityName(l10n, p),
+                                    ),
+                                    onTap: () => Navigator.pop(ctx, p),
+                                  ),
+                                )
+                                .toList(),
                           ),
                         ),
-                      ],
-                    ),
-                  ),
-                );
-                if (name == null) return;
-                if (name.isEmpty) {
-                  setState(() => _memo = _memo.copyWith(clearGroup: true));
-                  return;
-                }
-                String? pickedId;
-                for (final g in groups) {
-                  if (g['name'] == name) {
-                    pickedId = g['id'] as String;
-                    break;
-                  }
-                }
-                setState(() {
-                  _memo = _memo.copyWith(groupName: name, groupId: pickedId);
-                });
-              },
-            ),
-            const SizedBox(height: 18),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () {
-                      _timer?.cancel();
-                      Navigator.of(context).pop(false);
+                      );
+                      if (p != null) {
+                        setState(() => _memo = _memo.copyWith(priority: p));
+                      }
                     },
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      side: const BorderSide(color: AppColors.border),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    child: Text(
-                      l10n.discard,
-                      style: const TextStyle(color: AppColors.fg),
-                    ),
                   ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  flex: 2,
-                  child: ElevatedButton(
-                    onPressed: _save,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.accent,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    child: Text(
-                      l10n.saveNow,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
+                  const SizedBox(height: 8),
+                  _row(
+                    icon: Icons.group_outlined,
+                    label: _memo.groupName == null
+                        ? l10n.noGroup
+                        : l10n.groupLabel(_memo.groupName!),
+                    onTap: () async {
+                      final groups = await DatabaseService.instance
+                          .getGroupRows(
+                            userId: SessionService.instance.currentUserId,
+                          );
+                      if (!mounted) return;
+                      final name = await showModalBottomSheet<String>(
+                        context: context,
+                        builder: (ctx) => SafeArea(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              ListTile(
+                                leading: const Icon(Icons.block),
+                                title: Text(l10n.noGroup),
+                                onTap: () => Navigator.pop(ctx, ''),
+                              ),
+                              ...groups.map(
+                                (g) => ListTile(
+                                  title: Text(g['name'] as String),
+                                  onTap: () =>
+                                      Navigator.pop(ctx, g['name'] as String),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                      if (name == null) return;
+                      if (name.isEmpty) {
+                        setState(
+                          () => _memo = _memo.copyWith(clearGroup: true),
+                        );
+                        return;
+                      }
+                      String? pickedId;
+                      for (final g in groups) {
+                        if (g['name'] == name) {
+                          pickedId = g['id'] as String;
+                          break;
+                        }
+                      }
+                      setState(() {
+                        _memo = _memo.copyWith(
+                          groupName: name,
+                          groupId: pickedId,
+                        );
+                      });
+                    },
                   ),
-                ),
-              ],
+                  const SizedBox(height: 18),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () {
+                            _timer?.cancel();
+                            Navigator.of(context).pop(false);
+                          },
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            side: const BorderSide(color: AppColors.border),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          child: Text(
+                            l10n.discard,
+                            style: const TextStyle(color: AppColors.fg),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        flex: 2,
+                        child: ElevatedButton(
+                          onPressed: _save,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.accent,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          child: Text(
+                            l10n.saveNow,
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
-          ],
+          ),
         ),
       ),
     );

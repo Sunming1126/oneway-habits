@@ -151,115 +151,139 @@ class _GroupsScreenState extends State<GroupsScreen> {
       backgroundColor: Colors.transparent,
       barrierColor: Colors.black.withValues(alpha: 0.22),
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheetState) => Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.of(ctx).viewInsets.bottom,
-          ),
-          child: Container(
-            padding: const EdgeInsets.all(24),
-            decoration: const BoxDecoration(
-              color: AppColors.bg,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(
-                  child: Container(
-                    width: 36,
-                    height: 5,
-                    margin: const EdgeInsets.only(bottom: 20),
-                    decoration: BoxDecoration(
-                      color: AppColors.border,
-                      borderRadius: BorderRadius.circular(3),
+        builder: (ctx, setSheetState) {
+          final bottomInset = MediaQuery.of(ctx).viewInsets.bottom;
+          return AnimatedPadding(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOutCubic,
+            padding: EdgeInsets.only(bottom: bottomInset),
+            child: SafeArea(
+              top: false,
+              child: SingleChildScrollView(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                child: Container(
+                  padding: const EdgeInsets.all(24),
+                  decoration: const BoxDecoration(
+                    color: AppColors.bg,
+                    borderRadius: BorderRadius.vertical(
+                      top: Radius.circular(28),
                     ),
                   ),
-                ),
-                Text(
-                  context.l10n.signIn,
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: emailCtrl,
-                  enabled: !isLoading,
-                  onChanged: (_) => setSheetState(() => sheetError = null),
-                  decoration: InputDecoration(hintText: context.l10n.email),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: pwCtrl,
-                  obscureText: true,
-                  enabled: !isLoading,
-                  onChanged: (_) => setSheetState(() => sheetError = null),
-                  decoration: InputDecoration(hintText: context.l10n.password),
-                ),
-                const SizedBox(height: 20),
-                if (sheetError != null)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 16),
-                    child: Text(
-                      sheetError!,
-                      style: const TextStyle(
-                        color: AppColors.accentRed,
-                        fontSize: 13,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                FilledButton(
-                  onPressed: isLoading
-                      ? null
-                      : () async {
-                          final email = emailCtrl.text.trim();
-                          final pw = pwCtrl.text;
-                          if (email.isEmpty || pw.isEmpty) {
-                            setSheetState(
-                              () => sheetError = context.l10n.fillAllFields,
-                            );
-                            return;
-                          }
-                          setSheetState(() {
-                            isLoading = true;
-                            sheetError = null;
-                          });
-                          try {
-                            await SessionService.instance.login(email, pw);
-                            if (ctx.mounted) Navigator.pop(ctx);
-                            _load();
-                          } catch (e) {
-                            setSheetState(() {
-                              sheetError = e.toString().replaceFirst(
-                                'Exception: ',
-                                '',
-                              );
-                              isLoading = false;
-                            });
-                          }
-                        },
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.accent,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                  ),
-                  child: isLoading
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            valueColor: AlwaysStoppedAnimation(Colors.white),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 36,
+                          height: 5,
+                          margin: const EdgeInsets.only(bottom: 20),
+                          decoration: BoxDecoration(
+                            color: AppColors.border,
+                            borderRadius: BorderRadius.circular(3),
                           ),
-                        )
-                      : Text(context.l10n.signIn),
+                        ),
+                      ),
+                      Text(
+                        context.l10n.signIn,
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      TextField(
+                        controller: emailCtrl,
+                        enabled: !isLoading,
+                        onChanged: (_) =>
+                            setSheetState(() => sheetError = null),
+                        decoration: InputDecoration(
+                          hintText: context.l10n.email,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: pwCtrl,
+                        obscureText: true,
+                        enabled: !isLoading,
+                        onChanged: (_) =>
+                            setSheetState(() => sheetError = null),
+                        decoration: InputDecoration(
+                          hintText: context.l10n.password,
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      if (sheetError != null)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 16),
+                          child: Text(
+                            sheetError!,
+                            style: const TextStyle(
+                              color: AppColors.accentRed,
+                              fontSize: 13,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      FilledButton(
+                        onPressed: isLoading
+                            ? null
+                            : () async {
+                                final email = emailCtrl.text.trim();
+                                final pw = pwCtrl.text;
+                                if (email.isEmpty || pw.isEmpty) {
+                                  setSheetState(
+                                    () =>
+                                        sheetError = context.l10n.fillAllFields,
+                                  );
+                                  return;
+                                }
+                                setSheetState(() {
+                                  isLoading = true;
+                                  sheetError = null;
+                                });
+                                try {
+                                  await SessionService.instance.login(
+                                    email,
+                                    pw,
+                                  );
+                                  if (ctx.mounted) Navigator.pop(ctx);
+                                  _load();
+                                } catch (e) {
+                                  setSheetState(() {
+                                    sheetError = e.toString().replaceFirst(
+                                      'Exception: ',
+                                      '',
+                                    );
+                                    isLoading = false;
+                                  });
+                                }
+                              },
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.accent,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                        ),
+                        child: isLoading
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  valueColor: AlwaysStoppedAnimation(
+                                    Colors.white,
+                                  ),
+                                ),
+                              )
+                            : Text(context.l10n.signIn),
+                      ),
+                    ],
+                  ),
                 ),
-              ],
+              ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }
@@ -1701,124 +1725,150 @@ class _CreateGroupSheetState extends State<_CreateGroupSheet> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final bottom = MediaQuery.of(context).viewInsets.bottom;
-    return Container(
-      padding: EdgeInsets.fromLTRB(20, 0, 20, 24 + bottom),
-      decoration: const BoxDecoration(
-        color: AppColors.bg,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Center(
-            child: Container(
-              width: 36,
-              height: 5,
-              margin: const EdgeInsets.symmetric(vertical: 10),
-              decoration: BoxDecoration(
-                color: AppColors.border,
-                borderRadius: BorderRadius.circular(3),
-              ),
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    return AnimatedPadding(
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOutCubic,
+      padding: EdgeInsets.only(bottom: bottomInset),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+            decoration: const BoxDecoration(
+              color: AppColors.bg,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
             ),
-          ),
-          Text(
-            l10n.newGroup,
-            style: const TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w700,
-              color: AppColors.fg,
-            ),
-          ),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _nameCtrl,
-            autofocus: false,
-            onChanged: (_) => setState(() {}),
-            decoration: InputDecoration(hintText: l10n.groupNameHint),
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _pwCtrl,
-            decoration: InputDecoration(hintText: l10n.passwordOptional),
-            style: const TextStyle(fontSize: 14),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Text(
-                l10n.maxMembers,
-                style: const TextStyle(fontSize: 13, color: AppColors.muted),
-              ),
-              DropdownButton<int>(
-                value: _maxMembers,
-                items: [5, 10, 20, 50]
-                    .map((n) => DropdownMenuItem(value: n, child: Text('$n')))
-                    .toList(),
-                onChanged: (v) => setState(() => _maxMembers = v ?? 10),
-                underline: const SizedBox(),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Text(
-            l10n.color,
-            style: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: AppColors.muted,
-              letterSpacing: 0.5,
-            ),
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: _palette.map((c) {
-              final sel = c == _selectedColor;
-              return GestureDetector(
-                onTap: () => setState(() => _selectedColor = c),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 150),
-                  width: 36,
-                  height: 36,
-                  margin: const EdgeInsets.only(right: 10),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: c,
-                    border: sel
-                        ? Border.all(color: AppColors.fg, width: 3)
-                        : null,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 36,
+                    height: 5,
+                    margin: const EdgeInsets.symmetric(vertical: 10),
+                    decoration: BoxDecoration(
+                      color: AppColors.border,
+                      borderRadius: BorderRadius.circular(3),
+                    ),
                   ),
-                  child: sel
-                      ? const Icon(Icons.check, color: Colors.white, size: 16)
-                      : null,
                 ),
-              );
-            }).toList(),
-          ),
-          const SizedBox(height: 20),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              onPressed: _nameCtrl.text.trim().isNotEmpty ? _submit : null,
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.accent,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
+                Text(
+                  l10n.newGroup,
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.fg,
+                  ),
                 ),
-              ),
-              child: Text(
-                l10n.createGroup,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
+                const SizedBox(height: 16),
+                TextField(
+                  controller: _nameCtrl,
+                  autofocus: false,
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(hintText: l10n.groupNameHint),
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-              ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _pwCtrl,
+                  decoration: InputDecoration(hintText: l10n.passwordOptional),
+                  style: const TextStyle(fontSize: 14),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Text(
+                      l10n.maxMembers,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: AppColors.muted,
+                      ),
+                    ),
+                    DropdownButton<int>(
+                      value: _maxMembers,
+                      items: [5, 10, 20, 50]
+                          .map(
+                            (n) =>
+                                DropdownMenuItem(value: n, child: Text('$n')),
+                          )
+                          .toList(),
+                      onChanged: (v) => setState(() => _maxMembers = v ?? 10),
+                      underline: const SizedBox(),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  l10n.color,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.muted,
+                    letterSpacing: 0.5,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: _palette.map((c) {
+                    final sel = c == _selectedColor;
+                    return GestureDetector(
+                      onTap: () => setState(() => _selectedColor = c),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 150),
+                        width: 36,
+                        height: 36,
+                        margin: const EdgeInsets.only(right: 10),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: c,
+                          border: sel
+                              ? Border.all(color: AppColors.fg, width: 3)
+                              : null,
+                        ),
+                        child: sel
+                            ? const Icon(
+                                Icons.check,
+                                color: Colors.white,
+                                size: 16,
+                              )
+                            : null,
+                      ),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 20),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: _nameCtrl.text.trim().isNotEmpty
+                        ? _submit
+                        : null,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.accent,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    child: Text(
+                      l10n.createGroup,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -1904,98 +1954,111 @@ class _JoinGroupSheetState extends State<_JoinGroupSheet> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final bottom = MediaQuery.of(context).viewInsets.bottom;
-    return Container(
-      padding: EdgeInsets.fromLTRB(20, 0, 20, 24 + bottom),
-      decoration: const BoxDecoration(
-        color: AppColors.bg,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Center(
-            child: Container(
-              width: 36,
-              height: 5,
-              margin: const EdgeInsets.symmetric(vertical: 10),
-              decoration: BoxDecoration(
-                color: AppColors.border,
-                borderRadius: BorderRadius.circular(3),
-              ),
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    return AnimatedPadding(
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOutCubic,
+      padding: EdgeInsets.only(bottom: bottomInset),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+            decoration: const BoxDecoration(
+              color: AppColors.bg,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
             ),
-          ),
-          Text(
-            l10n.joinGroup,
-            style: const TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w700,
-              color: AppColors.fg,
-            ),
-          ),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _codeCtrl,
-            autofocus: false,
-            onChanged: (_) => setState(() => _error = null),
-            decoration: InputDecoration(hintText: l10n.enterJoinCode),
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 1,
-            ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _pwCtrl,
-            onChanged: (_) => setState(() => _error = null),
-            decoration: InputDecoration(hintText: l10n.passwordIfRequired),
-            style: const TextStyle(fontSize: 14),
-            obscureText: true,
-          ),
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Text(
-                _error!,
-                style: const TextStyle(
-                  color: AppColors.accentRed,
-                  fontSize: 13,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 36,
+                    height: 5,
+                    margin: const EdgeInsets.symmetric(vertical: 10),
+                    decoration: BoxDecoration(
+                      color: AppColors.border,
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
                 ),
-              ),
-            ),
-          const SizedBox(height: 20),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              onPressed: _loading ? null : _join,
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.accent,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
+                Text(
+                  l10n.joinGroup,
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.fg,
+                  ),
                 ),
-              ),
-              child: _loading
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        valueColor: AlwaysStoppedAnimation(Colors.white),
-                      ),
-                    )
-                  : Text(
-                      l10n.joinGroup,
+                const SizedBox(height: 16),
+                TextField(
+                  controller: _codeCtrl,
+                  autofocus: false,
+                  onChanged: (_) => setState(() => _error = null),
+                  decoration: InputDecoration(hintText: l10n.enterJoinCode),
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 1,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _pwCtrl,
+                  onChanged: (_) => setState(() => _error = null),
+                  decoration: InputDecoration(
+                    hintText: l10n.passwordIfRequired,
+                  ),
+                  style: const TextStyle(fontSize: 14),
+                  obscureText: true,
+                ),
+                if (_error != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Text(
+                      _error!,
                       style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
+                        color: AppColors.accentRed,
+                        fontSize: 13,
                       ),
                     ),
+                  ),
+                const SizedBox(height: 20),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: _loading ? null : _join,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.accent,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    child: _loading
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              valueColor: AlwaysStoppedAnimation(Colors.white),
+                            ),
+                          )
+                        : Text(
+                            l10n.joinGroup,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                  ),
+                ),
+              ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }

@@ -289,188 +289,205 @@ class _JournalConfirmSheetState extends State<JournalConfirmSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.only(
-        left: 20,
-        right: 20,
-        top: 14,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 20,
-      ),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Center(
-            child: Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: AppColors.border,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    return AnimatedPadding(
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOutCubic,
+      padding: EdgeInsets.only(bottom: bottomInset),
+      child: SafeArea(
+        top: false,
+        child: Container(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.86,
           ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              Icon(Icons.auto_awesome, color: AppColors.accent, size: 20),
-              const SizedBox(width: 8),
-              Text(
-                context.l10n.journalTitle,
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.fg,
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AppColors.border,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
                 ),
-              ),
-              const Spacer(),
-              GestureDetector(
-                onTap: _pickDate,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.accent.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.calendar_today,
-                        size: 14,
-                        color: AppColors.accent,
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Icon(Icons.auto_awesome, color: AppColors.accent, size: 20),
+                    const SizedBox(width: 8),
+                    Text(
+                      context.l10n.journalTitle,
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.fg,
                       ),
-                      const SizedBox(width: 4),
-                      Text(
-                        _dateLabel(_journalDate),
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.accent,
+                    ),
+                    const Spacer(),
+                    GestureDetector(
+                      onTap: _pickDate,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.accent.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.calendar_today,
+                              size: 14,
+                              color: AppColors.accent,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              _dateLabel(_journalDate),
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.accent,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: _contentCtrl,
+                  maxLines: 6,
+                  autofocus: false,
+                  style: TextStyle(
+                    fontSize: 15,
+                    height: 1.6,
+                    color: AppColors.fg,
+                  ),
+                  decoration: InputDecoration(
+                    hintText: context.l10n.writeSomething,
+                    hintStyle: TextStyle(color: AppColors.muted),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide(color: AppColors.border),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide(color: AppColors.border),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide(
+                        color: AppColors.accent,
+                        width: 1.5,
+                      ),
+                    ),
+                    contentPadding: const EdgeInsets.all(14),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    _JournalActionChip(
+                      icon: Icons.photo_camera_outlined,
+                      label: '拍照',
+                      onTap: () => _addImage(ImageSource.camera),
+                    ),
+                    _JournalActionChip(
+                      icon: Icons.photo_library_outlined,
+                      label: '选择照片',
+                      onTap: () => _addImage(ImageSource.gallery),
+                    ),
+                    _JournalActionChip(
+                      icon: _recordingAudio
+                          ? Icons.stop_circle_outlined
+                          : Icons.mic_none_rounded,
+                      label: _recordingAudio ? '停止录音' : '添加录音',
+                      active: _recordingAudio,
+                      onTap: _toggleAudioRecording,
+                    ),
+                    _JournalActionChip(
+                      icon: Icons.mood_outlined,
+                      label: _mood == null
+                          ? context.l10n.addMood
+                          : moodLabelFor(context.l10n, _mood!),
+                      active: _mood != null,
+                      onTap: _pickMood,
+                    ),
+                  ],
+                ),
+                if (_mood != null || _attachments.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      if (_mood != null)
+                        _JournalMetaChip(
+                          icon: Icons.mood_rounded,
+                          label: moodLabelFor(context.l10n, _mood!),
+                          onDeleted: () => setState(() => _mood = null),
+                        ),
+                      ..._attachments.map(
+                        (attachment) => _JournalMetaChip(
+                          icon: attachment.isAudio
+                              ? Icons.graphic_eq_rounded
+                              : Icons.image_outlined,
+                          label: attachment.isAudio
+                              ? _audioPreviewLabel(attachment)
+                              : attachment.label.isEmpty
+                              ? context.l10n.photoLabel
+                              : attachment.label,
+                          onDeleted: () =>
+                              setState(() => _attachments.remove(attachment)),
                         ),
                       ),
                     ],
                   ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _contentCtrl,
-            maxLines: 6,
-            autofocus: false,
-            style: TextStyle(fontSize: 15, height: 1.6, color: AppColors.fg),
-            decoration: InputDecoration(
-              hintText: context.l10n.writeSomething,
-              hintStyle: TextStyle(color: AppColors.muted),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: AppColors.border),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: AppColors.border),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: AppColors.accent, width: 1.5),
-              ),
-              contentPadding: const EdgeInsets.all(14),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              _JournalActionChip(
-                icon: Icons.photo_camera_outlined,
-                label: '拍照',
-                onTap: () => _addImage(ImageSource.camera),
-              ),
-              _JournalActionChip(
-                icon: Icons.photo_library_outlined,
-                label: '选择照片',
-                onTap: () => _addImage(ImageSource.gallery),
-              ),
-              _JournalActionChip(
-                icon: _recordingAudio
-                    ? Icons.stop_circle_outlined
-                    : Icons.mic_none_rounded,
-                label: _recordingAudio ? '停止录音' : '添加录音',
-                active: _recordingAudio,
-                onTap: _toggleAudioRecording,
-              ),
-              _JournalActionChip(
-                icon: Icons.mood_outlined,
-                label: _mood == null
-                    ? context.l10n.addMood
-                    : moodLabelFor(context.l10n, _mood!),
-                active: _mood != null,
-                onTap: _pickMood,
-              ),
-            ],
-          ),
-          if (_mood != null || _attachments.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                if (_mood != null)
-                  _JournalMetaChip(
-                    icon: Icons.mood_rounded,
-                    label: moodLabelFor(context.l10n, _mood!),
-                    onDeleted: () => setState(() => _mood = null),
-                  ),
-                ..._attachments.map(
-                  (attachment) => _JournalMetaChip(
-                    icon: attachment.isAudio
-                        ? Icons.graphic_eq_rounded
-                        : Icons.image_outlined,
-                    label: attachment.isAudio
-                        ? _audioPreviewLabel(attachment)
-                        : attachment.label.isEmpty
-                        ? context.l10n.photoLabel
-                        : attachment.label,
-                    onDeleted: () =>
-                        setState(() => _attachments.remove(attachment)),
+                ],
+                const SizedBox(height: 18),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: () => _save(),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.accent,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    child: Text(
+                      context.l10n.journalSaveButton,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
                   ),
                 ),
               ],
             ),
-          ],
-          const SizedBox(height: 18),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              onPressed: () => _save(),
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.accent,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-              ),
-              child: Text(
-                context.l10n.journalSaveButton,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white,
-                ),
-              ),
-            ),
           ),
-        ],
+        ),
       ),
     );
   }

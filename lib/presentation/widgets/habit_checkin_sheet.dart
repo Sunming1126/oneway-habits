@@ -108,260 +108,277 @@ class _HabitCheckInSheetState extends State<HabitCheckInSheet> {
     final bottom = MediaQuery.of(context).viewInsets.bottom;
     final isEdit = widget.existing != null;
 
-    return SheetSurface(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + bottom),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Handle
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                margin: const EdgeInsets.only(top: 12, bottom: 16),
-                decoration: BoxDecoration(
-                  color: AppColors.muted.withValues(alpha: 0.3),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-
-            // Header
-            Row(
+    return AnimatedPadding(
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOutCubic,
+      padding: EdgeInsets.only(bottom: bottom),
+      child: SheetSurface(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          child: SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Center(
-                    child: Text(
-                      habit.emoji,
-                      style: const TextStyle(fontSize: 24),
+                // Handle
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    margin: const EdgeInsets.only(top: 12, bottom: 16),
+                    decoration: BoxDecoration(
+                      color: AppColors.muted.withValues(alpha: 0.3),
+                      borderRadius: BorderRadius.circular(2),
                     ),
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        habit.title,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.fg,
+
+                // Header
+                Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: color.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Center(
+                        child: Text(
+                          habit.emoji,
+                          style: const TextStyle(fontSize: 24),
                         ),
                       ),
-                      Text(
-                        _formatDate(widget.date),
-                        style: TextStyle(fontSize: 12, color: AppColors.muted),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            habit.title,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.fg,
+                            ),
+                          ),
+                          Text(
+                            _formatDate(widget.date),
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: AppColors.muted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (isEdit)
+                      GestureDetector(
+                        onTap: () => Navigator.of(context).pop(null),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.accentRed.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            '撤销打卡',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.accentRed,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 24),
+
+                if (habit.type == HabitType.boolean) ...[
+                  // Completion toggle
+                  _SectionLabel('完成状态'),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      _StatusChip(
+                        label: '✅ 已完成',
+                        isActive: _isCompleted,
+                        color: AppColors.accentGreen,
+                        onTap: () => setState(() => _isCompleted = true),
+                      ),
+                      const SizedBox(width: 12),
+                      _StatusChip(
+                        label: '❌ 未完成',
+                        isActive: !_isCompleted,
+                        color: AppColors.accentRed,
+                        onTap: () => setState(() => _isCompleted = false),
                       ),
                     ],
                   ),
-                ),
-                if (isEdit)
-                  GestureDetector(
-                    onTap: () => Navigator.of(context).pop(null),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.accentRed.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        '撤销打卡',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.accentRed,
-                        ),
-                      ),
-                    ),
+                ] else ...[
+                  // Quantity input
+                  _SectionLabel(
+                    '数量${habit.unit != null ? '（${habit.unit}）' : ''}',
                   ),
-              ],
-            ),
-            const SizedBox(height: 24),
-
-            if (habit.type == HabitType.boolean) ...[
-              // Completion toggle
-              _SectionLabel('完成状态'),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  _StatusChip(
-                    label: '✅ 已完成',
-                    isActive: _isCompleted,
-                    color: AppColors.accentGreen,
-                    onTap: () => setState(() => _isCompleted = true),
-                  ),
-                  const SizedBox(width: 12),
-                  _StatusChip(
-                    label: '❌ 未完成',
-                    isActive: !_isCompleted,
-                    color: AppColors.accentRed,
-                    onTap: () => setState(() => _isCompleted = false),
-                  ),
-                ],
-              ),
-            ] else ...[
-              // Quantity input
-              _SectionLabel('数量${habit.unit != null ? '（${habit.unit}）' : ''}'),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  GestureDetector(
-                    onTap: () {
-                      final v = double.tryParse(_quantityCtrl.text) ?? 0;
-                      if (v > 0) {
-                        _quantityCtrl.text = (v - 1).toStringAsFixed(
-                          v - 1 % 1 == 0 ? 0 : 1,
-                        );
-                      }
-                    },
-                    child: Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: color.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: color.withValues(alpha: 0.3)),
-                      ),
-                      child: Icon(Icons.remove, color: color),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: color.withValues(alpha: 0.4),
-                          width: 1.5,
-                        ),
-                      ),
-                      child: TextField(
-                        controller: _quantityCtrl,
-                        textAlign: TextAlign.center,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        style: TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.w700,
-                          color: color,
-                        ),
-                        decoration: InputDecoration(
-                          hintText: '0',
-                          hintStyle: TextStyle(
-                            color: color.withValues(alpha: 0.3),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      GestureDetector(
+                        onTap: () {
+                          final v = double.tryParse(_quantityCtrl.text) ?? 0;
+                          if (v > 0) {
+                            _quantityCtrl.text = (v - 1).toStringAsFixed(
+                              v - 1 % 1 == 0 ? 0 : 1,
+                            );
+                          }
+                        },
+                        child: Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: color.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: color.withValues(alpha: 0.3),
+                            ),
                           ),
-                          border: InputBorder.none,
-                          contentPadding: const EdgeInsets.symmetric(
-                            vertical: 10,
+                          child: Icon(Icons.remove, color: color),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: AppColors.surface,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: color.withValues(alpha: 0.4),
+                              width: 1.5,
+                            ),
+                          ),
+                          child: TextField(
+                            controller: _quantityCtrl,
+                            textAlign: TextAlign.center,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            style: TextStyle(
+                              fontSize: 24,
+                              fontWeight: FontWeight.w700,
+                              color: color,
+                            ),
+                            decoration: InputDecoration(
+                              hintText: '0',
+                              hintStyle: TextStyle(
+                                color: color.withValues(alpha: 0.3),
+                              ),
+                              border: InputBorder.none,
+                              contentPadding: const EdgeInsets.symmetric(
+                                vertical: 10,
+                              ),
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  GestureDetector(
-                    onTap: () {
-                      final v = double.tryParse(_quantityCtrl.text) ?? 0;
-                      _quantityCtrl.text = (v + 1).toInt().toString();
-                    },
-                    child: Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: color.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: color.withValues(alpha: 0.3)),
+                      const SizedBox(width: 12),
+                      GestureDetector(
+                        onTap: () {
+                          final v = double.tryParse(_quantityCtrl.text) ?? 0;
+                          _quantityCtrl.text = (v + 1).toInt().toString();
+                        },
+                        child: Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: color.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: color.withValues(alpha: 0.3),
+                            ),
+                          ),
+                          child: Icon(Icons.add, color: color),
+                        ),
                       ),
-                      child: Icon(Icons.add, color: color),
-                    ),
+                    ],
                   ),
-                ],
-              ),
-              if (habit.targetQty != null) ...[
-                const SizedBox(height: 8),
-                Text(
-                  '目标：${habit.targetQty!.toStringAsFixed(habit.targetQty! % 1 == 0 ? 0 : 1)} ${habit.unit ?? ''}',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12, color: AppColors.muted),
-                ),
-              ],
-            ],
-
-            const SizedBox(height: 18),
-
-            // Note
-            _SectionLabel('备注（可选）'),
-            const SizedBox(height: 8),
-            Container(
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.border),
-              ),
-              child: TextField(
-                controller: _noteCtrl,
-                maxLines: 2,
-                style: const TextStyle(fontSize: 14, color: AppColors.fg),
-                decoration: InputDecoration(
-                  hintText: '今天有什么感受？',
-                  hintStyle: TextStyle(
-                    color: AppColors.muted.withValues(alpha: 0.5),
-                  ),
-                  contentPadding: const EdgeInsets.all(12),
-                  border: InputBorder.none,
-                ),
-              ),
-            ),
-            const SizedBox(height: 24),
-
-            // Save button
-            GestureDetector(
-              onTap: () {
-                HapticFeedback.mediumImpact();
-                _save();
-              },
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [color, color.withValues(alpha: 0.75)],
-                  ),
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: [
-                    BoxShadow(
-                      color: color.withValues(alpha: 0.4),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
+                  if (habit.targetQty != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      '目标：${habit.targetQty!.toStringAsFixed(habit.targetQty! % 1 == 0 ? 0 : 1)} ${habit.unit ?? ''}',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 12, color: AppColors.muted),
                     ),
                   ],
-                ),
-                child: Text(
-                  isEdit ? '更新打卡' : '完成打卡 🎉',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
+                ],
+
+                const SizedBox(height: 18),
+
+                // Note
+                _SectionLabel('备注（可选）'),
+                const SizedBox(height: 8),
+                Container(
+                  decoration: BoxDecoration(
+                    color: AppColors.surface,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: TextField(
+                    controller: _noteCtrl,
+                    maxLines: 2,
+                    style: const TextStyle(fontSize: 14, color: AppColors.fg),
+                    decoration: InputDecoration(
+                      hintText: '今天有什么感受？',
+                      hintStyle: TextStyle(
+                        color: AppColors.muted.withValues(alpha: 0.5),
+                      ),
+                      contentPadding: const EdgeInsets.all(12),
+                      border: InputBorder.none,
+                    ),
                   ),
                 ),
-              ),
+                const SizedBox(height: 24),
+
+                // Save button
+                GestureDetector(
+                  onTap: () {
+                    HapticFeedback.mediumImpact();
+                    _save();
+                  },
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [color, color.withValues(alpha: 0.75)],
+                      ),
+                      borderRadius: BorderRadius.circular(16),
+                      boxShadow: [
+                        BoxShadow(
+                          color: color.withValues(alpha: 0.4),
+                          blurRadius: 12,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: Text(
+                      isEdit ? '更新打卡' : '完成打卡 🎉',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

@@ -245,272 +245,285 @@ class _AddTaskSheetState extends State<AddTaskSheet>
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final bottom = MediaQuery.of(context).viewInsets.bottom;
-    return SheetSurface(
-      padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + bottom),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Handle
-          Center(
-            child: Container(
-              width: 36,
-              height: 5,
-              margin: const EdgeInsets.symmetric(vertical: 10),
-              decoration: BoxDecoration(
-                color: AppColors.border,
-                borderRadius: BorderRadius.circular(3),
-              ),
-            ),
-          ),
-          // Title input row with voice button
-          Row(
+    return AnimatedPadding(
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOutCubic,
+      padding: EdgeInsets.only(bottom: bottom),
+      child: SheetSurface(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        child: SingleChildScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: TextField(
-                  controller: _ctrl,
-                  autofocus: false,
-                  onChanged: (_) => setState(() {}),
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.fg,
-                  ),
-                  decoration: InputDecoration(
-                    hintText: _isProcessing
-                        ? l10n.recognizing
-                        : _isListening
-                        ? l10n.listening
-                        : l10n.whatToDo,
-                    hintStyle: TextStyle(
-                      color: _isListening || _isProcessing
-                          ? AppColors.accent
-                          : const Color(0xFFBBB5C8),
-                      fontWeight: FontWeight.w400,
-                      fontSize: 18,
-                    ),
-                    border: InputBorder.none,
-                    enabledBorder: InputBorder.none,
-                    focusedBorder: InputBorder.none,
-                    filled: false,
-                    contentPadding: EdgeInsets.zero,
+              // Handle
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 5,
+                  margin: const EdgeInsets.symmetric(vertical: 10),
+                  decoration: BoxDecoration(
+                    color: AppColors.border,
+                    borderRadius: BorderRadius.circular(3),
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
-              // Voice button — 点击开始/停止录音，接入 DefaultSttService (DashScope ASR)
-              GestureDetector(
-                onTap: () {
-                  if (_isListening) {
-                    _stopVoice();
-                  } else if (!_isProcessing) {
-                    _startVoice();
-                  }
-                },
-                child: AnimatedBuilder(
-                  animation: _pulseCtrl,
-                  builder: (_, __) => Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: _isListening
-                          ? Colors.red
-                          : _isProcessing
-                          ? AppColors.accent.withValues(alpha: 0.15)
-                          : const Color(0xFFECE8F5),
-                      boxShadow: _isListening
-                          ? [
-                              BoxShadow(
-                                color: Colors.red.withValues(
-                                  alpha: 0.2 + _pulseCtrl.value * 0.35,
+              // Title input row with voice button
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _ctrl,
+                      autofocus: false,
+                      onChanged: (_) => setState(() {}),
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.fg,
+                      ),
+                      decoration: InputDecoration(
+                        hintText: _isProcessing
+                            ? l10n.recognizing
+                            : _isListening
+                            ? l10n.listening
+                            : l10n.whatToDo,
+                        hintStyle: TextStyle(
+                          color: _isListening || _isProcessing
+                              ? AppColors.accent
+                              : const Color(0xFFBBB5C8),
+                          fontWeight: FontWeight.w400,
+                          fontSize: 18,
+                        ),
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        filled: false,
+                        contentPadding: EdgeInsets.zero,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  // Voice button — 点击开始/停止录音，接入 DefaultSttService (DashScope ASR)
+                  GestureDetector(
+                    onTap: () {
+                      if (_isListening) {
+                        _stopVoice();
+                      } else if (!_isProcessing) {
+                        _startVoice();
+                      }
+                    },
+                    child: AnimatedBuilder(
+                      animation: _pulseCtrl,
+                      builder: (_, __) => Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: _isListening
+                              ? Colors.red
+                              : _isProcessing
+                              ? AppColors.accent.withValues(alpha: 0.15)
+                              : const Color(0xFFECE8F5),
+                          boxShadow: _isListening
+                              ? [
+                                  BoxShadow(
+                                    color: Colors.red.withValues(
+                                      alpha: 0.2 + _pulseCtrl.value * 0.35,
+                                    ),
+                                    blurRadius: 10 + _pulseCtrl.value * 16,
+                                    spreadRadius: _pulseCtrl.value * 6,
+                                  ),
+                                ]
+                              : [],
+                        ),
+                        child: _isProcessing
+                            ? SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: Padding(
+                                  padding: const EdgeInsets.all(10),
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: AppColors.accent,
+                                  ),
                                 ),
-                                blurRadius: 10 + _pulseCtrl.value * 16,
-                                spreadRadius: _pulseCtrl.value * 6,
+                              )
+                            : Icon(
+                                _isListening
+                                    ? Icons.mic_rounded
+                                    : Icons.mic_none_rounded,
+                                color: _isListening
+                                    ? Colors.white
+                                    : AppColors.muted,
+                                size: 20,
                               ),
-                            ]
-                          : [],
+                      ),
                     ),
-                    child: _isProcessing
-                        ? SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: Padding(
-                              padding: const EdgeInsets.all(10),
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: AppColors.accent,
-                              ),
-                            ),
-                          )
-                        : Icon(
-                            _isListening
-                                ? Icons.mic_rounded
-                                : Icons.mic_none_rounded,
-                            color: _isListening
-                                ? Colors.white
-                                : AppColors.muted,
-                            size: 20,
-                          ),
                   ),
-                ),
+                ],
               ),
-            ],
-          ),
-          const Divider(height: 20, color: AppColors.border),
-          // Date/time row
-          Container(
-            margin: const EdgeInsets.only(bottom: 14),
-            decoration: BoxDecoration(
-              color: const Color(0xFFECE8F5),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: _pickDate,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
+              const Divider(height: 20, color: AppColors.border),
+              // Date/time row
+              Container(
+                margin: const EdgeInsets.only(bottom: 14),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFECE8F5),
+                  borderRadius: BorderRadius.circular(12),
                 ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.schedule_rounded,
-                      size: 20,
-                      color: _dueDate != null
-                          ? AppColors.accent
-                          : AppColors.muted,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: _pickDate,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        _dueDate != null
-                            ? TaskFormat.dateTimePickerLabel(l10n, _dueDate!)
-                            : l10n.addDateTime,
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w500,
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.schedule_rounded,
+                          size: 20,
                           color: _dueDate != null
-                              ? AppColors.fg
+                              ? AppColors.accent
                               : AppColors.muted,
                         ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            _dueDate != null
+                                ? TaskFormat.dateTimePickerLabel(
+                                    l10n,
+                                    _dueDate!,
+                                  )
+                                : l10n.addDateTime,
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w500,
+                              color: _dueDate != null
+                                  ? AppColors.fg
+                                  : AppColors.muted,
+                            ),
+                          ),
+                        ),
+                        if (_dueDate != null)
+                          GestureDetector(
+                            onTap: () => setState(() => _dueDate = null),
+                            child: const Icon(
+                              Icons.close,
+                              size: 18,
+                              color: AppColors.muted,
+                            ),
+                          )
+                        else
+                          const Icon(
+                            Icons.chevron_right,
+                            size: 18,
+                            color: AppColors.muted,
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              // Group selector
+              Text(
+                l10n.groupSection,
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.muted,
+                  letterSpacing: 0.5,
+                ),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                height: 36,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  children: [
+                    _GroupChip(
+                      label: l10n.personal,
+                      color: AppColors.accent,
+                      isSelected: _selectedGroupId == null,
+                      onTap: () => setState(() => _selectedGroupId = null),
+                    ),
+                    ...widget.groups.map(
+                      (g) => _GroupChip(
+                        label: g.name,
+                        color: g.color,
+                        isSelected: _selectedGroupId == g.id,
+                        onTap: () => setState(() => _selectedGroupId = g.id),
                       ),
                     ),
-                    if (_dueDate != null)
-                      GestureDetector(
-                        onTap: () => setState(() => _dueDate = null),
-                        child: const Icon(
-                          Icons.close,
-                          size: 18,
-                          color: AppColors.muted,
-                        ),
-                      )
-                    else
-                      const Icon(
-                        Icons.chevron_right,
-                        size: 18,
-                        color: AppColors.muted,
-                      ),
                   ],
                 ),
               ),
-            ),
-          ),
-          // Group selector
-          Text(
-            l10n.groupSection,
-            style: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: AppColors.muted,
-              letterSpacing: 0.5,
-            ),
-          ),
-          const SizedBox(height: 8),
-          SizedBox(
-            height: 36,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              children: [
-                _GroupChip(
-                  label: l10n.personal,
-                  color: AppColors.accent,
-                  isSelected: _selectedGroupId == null,
-                  onTap: () => setState(() => _selectedGroupId = null),
+              const SizedBox(height: 14),
+              // Priority
+              Text(
+                l10n.prioritySection,
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.muted,
+                  letterSpacing: 0.5,
                 ),
-                ...widget.groups.map(
-                  (g) => _GroupChip(
-                    label: g.name,
-                    color: g.color,
-                    isSelected: _selectedGroupId == g.id,
-                    onTap: () => setState(() => _selectedGroupId = g.id),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  _PriorityChip(
+                    label:
+                        '🔴  ${TaskFormat.priorityName(l10n, TaskPriority.high)}',
+                    color: AppColors.accentRed,
+                    isSelected: _priority == TaskPriority.high,
+                    onTap: () => setState(() => _priority = TaskPriority.high),
+                  ),
+                  const SizedBox(width: 8),
+                  _PriorityChip(
+                    label:
+                        '🟡  ${TaskFormat.priorityName(l10n, TaskPriority.medium)}',
+                    color: AppColors.accentOrange,
+                    isSelected: _priority == TaskPriority.medium,
+                    onTap: () =>
+                        setState(() => _priority = TaskPriority.medium),
+                  ),
+                  const SizedBox(width: 8),
+                  _PriorityChip(
+                    label:
+                        '🟢  ${TaskFormat.priorityName(l10n, TaskPriority.low)}',
+                    color: AppColors.accentGreen,
+                    isSelected: _priority == TaskPriority.low,
+                    onTap: () => setState(() => _priority = TaskPriority.low),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+              // Submit
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: _ctrl.text.trim().isNotEmpty ? _submit : null,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.accent,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: Text(
+                    l10n.addReminder,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-          // Priority
-          Text(
-            l10n.prioritySection,
-            style: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: AppColors.muted,
-              letterSpacing: 0.5,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              _PriorityChip(
-                label:
-                    '🔴  ${TaskFormat.priorityName(l10n, TaskPriority.high)}',
-                color: AppColors.accentRed,
-                isSelected: _priority == TaskPriority.high,
-                onTap: () => setState(() => _priority = TaskPriority.high),
-              ),
-              const SizedBox(width: 8),
-              _PriorityChip(
-                label:
-                    '🟡  ${TaskFormat.priorityName(l10n, TaskPriority.medium)}',
-                color: AppColors.accentOrange,
-                isSelected: _priority == TaskPriority.medium,
-                onTap: () => setState(() => _priority = TaskPriority.medium),
-              ),
-              const SizedBox(width: 8),
-              _PriorityChip(
-                label: '🟢  ${TaskFormat.priorityName(l10n, TaskPriority.low)}',
-                color: AppColors.accentGreen,
-                isSelected: _priority == TaskPriority.low,
-                onTap: () => setState(() => _priority = TaskPriority.low),
               ),
             ],
           ),
-          const SizedBox(height: 20),
-          // Submit
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              onPressed: _ctrl.text.trim().isNotEmpty ? _submit : null,
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.accent,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-              ),
-              child: Text(
-                l10n.addReminder,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

@@ -18,6 +18,7 @@ import 'data/services/lock_screen_live_activity_service.dart';
 import 'presentation/screens/main_shell.dart';
 import 'presentation/screens/auth/welcome_screen.dart';
 import 'presentation/screens/auth/onboarding_welcome_screen.dart';
+import 'presentation/widgets/keyboard_dismiss_scope.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -96,6 +97,8 @@ class _ChatBillAppState extends State<ChatBillApp> {
           title: 'OneSay: Voice Memo',
           debugShowCheckedModeBanner: false,
           theme: AppTheme.light,
+          builder: (context, child) =>
+              KeyboardDismissScope(child: child ?? const SizedBox.shrink()),
           locale: LocaleService.instance.locale,
           supportedLocales: AppLocalizations.supportedLocales,
           localizationsDelegates: const [

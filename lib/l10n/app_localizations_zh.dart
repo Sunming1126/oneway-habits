@@ -302,7 +302,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get welcomeBack => '欢迎回来';
 
   @override
-  String get joinSubtitle => '使用邮箱加入 ScreenRemind';
+  String get joinSubtitle => '使用邮箱加入 OneSay';
 
   @override
   String get signInSubtitle => '使用邮箱登录';
@@ -333,6 +333,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get resetPassword => '重置密码';
+
+  @override
+  String get resetPasswordSubtitle => '通过邮箱验证码设置新密码';
 
   @override
   String get newPassword => '新密码';

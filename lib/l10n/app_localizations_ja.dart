@@ -303,7 +303,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get welcomeBack => 'おかえりなさい';
 
   @override
-  String get joinSubtitle => 'メールアドレスで ScreenRemind に登録';
+  String get joinSubtitle => 'メールアドレスで OneSay に登録';
 
   @override
   String get signInSubtitle => 'メールアドレスでログイン';
@@ -334,6 +334,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get resetPassword => 'パスワードをリセット';
+
+  @override
+  String get resetPasswordSubtitle => 'メール認証コードで新しいパスワードを設定';
 
   @override
   String get newPassword => '新しいパスワード';

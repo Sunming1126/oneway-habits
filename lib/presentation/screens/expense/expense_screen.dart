@@ -75,14 +75,23 @@ class _ExpenseScreenState extends State<ExpenseScreen>
   Future<void> _loadExpenses() async {
     if (_isLoading) return;
     _isLoading = true;
+    final hadExpensesBeforeLoad = _expenses.isNotEmpty;
+    final isFirstLoad = _loading;
     try {
       // 1. Load local data first (instant, offline-safe)
       final localExpenses = await _db.getExpenses();
       if (!mounted) return;
 
-      // Show local data immediately
+      // Show local data immediately, but do not flash an empty local snapshot
+      // over already-visible cloud data while a background refresh is running.
       final mergedFromLocal = _buildMergedList(localExpenses, []);
-      _updateExpensesState(mergedFromLocal, isFirstLoad: _loading);
+      final shouldApplyLocalSnapshot =
+          isFirstLoad || mergedFromLocal.isNotEmpty || !hadExpensesBeforeLoad;
+      if (shouldApplyLocalSnapshot) {
+        _updateExpensesState(mergedFromLocal, isFirstLoad: isFirstLoad);
+      } else if (_loading) {
+        setState(() => _loading = false);
+      }
 
       // 2. Fetch server data in background
       try {
@@ -93,7 +102,10 @@ class _ExpenseScreenState extends State<ExpenseScreen>
               onTimeout: () => <Map<String, dynamic>>[],
             );
         if (!mounted) return;
-        final mergedFinal = _buildMergedList(localExpenses, serverExpenses);
+        final baseLocal = localExpenses.isEmpty && hadExpensesBeforeLoad
+            ? _expenses
+            : localExpenses;
+        final mergedFinal = _buildMergedList(baseLocal, serverExpenses);
         _updateExpensesState(mergedFinal, isFirstLoad: false);
       } catch (_) {
         // Network failure: local data already shown above
@@ -1773,269 +1785,279 @@ class _AddExpenseSheetState extends State<_AddExpenseSheet> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return Container(
-      padding: EdgeInsets.only(
-        left: 20,
-        right: 20,
-        top: 14,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 20,
-      ),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppColors.border,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-            Text(
-              l10n.expenseAddRecord,
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: AppColors.fg,
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            Row(
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    return AnimatedPadding(
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOutCubic,
+      padding: EdgeInsets.only(bottom: bottomInset),
+      child: SafeArea(
+        top: false,
+        child: Container(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.86,
+          ),
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: GestureDetector(
-                    onTap: () => setState(() {
-                      _isExpense = true;
-                    }),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      decoration: BoxDecoration(
-                        color: _isExpense
-                            ? AppColors.accentOrange.withValues(alpha: 0.12)
-                            : AppColors.surface,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: _isExpense
-                              ? AppColors.accentOrange
-                              : AppColors.border,
-                        ),
-                      ),
-                      child: Center(
-                        child: Text(
-                          l10n.expenseTypeExpense,
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AppColors.border,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  l10n.expenseAddRecord,
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.fg,
+                  ),
+                ),
+                const SizedBox(height: 16),
+
+                Row(
+                  children: [
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => setState(() {
+                          _isExpense = true;
+                        }),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          decoration: BoxDecoration(
                             color: _isExpense
-                                ? AppColors.accentOrange
-                                : AppColors.muted,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: GestureDetector(
-                    onTap: () => setState(() {
-                      _isExpense = false;
-                    }),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      decoration: BoxDecoration(
-                        color: !_isExpense
-                            ? AppColors.accentGreen.withValues(alpha: 0.12)
-                            : AppColors.surface,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: !_isExpense
-                              ? AppColors.accentGreen
-                              : AppColors.border,
-                        ),
-                      ),
-                      child: Center(
-                        child: Text(
-                          l10n.expenseTypeIncome,
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: !_isExpense
-                                ? AppColors.accentGreen
-                                : AppColors.muted,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-
-            TextField(
-              controller: _amountCtrl,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              style: const TextStyle(
-                fontSize: 28,
-                fontWeight: FontWeight.w800,
-                color: AppColors.fg,
-              ),
-              decoration: InputDecoration(
-                prefixText: null,
-                prefixStyle: TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.w800,
-                  color: _isExpense
-                      ? AppColors.accentOrange
-                      : AppColors.accentGreen,
-                ),
-                hintText: '0.00',
-                labelText: l10n.expenseAmount,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 14,
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-
-            TextField(
-              controller: _descCtrl,
-              decoration: InputDecoration(
-                labelText: l10n.expenseDescription,
-                hintText: l10n.expenseDescriptionHint,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-
-            _DateField(
-              label: l10n.expenseDate,
-              value: DateFormat.yMMMd(l10n.localeName).format(_date),
-              onTap: _pickDate,
-            ),
-            const SizedBox(height: 14),
-
-            Text(
-              l10n.expenseCategory,
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: AppColors.fg,
-              ),
-            ),
-            const SizedBox(height: 8),
-
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                ...ExpenseCategory.defaultCategories.map((cat) {
-                  final isSelected = _category == cat.id;
-                  return GestureDetector(
-                    onTap: () => setState(() => _category = cat.id),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 7,
-                      ),
-                      decoration: BoxDecoration(
-                        color: isSelected
-                            ? cat.color.withValues(alpha: 0.15)
-                            : AppColors.surface,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: isSelected ? cat.color : AppColors.border,
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            cat.iconData,
-                            size: 14,
-                            color: isSelected ? cat.color : AppColors.muted,
-                          ),
-                          const SizedBox(width: 5),
-                          Text(
-                            _expenseCategoryName(l10n, cat.id),
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
-                              color: isSelected ? cat.color : AppColors.muted,
+                                ? AppColors.accentOrange.withValues(alpha: 0.12)
+                                : AppColors.surface,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: _isExpense
+                                  ? AppColors.accentOrange
+                                  : AppColors.border,
                             ),
                           ),
-                        ],
+                          child: Center(
+                            child: Text(
+                              l10n.expenseTypeExpense,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: _isExpense
+                                    ? AppColors.accentOrange
+                                    : AppColors.muted,
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
                     ),
-                  );
-                }),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => setState(() {
+                          _isExpense = false;
+                        }),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          decoration: BoxDecoration(
+                            color: !_isExpense
+                                ? AppColors.accentGreen.withValues(alpha: 0.12)
+                                : AppColors.surface,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: !_isExpense
+                                  ? AppColors.accentGreen
+                                  : AppColors.border,
+                            ),
+                          ),
+                          child: Center(
+                            child: Text(
+                              l10n.expenseTypeIncome,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: !_isExpense
+                                    ? AppColors.accentGreen
+                                    : AppColors.muted,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+
+                TextField(
+                  controller: _amountCtrl,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  style: const TextStyle(
+                    fontSize: 28,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.fg,
+                  ),
+                  decoration: InputDecoration(
+                    prefixText: null,
+                    prefixStyle: TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w800,
+                      color: _isExpense
+                          ? AppColors.accentOrange
+                          : AppColors.accentGreen,
+                    ),
+                    hintText: '0.00',
+                    labelText: l10n.expenseAmount,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 14,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+
+                TextField(
+                  controller: _descCtrl,
+                  decoration: InputDecoration(
+                    labelText: l10n.expenseDescription,
+                    hintText: l10n.expenseDescriptionHint,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+
+                _DateField(
+                  label: l10n.expenseDate,
+                  value: DateFormat.yMMMd(l10n.localeName).format(_date),
+                  onTap: _pickDate,
+                ),
+                const SizedBox(height: 14),
+
+                Text(
+                  l10n.expenseCategory,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.fg,
+                  ),
+                ),
+                const SizedBox(height: 8),
+
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    ...ExpenseCategory.defaultCategories.map((cat) {
+                      final isSelected = _category == cat.id;
+                      return GestureDetector(
+                        onTap: () => setState(() => _category = cat.id),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 7,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? cat.color.withValues(alpha: 0.15)
+                                : AppColors.surface,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: isSelected ? cat.color : AppColors.border,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                cat.iconData,
+                                size: 14,
+                                color: isSelected ? cat.color : AppColors.muted,
+                              ),
+                              const SizedBox(width: 5),
+                              Text(
+                                _expenseCategoryName(l10n, cat.id),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                  color: isSelected
+                                      ? cat.color
+                                      : AppColors.muted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }),
+                  ],
+                ),
+                const SizedBox(height: 18),
+
+                TextField(
+                  controller: _notesCtrl,
+                  maxLines: 2,
+                  decoration: InputDecoration(
+                    labelText: l10n.expenseNotes,
+                    hintText: l10n.expenseNotesHint,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 18),
+
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: _submit,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: _isExpense
+                          ? AppColors.accentOrange
+                          : AppColors.accentGreen,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    child: Text(
+                      l10n.expenseSaveRecord,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
               ],
             ),
-            const SizedBox(height: 18),
-
-            TextField(
-              controller: _notesCtrl,
-              maxLines: 2,
-              decoration: InputDecoration(
-                labelText: l10n.expenseNotes,
-                hintText: l10n.expenseNotesHint,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
-                ),
-              ),
-            ),
-            const SizedBox(height: 18),
-
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: _submit,
-                style: FilledButton.styleFrom(
-                  backgroundColor: _isExpense
-                      ? AppColors.accentOrange
-                      : AppColors.accentGreen,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                child: Text(
-                  l10n.expenseSaveRecord,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -2176,269 +2198,279 @@ class _EditExpenseSheetState extends State<_EditExpenseSheet> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return Container(
-      padding: EdgeInsets.only(
-        left: 20,
-        right: 20,
-        top: 14,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 20,
-      ),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppColors.border,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-            Text(
-              l10n.expenseEditRecord,
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: AppColors.fg,
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            Row(
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    return AnimatedPadding(
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOutCubic,
+      padding: EdgeInsets.only(bottom: bottomInset),
+      child: SafeArea(
+        top: false,
+        child: Container(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.86,
+          ),
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: GestureDetector(
-                    onTap: () => setState(() {
-                      _isExpense = true;
-                    }),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      decoration: BoxDecoration(
-                        color: _isExpense
-                            ? AppColors.accentOrange.withValues(alpha: 0.12)
-                            : AppColors.surface,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: _isExpense
-                              ? AppColors.accentOrange
-                              : AppColors.border,
-                        ),
-                      ),
-                      child: Center(
-                        child: Text(
-                          l10n.expenseTypeExpense,
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AppColors.border,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  l10n.expenseEditRecord,
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.fg,
+                  ),
+                ),
+                const SizedBox(height: 16),
+
+                Row(
+                  children: [
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => setState(() {
+                          _isExpense = true;
+                        }),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          decoration: BoxDecoration(
                             color: _isExpense
-                                ? AppColors.accentOrange
-                                : AppColors.muted,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: GestureDetector(
-                    onTap: () => setState(() {
-                      _isExpense = false;
-                    }),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      decoration: BoxDecoration(
-                        color: !_isExpense
-                            ? AppColors.accentGreen.withValues(alpha: 0.12)
-                            : AppColors.surface,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: !_isExpense
-                              ? AppColors.accentGreen
-                              : AppColors.border,
-                        ),
-                      ),
-                      child: Center(
-                        child: Text(
-                          l10n.expenseTypeIncome,
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: !_isExpense
-                                ? AppColors.accentGreen
-                                : AppColors.muted,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-
-            TextField(
-              controller: _amountCtrl,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              style: const TextStyle(
-                fontSize: 28,
-                fontWeight: FontWeight.w800,
-                color: AppColors.fg,
-              ),
-              decoration: InputDecoration(
-                prefixText: null,
-                prefixStyle: TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.w800,
-                  color: _isExpense
-                      ? AppColors.accentOrange
-                      : AppColors.accentGreen,
-                ),
-                hintText: '0.00',
-                labelText: l10n.expenseAmount,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 14,
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-
-            TextField(
-              controller: _descCtrl,
-              decoration: InputDecoration(
-                labelText: l10n.expenseDescription,
-                hintText: l10n.expenseDescriptionHint,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-
-            _DateField(
-              label: l10n.expenseDate,
-              value: DateFormat.yMMMd(l10n.localeName).format(_date),
-              onTap: _pickDate,
-            ),
-            const SizedBox(height: 14),
-
-            Text(
-              l10n.expenseCategory,
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: AppColors.fg,
-              ),
-            ),
-            const SizedBox(height: 8),
-
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                ...ExpenseCategory.defaultCategories.map((cat) {
-                  final isSelected = _category == cat.id;
-                  return GestureDetector(
-                    onTap: () => setState(() => _category = cat.id),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 7,
-                      ),
-                      decoration: BoxDecoration(
-                        color: isSelected
-                            ? cat.color.withValues(alpha: 0.15)
-                            : AppColors.surface,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: isSelected ? cat.color : AppColors.border,
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            cat.iconData,
-                            size: 14,
-                            color: isSelected ? cat.color : AppColors.muted,
-                          ),
-                          const SizedBox(width: 5),
-                          Text(
-                            _expenseCategoryName(l10n, cat.id),
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
-                              color: isSelected ? cat.color : AppColors.muted,
+                                ? AppColors.accentOrange.withValues(alpha: 0.12)
+                                : AppColors.surface,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: _isExpense
+                                  ? AppColors.accentOrange
+                                  : AppColors.border,
                             ),
                           ),
-                        ],
+                          child: Center(
+                            child: Text(
+                              l10n.expenseTypeExpense,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: _isExpense
+                                    ? AppColors.accentOrange
+                                    : AppColors.muted,
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
                     ),
-                  );
-                }),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => setState(() {
+                          _isExpense = false;
+                        }),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          decoration: BoxDecoration(
+                            color: !_isExpense
+                                ? AppColors.accentGreen.withValues(alpha: 0.12)
+                                : AppColors.surface,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: !_isExpense
+                                  ? AppColors.accentGreen
+                                  : AppColors.border,
+                            ),
+                          ),
+                          child: Center(
+                            child: Text(
+                              l10n.expenseTypeIncome,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: !_isExpense
+                                    ? AppColors.accentGreen
+                                    : AppColors.muted,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+
+                TextField(
+                  controller: _amountCtrl,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  style: const TextStyle(
+                    fontSize: 28,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.fg,
+                  ),
+                  decoration: InputDecoration(
+                    prefixText: null,
+                    prefixStyle: TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w800,
+                      color: _isExpense
+                          ? AppColors.accentOrange
+                          : AppColors.accentGreen,
+                    ),
+                    hintText: '0.00',
+                    labelText: l10n.expenseAmount,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 14,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+
+                TextField(
+                  controller: _descCtrl,
+                  decoration: InputDecoration(
+                    labelText: l10n.expenseDescription,
+                    hintText: l10n.expenseDescriptionHint,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+
+                _DateField(
+                  label: l10n.expenseDate,
+                  value: DateFormat.yMMMd(l10n.localeName).format(_date),
+                  onTap: _pickDate,
+                ),
+                const SizedBox(height: 14),
+
+                Text(
+                  l10n.expenseCategory,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.fg,
+                  ),
+                ),
+                const SizedBox(height: 8),
+
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    ...ExpenseCategory.defaultCategories.map((cat) {
+                      final isSelected = _category == cat.id;
+                      return GestureDetector(
+                        onTap: () => setState(() => _category = cat.id),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 7,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? cat.color.withValues(alpha: 0.15)
+                                : AppColors.surface,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: isSelected ? cat.color : AppColors.border,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                cat.iconData,
+                                size: 14,
+                                color: isSelected ? cat.color : AppColors.muted,
+                              ),
+                              const SizedBox(width: 5),
+                              Text(
+                                _expenseCategoryName(l10n, cat.id),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                  color: isSelected
+                                      ? cat.color
+                                      : AppColors.muted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }),
+                  ],
+                ),
+                const SizedBox(height: 18),
+
+                TextField(
+                  controller: _notesCtrl,
+                  maxLines: 2,
+                  decoration: InputDecoration(
+                    labelText: l10n.expenseNotes,
+                    hintText: l10n.expenseNotesHint,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 18),
+
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: _submit,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: _isExpense
+                          ? AppColors.accentOrange
+                          : AppColors.accentGreen,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    child: Text(
+                      l10n.expenseSaveChanges,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
               ],
             ),
-            const SizedBox(height: 18),
-
-            TextField(
-              controller: _notesCtrl,
-              maxLines: 2,
-              decoration: InputDecoration(
-                labelText: l10n.expenseNotes,
-                hintText: l10n.expenseNotesHint,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
-                ),
-              ),
-            ),
-            const SizedBox(height: 18),
-
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: _submit,
-                style: FilledButton.styleFrom(
-                  backgroundColor: _isExpense
-                      ? AppColors.accentOrange
-                      : AppColors.accentGreen,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                child: Text(
-                  l10n.expenseSaveChanges,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );

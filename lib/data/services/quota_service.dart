@@ -86,6 +86,18 @@ class QuotaService {
     return '${DateTime.now().year}-${DateTime.now().month.toString().padLeft(2, '0')}';
   }
 
+  int _freeLimitFromServer(dynamic value) {
+    final serverLimit = switch (value) {
+      int v => v,
+      num v => v.toInt(),
+      _ => null,
+    };
+    if (serverLimit == null || serverLimit <= 0) {
+      return SubscriptionStatus.freeMonthlyLimit;
+    }
+    return serverLimit.clamp(0, SubscriptionStatus.freeMonthlyLimit).toInt();
+  }
+
   Future<void> _syncWithServer() async {
     final cloud = CloudService.instance;
     if (!cloud.isConfigured) return;
@@ -116,8 +128,7 @@ class QuotaService {
             subscriptionType: _status.subscriptionType,
             subscriptionExpiry: _status.subscriptionExpiry,
             monthCount: newCount,
-            monthlyLimit:
-                json['limit'] as int? ?? SubscriptionStatus.freeMonthlyLimit,
+            monthlyLimit: _freeLimitFromServer(json['limit']),
           ),
         );
       }

@@ -651,7 +651,7 @@ abstract class AppLocalizations {
   /// No description provided for @joinSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Join ScreenRemind with your email'**
+  /// **'Join OneSay with your email'**
   String get joinSubtitle;
 
   /// No description provided for @signInSubtitle.
@@ -713,6 +713,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Reset password'**
   String get resetPassword;
+
+  /// No description provided for @resetPasswordSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Set a new password with an email code'**
+  String get resetPasswordSubtitle;
 
   /// No description provided for @newPassword.
   ///

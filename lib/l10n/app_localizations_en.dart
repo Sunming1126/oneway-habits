@@ -310,7 +310,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get welcomeBack => 'Welcome Back';
 
   @override
-  String get joinSubtitle => 'Join ScreenRemind with your email';
+  String get joinSubtitle => 'Join OneSay with your email';
 
   @override
   String get signInSubtitle => 'Sign in with your email';
@@ -341,6 +341,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get resetPassword => 'Reset password';
+
+  @override
+  String get resetPasswordSubtitle => 'Set a new password with an email code';
 
   @override
   String get newPassword => 'New password';
