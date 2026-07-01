@@ -402,8 +402,9 @@ class _GroupsScreenState extends State<GroupsScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   sliver: SliverList(
                     delegate: SliverChildBuilderDelegate((_, i) {
-                      if (i == _groups.length)
+                      if (i == _groups.length) {
                         return _EmptyGroupHint(onTap: _openCreateGroup);
+                      }
                       return _GroupCard(
                         group: _groups[i],
                         onTap: () => _openGroupDetail(_groups[i]),
@@ -663,8 +664,9 @@ class _GroupDetailSheetState extends State<_GroupDetailSheet> {
       final serverTasks = await CloudService.instance.fetchGroupTasks(
         widget.group.id,
       );
+      final userId = SessionService.instance.currentUserId;
       for (final t in serverTasks) {
-        await _db.insertTaskFromServer(t);
+        await _db.insertTaskFromServer(t, userId: userId);
       }
     } catch (_) {}
     final allTasks = await _db.getTasks();

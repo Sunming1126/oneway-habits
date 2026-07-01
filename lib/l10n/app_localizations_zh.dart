@@ -308,6 +308,59 @@ class AppLocalizationsZh extends AppLocalizations {
   String get signInSubtitle => '使用邮箱登录';
 
   @override
+  String get emailCodeLogin => '邮箱验证码登录';
+
+  @override
+  String get emailPasswordLogin => '邮箱密码登录';
+
+  @override
+  String get loginWithCode => '验证码登录';
+
+  @override
+  String get loginWithPassword => '密码登录';
+
+  @override
+  String get verificationCode => '验证码';
+
+  @override
+  String get sendVerificationCode => '发送验证码';
+
+  @override
+  String get resendVerificationCode => '重新发送';
+
+  @override
+  String get forgotPassword => '忘记密码？';
+
+  @override
+  String get resetPassword => '重置密码';
+
+  @override
+  String get newPassword => '新密码';
+
+  @override
+  String get confirmPassword => '确认密码';
+
+  @override
+  String get passwordsDoNotMatch => '两次输入的密码不一致';
+
+  @override
+  String get enterVerificationCode => '请输入验证码';
+
+  @override
+  String get verificationCodeSent => '验证码已发送，请查看邮箱';
+
+  @override
+  String verificationCodeSentDebug(Object code) {
+    return '验证码已生成：$code';
+  }
+
+  @override
+  String get emailVerificationUnavailable => '邮箱验证暂时不可用，请稍后再试';
+
+  @override
+  String get backToSignIn => '返回登录';
+
+  @override
   String get inviteCode => '邀请码';
 
   @override
@@ -862,7 +915,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get subscription => '订阅';
 
   @override
-  String get paywallQuotaTitle => '今日免费次数已用完';
+  String get paywallQuotaTitle => '本月免费额度已用完';
 
   @override
   String paywallQuotaBody(Object limit) {
@@ -876,6 +929,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get purchaseFailedRetry => '订阅失败，请稍后重试';
 
   @override
+  String get purchaseRestored => '已恢复订阅';
+
+  @override
+  String get purchaseCancelled => '已取消购买';
+
+  @override
+  String get restorePurchases => '恢复购买';
+
+  @override
   String get yearlyPlan => '年度订阅';
 
   @override
@@ -885,7 +947,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get bestValue => '推荐';
 
   @override
-  String get yearlyBillingNote => '约 \$4.17/月，折合 \$49.9/年';
+  String get yearlyBillingNote => '约 ¥4.16/月，折合 ¥49.9/年';
 
   @override
   String get billedMonthly => '每月自动续费';

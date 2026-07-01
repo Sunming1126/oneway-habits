@@ -34,9 +34,13 @@ class SessionService {
     String password,
     String username, {
     String inviteCode = '888999',
+    String? emailCode,
   }) async {
     final db = DatabaseService.instance;
     final passwordHash = db.hashPassword(password);
+    final effectiveInviteCode = inviteCode.trim().isEmpty
+        ? '888999'
+        : inviteCode.trim();
 
     // Try server first so the account is available on all devices.
     final cloud = CloudService.instance;
@@ -59,19 +63,17 @@ class SessionService {
         passwordHash: passwordHash,
         username: username,
         avatarColor: avatarColor,
-        inviteCode: inviteCode,
+        inviteCode: effectiveInviteCode,
+        emailCode: emailCode,
       );
       if (serverUser != null) {
-        final user = await db.upsertUser(
-          id: serverUser['id'] as String,
-          email: serverUser['email'] as String,
-          passwordHash: serverUser['passwordHash'] as String,
-          username: serverUser['username'] as String,
-          avatarColor: (serverUser['avatarColor'] as num).toInt(),
-        );
+        final user = await _syncServerUser(serverUser);
         _currentUser = user;
         await _saveSession(user.id);
         return user;
+      }
+      if (emailCode != null && emailCode.trim().isNotEmpty) {
+        throw Exception(appL10n().emailVerificationUnavailable);
       }
       // Server returned 409 (email taken) – let the exception propagate.
     }
@@ -144,6 +146,72 @@ class SessionService {
     _currentUser = user;
     await _saveSession(user.id);
     return user;
+  }
+
+  Future<EmailCodeSendResult> sendEmailCode(
+    String email, {
+    required String purpose,
+  }) async {
+    final cloud = CloudService.instance;
+    if (!cloud.isConfigured) {
+      throw Exception(appL10n().emailVerificationUnavailable);
+    }
+    final result = await cloud.sendEmailCode(email: email, purpose: purpose);
+    if (result == null) {
+      throw Exception(appL10n().emailVerificationUnavailable);
+    }
+    return result;
+  }
+
+  Future<UserModel> loginWithEmailCode(String email, String code) async {
+    final cloud = CloudService.instance;
+    if (!cloud.isConfigured) {
+      throw Exception(appL10n().emailVerificationUnavailable);
+    }
+    final serverUser = await cloud.loginWithEmailCode(email: email, code: code);
+    if (serverUser == null) {
+      throw Exception(appL10n().emailVerificationUnavailable);
+    }
+    final user = await _syncServerUser(serverUser);
+    _currentUser = user;
+    await _saveSession(user.id);
+    return user;
+  }
+
+  Future<UserModel> resetPassword(
+    String email,
+    String code,
+    String newPassword,
+  ) async {
+    final cloud = CloudService.instance;
+    if (!cloud.isConfigured) {
+      throw Exception(appL10n().emailVerificationUnavailable);
+    }
+    final passwordHash = DatabaseService.instance.hashPassword(newPassword);
+    final serverUser = await cloud.resetPassword(
+      email: email,
+      code: code,
+      newPasswordHash: passwordHash,
+    );
+    if (serverUser == null) {
+      throw Exception(appL10n().emailVerificationUnavailable);
+    }
+    final user = await _syncServerUser(serverUser);
+    _currentUser = user;
+    await _saveSession(user.id);
+    return user;
+  }
+
+  Future<UserModel> _syncServerUser(Map<String, dynamic> serverUser) {
+    return DatabaseService.instance.upsertUser(
+      id: serverUser['id'] as String,
+      email: serverUser['email'] as String,
+      passwordHash: (serverUser['passwordHash'] as String?) ?? '',
+      username: serverUser['username'] as String,
+      avatarColor: (serverUser['avatarColor'] as num?)?.toInt() ?? 0xFF5E5CE6,
+      googleId: serverUser['googleId'] as String?,
+      appleId: serverUser['appleId'] as String?,
+    );
   }
 
   Future<void> logout() async {

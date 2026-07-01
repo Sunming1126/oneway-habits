@@ -27,6 +27,7 @@ PM2_NAME="$3"
 TS="$(date +%Y%m%d%H%M%S)"
 RELEASE_DIR="$REMOTE_DIR/releases/$TS"
 SHARED_DATA="$REMOTE_DIR/data"
+ENV_FILE="$REMOTE_DIR/.env"
 
 echo "== Prepare directories =="
 sudo mkdir -p "$REMOTE_DIR/releases" "$SHARED_DATA"
@@ -45,6 +46,12 @@ cd "$RELEASE_DIR"
 npm install --production
 
 echo "== Write PM2 config =="
+if [ -f "$ENV_FILE" ]; then
+  set -a
+  . "$ENV_FILE"
+  set +a
+fi
+
 cat > "$REMOTE_DIR/ecosystem.config.js" <<EOF
 module.exports = {
   apps: [{
@@ -52,7 +59,15 @@ module.exports = {
     script: 'index.js',
     cwd: '$RELEASE_DIR',
     env: {
-      PORT: $REMOTE_PORT
+      PORT: $REMOTE_PORT,
+      NODE_ENV: 'production',
+      SMTP_HOST: process.env.SMTP_HOST || '',
+      SMTP_PORT: process.env.SMTP_PORT || '',
+      SMTP_SECURE: process.env.SMTP_SECURE || '',
+      SMTP_USER: process.env.SMTP_USER || '',
+      SMTP_PASS: process.env.SMTP_PASS || '',
+      MAIL_FROM: process.env.MAIL_FROM || '',
+      EMAIL_CODE_DEBUG: process.env.EMAIL_CODE_DEBUG || ''
     },
     instances: 1,
     exec_mode: 'fork',
@@ -76,4 +91,3 @@ echo
 
 echo "== Done. Public URL should be http://43.173.103.77:$REMOTE_PORT/health after firewall/security-group opens the port. =="
 REMOTE_SCRIPT
-

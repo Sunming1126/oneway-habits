@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/locale/l10n_extension.dart';
@@ -35,37 +37,53 @@ class PaywallDialog extends StatefulWidget {
 }
 
 class _PaywallDialogState extends State<PaywallDialog> {
-  bool _purchasing = false;
+  String? _purchasingPlan;
+  bool _restoring = false;
+  Timer? _purchaseTimeout;
+  void Function(SubscriptionEvent event)? _previousSubscriptionEventHandler;
+  late final void Function(SubscriptionEvent event) _subscriptionEventHandler;
 
   String get _monthlyPrice => widget.subscriptionManager.getMonthlyPrice();
 
   String get _yearlyPrice => widget.subscriptionManager.getYearlyPrice();
 
+  @override
+  void initState() {
+    super.initState();
+    _previousSubscriptionEventHandler =
+        widget.subscriptionManager.onSubscriptionEvent;
+    _subscriptionEventHandler = (event) {
+      _previousSubscriptionEventHandler?.call(event);
+      _handleSubscriptionEvent(event);
+    };
+    widget.subscriptionManager.onSubscriptionEvent = _subscriptionEventHandler;
+  }
+
+  @override
+  void dispose() {
+    _purchaseTimeout?.cancel();
+    if (widget.subscriptionManager.onSubscriptionEvent ==
+        _subscriptionEventHandler) {
+      widget.subscriptionManager.onSubscriptionEvent =
+          _previousSubscriptionEventHandler;
+    }
+    super.dispose();
+  }
+
   Future<void> _subscribe(String plan) async {
-    if (_purchasing) return;
+    if (_busy) return;
     setState(() {
-      _purchasing = true;
+      _purchasingPlan = plan;
     });
 
-    bool ok;
-    if (plan == 'monthly') {
-      ok = await widget.subscriptionManager.subscribeMonthly();
-    } else {
-      ok = await widget.subscriptionManager.subscribeYearly();
-    }
+    final started = plan == 'monthly'
+        ? await widget.subscriptionManager.subscribeMonthly()
+        : await widget.subscriptionManager.subscribeYearly();
 
     if (!mounted) return;
-    if (ok) {
-      showAppToast(
-        context,
-        message: context.l10n.subscriptionActivated,
-        icon: Icons.check_rounded,
-        accent: AppColors.accentGreen,
-      );
-      Navigator.pop(context);
-    } else {
+    if (!started) {
       setState(() {
-        _purchasing = false;
+        _purchasingPlan = null;
       });
       showAppToast(
         context,
@@ -73,6 +91,105 @@ class _PaywallDialogState extends State<PaywallDialog> {
         icon: Icons.error_outline_rounded,
         accent: AppColors.accentRed,
       );
+      return;
+    }
+
+    _startPurchaseTimeout();
+  }
+
+  Future<void> _restorePurchases() async {
+    if (_busy) return;
+    setState(() {
+      _purchasingPlan = null;
+      _restoring = true;
+    });
+    _startPurchaseTimeout();
+    try {
+      await widget.subscriptionManager.restorePurchases();
+    } catch (_) {
+      if (!mounted) return;
+      _purchaseTimeout?.cancel();
+      setState(() {
+        _purchasingPlan = null;
+        _restoring = false;
+      });
+      showAppToast(
+        context,
+        message: context.l10n.purchaseFailedRetry,
+        icon: Icons.error_outline_rounded,
+        accent: AppColors.accentRed,
+      );
+    }
+  }
+
+  void _startPurchaseTimeout() {
+    _purchaseTimeout?.cancel();
+    _purchaseTimeout = Timer(const Duration(seconds: 90), () {
+      if (!mounted) return;
+      setState(() {
+        _purchasingPlan = null;
+        _restoring = false;
+      });
+    });
+  }
+
+  void _handleSubscriptionEvent(SubscriptionEvent event) {
+    if (!mounted) return;
+
+    switch (event.type) {
+      case SubscriptionEventType.purchaseStarted:
+      case SubscriptionEventType.purchasePending:
+      case SubscriptionEventType.restoreStarted:
+        setState(() {
+          _purchasingPlan = event.type == SubscriptionEventType.restoreStarted
+              ? null
+              : event.subscriptionType ?? _purchasingPlan;
+          _restoring = event.type == SubscriptionEventType.restoreStarted;
+        });
+        break;
+      case SubscriptionEventType.purchaseSucceeded:
+      case SubscriptionEventType.purchaseRestored:
+        _purchaseTimeout?.cancel();
+        setState(() {
+          _purchasingPlan = null;
+          _restoring = false;
+        });
+        showAppToast(
+          context,
+          message: event.type == SubscriptionEventType.purchaseRestored
+              ? context.l10n.purchaseRestored
+              : context.l10n.subscriptionActivated,
+          icon: Icons.check_rounded,
+          accent: AppColors.accentGreen,
+        );
+        Navigator.pop(context);
+        break;
+      case SubscriptionEventType.purchaseCancelled:
+        _purchaseTimeout?.cancel();
+        setState(() {
+          _purchasingPlan = null;
+          _restoring = false;
+        });
+        showAppToast(
+          context,
+          message: context.l10n.purchaseCancelled,
+          icon: Icons.close_rounded,
+          accent: AppColors.muted,
+        );
+        break;
+      case SubscriptionEventType.purchaseFailed:
+        _purchaseTimeout?.cancel();
+        setState(() {
+          _purchasingPlan = null;
+          _restoring = false;
+        });
+        showAppToast(
+          context,
+          message: context.l10n.purchaseFailedRetry,
+          icon: Icons.error_outline_rounded,
+          accent: AppColors.accentRed,
+        );
+        break;
     }
   }
 
@@ -141,7 +258,7 @@ class _PaywallDialogState extends State<PaywallDialog> {
 
               // Yearly plan (highlighted)
               GestureDetector(
-                onTap: _purchasing ? null : () => _subscribe('yearly'),
+                onTap: _busy ? null : () => _subscribe('yearly'),
                 child: Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
@@ -219,7 +336,7 @@ class _PaywallDialogState extends State<PaywallDialog> {
                           ],
                         ),
                       ),
-                      _buildArrow(),
+                      _buildArrow(plan: 'yearly', highlighted: true),
                     ],
                   ),
                 ),
@@ -228,7 +345,7 @@ class _PaywallDialogState extends State<PaywallDialog> {
 
               // Monthly plan
               GestureDetector(
-                onTap: _purchasing ? null : () => _subscribe('monthly'),
+                onTap: _busy ? null : () => _subscribe('monthly'),
                 child: Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
@@ -275,16 +392,29 @@ class _PaywallDialogState extends State<PaywallDialog> {
                           ],
                         ),
                       ),
-                      _buildArrow(),
+                      _buildArrow(plan: 'monthly'),
                     ],
                   ),
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
+
+              TextButton.icon(
+                onPressed: _busy ? null : _restorePurchases,
+                icon: _restoring
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.restore_rounded, size: 18),
+                label: Text(context.l10n.restorePurchases),
+              ),
+              const SizedBox(height: 6),
 
               // Not now
               TextButton(
-                onPressed: () => Navigator.pop(context),
+                onPressed: _busy ? null : () => Navigator.pop(context),
                 child: Text(
                   l10n.later,
                   style: const TextStyle(color: AppColors.muted, fontSize: 13),
@@ -297,12 +427,15 @@ class _PaywallDialogState extends State<PaywallDialog> {
     );
   }
 
-  Widget _buildArrow() {
-    if (_purchasing) {
-      return const SizedBox(
+  Widget _buildArrow({required String plan, bool highlighted = false}) {
+    if (_purchasingPlan == plan) {
+      return SizedBox(
         width: 20,
         height: 20,
-        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white54),
+        child: CircularProgressIndicator(
+          strokeWidth: 2,
+          color: highlighted ? Colors.white54 : AppColors.accent,
+        ),
       );
     }
     return Icon(
@@ -311,4 +444,8 @@ class _PaywallDialogState extends State<PaywallDialog> {
       size: 20,
     );
   }
+
+  bool get _purchasing => _purchasingPlan != null;
+
+  bool get _busy => _purchasing || _restoring;
 }

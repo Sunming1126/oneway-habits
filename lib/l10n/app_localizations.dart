@@ -660,6 +660,108 @@ abstract class AppLocalizations {
   /// **'Sign in with your email'**
   String get signInSubtitle;
 
+  /// No description provided for @emailCodeLogin.
+  ///
+  /// In en, this message translates to:
+  /// **'Email code login'**
+  String get emailCodeLogin;
+
+  /// No description provided for @emailPasswordLogin.
+  ///
+  /// In en, this message translates to:
+  /// **'Email password login'**
+  String get emailPasswordLogin;
+
+  /// No description provided for @loginWithCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Code login'**
+  String get loginWithCode;
+
+  /// No description provided for @loginWithPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Password login'**
+  String get loginWithPassword;
+
+  /// No description provided for @verificationCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Verification code'**
+  String get verificationCode;
+
+  /// No description provided for @sendVerificationCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Send code'**
+  String get sendVerificationCode;
+
+  /// No description provided for @resendVerificationCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Resend code'**
+  String get resendVerificationCode;
+
+  /// No description provided for @forgotPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Forgot password?'**
+  String get forgotPassword;
+
+  /// No description provided for @resetPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset password'**
+  String get resetPassword;
+
+  /// No description provided for @newPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'New password'**
+  String get newPassword;
+
+  /// No description provided for @confirmPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm password'**
+  String get confirmPassword;
+
+  /// No description provided for @passwordsDoNotMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'The two passwords do not match'**
+  String get passwordsDoNotMatch;
+
+  /// No description provided for @enterVerificationCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the verification code'**
+  String get enterVerificationCode;
+
+  /// No description provided for @verificationCodeSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Verification code sent. Please check your email.'**
+  String get verificationCodeSent;
+
+  /// No description provided for @verificationCodeSentDebug.
+  ///
+  /// In en, this message translates to:
+  /// **'Verification code generated: {code}'**
+  String verificationCodeSentDebug(Object code);
+
+  /// No description provided for @emailVerificationUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Email verification is temporarily unavailable. Please try again later.'**
+  String get emailVerificationUnavailable;
+
+  /// No description provided for @backToSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to sign in'**
+  String get backToSignIn;
+
   /// No description provided for @inviteCode.
   ///
   /// In en, this message translates to:
@@ -1659,7 +1761,7 @@ abstract class AppLocalizations {
   /// No description provided for @paywallQuotaTitle.
   ///
   /// In en, this message translates to:
-  /// **'Daily Free Quota Reached'**
+  /// **'Monthly Free Quota Reached'**
   String get paywallQuotaTitle;
 
   /// No description provided for @paywallQuotaBody.
@@ -1679,6 +1781,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Purchase failed, please try again'**
   String get purchaseFailedRetry;
+
+  /// No description provided for @purchaseRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscription restored'**
+  String get purchaseRestored;
+
+  /// No description provided for @purchaseCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Purchase cancelled'**
+  String get purchaseCancelled;
+
+  /// No description provided for @restorePurchases.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore Purchase'**
+  String get restorePurchases;
 
   /// No description provided for @yearlyPlan.
   ///
@@ -1701,7 +1821,7 @@ abstract class AppLocalizations {
   /// No description provided for @yearlyBillingNote.
   ///
   /// In en, this message translates to:
-  /// **'~\$4.17/mo, billed \$49.9/yr'**
+  /// **'~¥4.16/mo, billed ¥49.9/yr'**
   String get yearlyBillingNote;
 
   /// No description provided for @billedMonthly.

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
+import 'package:shared_preferences/shared_preferences.dart';
 import '../models/task_model.dart';
 import '../models/user_model.dart';
 import '../models/expense_model.dart';
@@ -36,7 +37,7 @@ class DatabaseService {
     }
     return openDatabase(
       path,
-      version: 18,
+      version: 19,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
     );
@@ -50,6 +51,7 @@ class DatabaseService {
         due_date INTEGER,
         priority TEXT NOT NULL DEFAULT 'medium',
         status TEXT NOT NULL DEFAULT 'pending',
+        user_id TEXT NOT NULL DEFAULT 'anonymous',
         created_by TEXT NOT NULL DEFAULT 'me',
         assigned_to TEXT,
         group_id TEXT,
@@ -177,6 +179,9 @@ class DatabaseService {
     );
     await db.execute(
       'CREATE INDEX IF NOT EXISTS idx_tasks_status_due ON tasks(status, due_date)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_tasks_user ON tasks(user_id)',
     );
     await db.execute(
       'CREATE INDEX IF NOT EXISTS idx_messages_task ON messages(task_id)',
@@ -521,6 +526,25 @@ class DatabaseService {
         'CREATE INDEX IF NOT EXISTS idx_users_apple ON users(apple_id)',
       );
     }
+    if (oldVersion < 19) {
+      try {
+        await db.execute(
+          "ALTER TABLE tasks ADD COLUMN user_id TEXT NOT NULL DEFAULT ''",
+        );
+      } catch (_) {}
+      await db.execute('''
+        UPDATE tasks
+        SET user_id = CASE
+          WHEN created_by IS NULL OR created_by = '' OR created_by = 'me'
+            THEN 'anonymous'
+          ELSE created_by
+        END
+        WHERE user_id = ''
+      ''');
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_tasks_user ON tasks(user_id)',
+      );
+    }
   }
 
   /// 把 journals.attachments 中仍是绝对路径的附件 path 改成相对路径。
@@ -561,21 +585,50 @@ class DatabaseService {
 
   // ─── Tasks ───────────────────────────────────────────────
 
-  Future<List<TaskModel>> getTasks() async {
+  Future<String> _activeLocalUserId() async {
+    final prefs = await SharedPreferences.getInstance();
+    final userId = prefs.getString('session_user_id');
+    return (userId == null || userId.isEmpty) ? 'anonymous' : userId;
+  }
+
+  (String, List<Object?>) _localUserWhere(
+    String userId, {
+    bool includeCreatedByMe = false,
+  }) {
+    if (userId == 'anonymous') {
+      final legacyClause = includeCreatedByMe
+          ? " OR user_id = 'me' OR created_by = 'me'"
+          : '';
+      return ("(user_id = ? OR user_id = ''$legacyClause)", [userId]);
+    }
+    return ('user_id = ?', [userId]);
+  }
+
+  Future<List<TaskModel>> getTasks({String? userId}) async {
     final database = await db;
-    final rows = await database.query('tasks', orderBy: 'created_at DESC');
+    final effectiveUserId = userId ?? await _activeLocalUserId();
+    final filter = _localUserWhere(effectiveUserId, includeCreatedByMe: true);
+    final rows = await database.query(
+      'tasks',
+      where: filter.$1,
+      whereArgs: filter.$2,
+      orderBy: 'created_at DESC',
+    );
     return rows.map(_rowToTask).toList();
   }
 
   /// Returns pending tasks that have a future due date.
   /// Used by the reminder poller to avoid loading all tasks every 30s.
-  Future<List<TaskModel>> getPendingTasksWithReminders() async {
+  Future<List<TaskModel>> getPendingTasksWithReminders({String? userId}) async {
     final database = await db;
     final now = DateTime.now().millisecondsSinceEpoch;
+    final effectiveUserId = userId ?? await _activeLocalUserId();
+    final filter = _localUserWhere(effectiveUserId, includeCreatedByMe: true);
     final rows = await database.query(
       'tasks',
-      where: "status != 'done' AND due_date IS NOT NULL AND due_date > ?",
-      whereArgs: [now],
+      where:
+          "${filter.$1} AND status != 'done' AND due_date IS NOT NULL AND due_date > ?",
+      whereArgs: [...filter.$2, now],
     );
     return rows.map(_rowToTask).toList();
   }
@@ -591,7 +644,9 @@ class DatabaseService {
 
   Future<void> insertTask(TaskModel task) async {
     final database = await db;
-    var finalTask = task;
+    var finalTask = task.userId.isEmpty
+        ? task.copyWith(userId: await _activeLocalUserId())
+        : task;
     if (task.dueDate == null) {
       final now = DateTime.now();
       finalTask = TaskModel(
@@ -600,6 +655,7 @@ class DatabaseService {
         dueDate: DateTime(now.year, now.month, now.day),
         priority: task.priority,
         status: task.status,
+        userId: finalTask.userId,
         createdBy: task.createdBy,
         assignedTo: task.assignedTo,
         groupId: task.groupId,
@@ -629,9 +685,12 @@ class DatabaseService {
   /// Insert a task received from the server.
   /// If the task already exists locally, preserve the local [status] field so
   /// that a completed-locally task is never reset back to pending by a server sync.
-  Future<void> insertTaskFromServer(TaskModel task) async {
+  Future<void> insertTaskFromServer(TaskModel task, {String? userId}) async {
     final database = await db;
-    var finalTask = task;
+    final effectiveUserId = userId ?? task.userId;
+    var finalTask = effectiveUserId.isEmpty
+        ? task.copyWith(userId: await _activeLocalUserId())
+        : task.copyWith(userId: effectiveUserId);
     if (task.dueDate == null) {
       final now = DateTime.now();
       finalTask = TaskModel(
@@ -640,6 +699,7 @@ class DatabaseService {
         dueDate: DateTime(now.year, now.month, now.day),
         priority: task.priority,
         status: task.status,
+        userId: finalTask.userId,
         createdBy: task.createdBy,
         assignedTo: task.assignedTo,
         groupId: task.groupId,
@@ -1224,6 +1284,7 @@ class DatabaseService {
         (s) => s.name == (r['status'] as String),
         orElse: () => TaskStatus.pending,
       ),
+      userId: r['user_id'] as String? ?? '',
       createdBy: r['created_by'] as String? ?? 'me',
       assignedTo: r['assigned_to'] as String?,
       groupId: r['group_id'] as String?,
@@ -1246,6 +1307,7 @@ class DatabaseService {
     'due_date': t.dueDate?.millisecondsSinceEpoch,
     'priority': t.priority.name,
     'status': t.status.name,
+    'user_id': t.userId.isNotEmpty ? t.userId : t.createdBy,
     'created_by': t.createdBy,
     'assigned_to': t.assignedTo,
     'group_id': t.groupId,
@@ -1271,25 +1333,25 @@ class DatabaseService {
 
   Future<List<ExpenseModel>> getExpenses({String? userId}) async {
     final database = await db;
-    List<Map<String, dynamic>> rows;
-    if (userId != null && userId != 'anonymous') {
-      rows = await database.query(
-        'expenses',
-        where: 'user_id = ? OR user_id = ?',
-        whereArgs: [userId, ''],
-        orderBy: 'expense_date DESC',
-      );
-    } else {
-      rows = await database.query('expenses', orderBy: 'expense_date DESC');
-    }
+    final effectiveUserId = userId ?? await _activeLocalUserId();
+    final filter = _localUserWhere(effectiveUserId);
+    final rows = await database.query(
+      'expenses',
+      where: filter.$1,
+      whereArgs: filter.$2,
+      orderBy: 'expense_date DESC',
+    );
     return rows.map(_rowToExpense).toList();
   }
 
-  Future<List<ExpenseModel>> getUnsyncedExpenses() async {
+  Future<List<ExpenseModel>> getUnsyncedExpenses({String? userId}) async {
     final database = await db;
+    final effectiveUserId = userId ?? await _activeLocalUserId();
+    final filter = _localUserWhere(effectiveUserId);
     final rows = await database.query(
       'expenses',
-      where: 'synced = 0',
+      where: '${filter.$1} AND synced = 0',
+      whereArgs: filter.$2,
       orderBy: 'expense_date DESC',
     );
     return rows.map(_rowToExpense).toList();
@@ -1300,9 +1362,13 @@ class DatabaseService {
       '[DB] insertExpense called: id=${expense.id}, amount=${expense.amount}',
     );
     final database = await db;
+    final row = _expenseToRow(expense);
+    if ((row['user_id'] as String).isEmpty) {
+      row['user_id'] = await _activeLocalUserId();
+    }
     await database.insert(
       'expenses',
-      _expenseToRow(expense),
+      row,
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
     debugPrint('[DB] insertExpense done: id=${expense.id}');
@@ -1310,9 +1376,13 @@ class DatabaseService {
 
   Future<void> updateExpense(ExpenseModel expense) async {
     final database = await db;
+    final row = _expenseToRow(expense);
+    if ((row['user_id'] as String).isEmpty) {
+      row['user_id'] = await _activeLocalUserId();
+    }
     await database.update(
       'expenses',
-      _expenseToRow(expense),
+      row,
       where: 'id = ?',
       whereArgs: [expense.id],
     );
@@ -1386,23 +1456,33 @@ class DatabaseService {
 
   // ─── Journals ────────────────────────────────────────────────
 
-  Future<List<JournalModel>> getJournals() async {
+  Future<List<JournalModel>> getJournals({String? userId}) async {
     final database = await db;
+    final effectiveUserId = userId ?? await _activeLocalUserId();
+    final filter = _localUserWhere(effectiveUserId);
     final rows = await database.query(
       'journals',
+      where: filter.$1,
+      whereArgs: filter.$2,
       orderBy: 'journal_date DESC, created_at DESC',
     );
     return rows.map(_rowToJournal).toList();
   }
 
-  Future<List<JournalModel>> getJournalsByDate(DateTime date) async {
+  Future<List<JournalModel>> getJournalsByDate(
+    DateTime date, {
+    String? userId,
+  }) async {
     final database = await db;
     final startOfDay = DateTime(date.year, date.month, date.day);
     final endOfDay = startOfDay.add(const Duration(days: 1));
+    final effectiveUserId = userId ?? await _activeLocalUserId();
+    final filter = _localUserWhere(effectiveUserId);
     final rows = await database.query(
       'journals',
-      where: 'journal_date >= ? AND journal_date < ?',
+      where: '${filter.$1} AND journal_date >= ? AND journal_date < ?',
       whereArgs: [
+        ...filter.$2,
         startOfDay.millisecondsSinceEpoch,
         endOfDay.millisecondsSinceEpoch,
       ],
@@ -1414,18 +1494,26 @@ class DatabaseService {
   Future<void> insertJournal(JournalModel journal) async {
     debugPrint('[DB] insertJournal: id=${journal.id}');
     final database = await db;
+    final row = _journalToRow(journal);
+    if ((row['user_id'] as String).isEmpty) {
+      row['user_id'] = await _activeLocalUserId();
+    }
     await database.insert(
       'journals',
-      _journalToRow(journal),
+      row,
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
   }
 
   Future<void> updateJournal(JournalModel journal) async {
     final database = await db;
+    final row = _journalToRow(journal);
+    if ((row['user_id'] as String).isEmpty) {
+      row['user_id'] = await _activeLocalUserId();
+    }
     await database.update(
       'journals',
-      _journalToRow(journal),
+      row,
       where: 'id = ?',
       whereArgs: [journal.id],
     );

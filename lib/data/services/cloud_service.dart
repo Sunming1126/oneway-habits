@@ -36,6 +36,15 @@ class CloudService {
       'Authorization': 'Bearer $_apiKey',
   };
 
+  Map<String, String>? get _currentUserHeaders {
+    final userId = SessionService.instance.currentUserId;
+    if (userId.isEmpty || userId == 'anonymous') return null;
+    return {
+      'Content-Type': 'application/json',
+      'Authorization': 'Bearer $userId',
+    };
+  }
+
   // ─── Group Messages ─────────────────────────────────────────
 
   /// 发送群组消息到服务器
@@ -53,7 +62,7 @@ class CloudService {
           'text': msg.text,
           'senderId': msg.senderId,
           'senderName': msg.senderName,
-          'senderColor': msg.senderColor.value,
+          'senderColor': msg.senderColor.toARGB32(),
           'createdAt': msg.createdAt.toIso8601String(),
         }),
       );
@@ -245,6 +254,15 @@ class CloudService {
 
   // ─── User Auth ──────────────────────────────────────────────
 
+  String _authErrorMessage(http.Response resp, String fallback) {
+    try {
+      final data = jsonDecode(resp.body) as Map<String, dynamic>;
+      return (data['error'] as String?) ?? fallback;
+    } catch (_) {
+      return fallback;
+    }
+  }
+
   /// 在服务器注册用户。返回服务器返回的用户数据，失败返回 null（离线时回退本地）。
   Future<Map<String, dynamic>?> registerUser({
     required String userId,
@@ -253,6 +271,7 @@ class CloudService {
     required String username,
     required int avatarColor,
     String inviteCode = '888999',
+    String? emailCode,
   }) async {
     if (!isConfigured) return null;
     try {
@@ -266,6 +285,7 @@ class CloudService {
           'username': username,
           'avatarColor': avatarColor,
           'inviteCode': inviteCode,
+          if (emailCode != null) 'emailCode': emailCode,
         }),
       );
       if (resp.statusCode == 201) {
@@ -275,10 +295,140 @@ class CloudService {
       if (resp.statusCode == 409) {
         throw Exception('Email already registered');
       }
+      if (resp.statusCode == 400 ||
+          resp.statusCode == 403 ||
+          resp.statusCode == 410 ||
+          resp.statusCode == 429) {
+        throw Exception(_authErrorMessage(resp, 'Registration failed'));
+      }
       return null;
     } catch (e) {
-      if (e is Exception && e.toString().contains('already registered'))
+      if (e is Exception &&
+          (e.toString().contains('already registered') ||
+              e.toString().contains('Invalid') ||
+              e.toString().contains('Verification') ||
+              e.toString().contains('Incorrect') ||
+              e.toString().contains('expired') ||
+              e.toString().contains('frequently') ||
+              e.toString().contains('limit') ||
+              e.toString().contains('Registration'))) {
         rethrow;
+      }
+      return null;
+    }
+  }
+
+  Future<EmailCodeSendResult?> sendEmailCode({
+    required String email,
+    required String purpose,
+  }) async {
+    if (!isConfigured) return null;
+    try {
+      final resp = await http.post(
+        Uri.parse('$_baseUrl/api/auth/email-code/send'),
+        headers: _headers,
+        body: jsonEncode({'email': email, 'purpose': purpose}),
+      );
+      if (resp.statusCode == 200) {
+        final data = jsonDecode(resp.body) as Map<String, dynamic>;
+        return EmailCodeSendResult(
+          expiresIn: (data['expiresIn'] as num?)?.toInt() ?? 600,
+          debugCode: data['debugCode'] as String?,
+        );
+      }
+      if (resp.statusCode == 400 ||
+          resp.statusCode == 404 ||
+          resp.statusCode == 409 ||
+          resp.statusCode == 429) {
+        throw Exception(_authErrorMessage(resp, 'Failed to send code'));
+      }
+      return null;
+    } catch (e) {
+      if (e is Exception &&
+          (e.toString().contains('email') ||
+              e.toString().contains('Account') ||
+              e.toString().contains('registered') ||
+              e.toString().contains('frequently') ||
+              e.toString().contains('limit') ||
+              e.toString().contains('code'))) {
+        rethrow;
+      }
+      return null;
+    }
+  }
+
+  Future<Map<String, dynamic>?> loginWithEmailCode({
+    required String email,
+    required String code,
+  }) async {
+    if (!isConfigured) return null;
+    try {
+      final resp = await http.post(
+        Uri.parse('$_baseUrl/api/auth/email-code/login'),
+        headers: _headers,
+        body: jsonEncode({'email': email, 'code': code}),
+      );
+      if (resp.statusCode == 200) {
+        final data = jsonDecode(resp.body) as Map<String, dynamic>;
+        return data['user'] as Map<String, dynamic>?;
+      }
+      if (resp.statusCode == 400 ||
+          resp.statusCode == 404 ||
+          resp.statusCode == 410 ||
+          resp.statusCode == 429) {
+        throw Exception(_authErrorMessage(resp, 'Email code login failed'));
+      }
+      return null;
+    } catch (e) {
+      if (e is Exception &&
+          (e.toString().contains('Account') ||
+              e.toString().contains('Verification') ||
+              e.toString().contains('Incorrect') ||
+              e.toString().contains('expired') ||
+              e.toString().contains('attempts'))) {
+        rethrow;
+      }
+      return null;
+    }
+  }
+
+  Future<Map<String, dynamic>?> resetPassword({
+    required String email,
+    required String code,
+    required String newPasswordHash,
+  }) async {
+    if (!isConfigured) return null;
+    try {
+      final resp = await http.post(
+        Uri.parse('$_baseUrl/api/auth/password/reset'),
+        headers: _headers,
+        body: jsonEncode({
+          'email': email,
+          'code': code,
+          'newPasswordHash': newPasswordHash,
+        }),
+      );
+      if (resp.statusCode == 200) {
+        final data = jsonDecode(resp.body) as Map<String, dynamic>;
+        return data['user'] as Map<String, dynamic>?;
+      }
+      if (resp.statusCode == 400 ||
+          resp.statusCode == 404 ||
+          resp.statusCode == 410 ||
+          resp.statusCode == 429) {
+        throw Exception(_authErrorMessage(resp, 'Password reset failed'));
+      }
+      return null;
+    } catch (e) {
+      if (e is Exception &&
+          (e.toString().contains('Account') ||
+              e.toString().contains('Verification') ||
+              e.toString().contains('Incorrect') ||
+              e.toString().contains('expired') ||
+              e.toString().contains('attempts') ||
+              e.toString().contains('Password reset'))) {
+        rethrow;
+      }
       return null;
     }
   }
@@ -431,8 +581,9 @@ class CloudService {
     } catch (e) {
       if (e is Exception &&
           !e.toString().contains('SocketException') &&
-          !e.toString().contains('ClientException'))
+          !e.toString().contains('ClientException')) {
         rethrow;
+      }
       return null;
     }
   }
@@ -587,10 +738,12 @@ class CloudService {
 
   Future<List<Map<String, dynamic>>> fetchExpenses() async {
     if (!isConfigured) return [];
+    final headers = _currentUserHeaders;
+    if (headers == null) return [];
     try {
       final resp = await http.get(
         Uri.parse('$_baseUrl/api/expenses'),
-        headers: _headers,
+        headers: headers,
       );
       if (resp.statusCode != 200) return [];
       return List<Map<String, dynamic>>.from(
@@ -603,10 +756,12 @@ class CloudService {
 
   Future<bool> createExpense(Map<String, dynamic> expenseData) async {
     if (!isConfigured) return false;
+    final headers = _currentUserHeaders;
+    if (headers == null) return false;
     try {
       final resp = await http.post(
         Uri.parse('$_baseUrl/api/expenses'),
-        headers: _headers,
+        headers: headers,
         body: jsonEncode(expenseData),
       );
       return resp.statusCode == 201;
@@ -617,10 +772,12 @@ class CloudService {
 
   Future<bool> updateExpense(String id, Map<String, dynamic> data) async {
     if (!isConfigured) return false;
+    final headers = _currentUserHeaders;
+    if (headers == null) return false;
     try {
       final resp = await http.put(
         Uri.parse('$_baseUrl/api/expenses/$id'),
-        headers: _headers,
+        headers: headers,
         body: jsonEncode(data),
       );
       return resp.statusCode == 200;
@@ -631,10 +788,12 @@ class CloudService {
 
   Future<bool> deleteExpense(String id) async {
     if (!isConfigured) return false;
+    final headers = _currentUserHeaders;
+    if (headers == null) return false;
     try {
       final resp = await http.delete(
         Uri.parse('$_baseUrl/api/expenses/$id'),
-        headers: _headers,
+        headers: headers,
       );
       return resp.statusCode == 200;
     } catch (_) {
@@ -644,11 +803,13 @@ class CloudService {
 
   Future<Map<String, dynamic>?> fetchExpenseStats({String? month}) async {
     if (!isConfigured) return null;
+    final headers = _currentUserHeaders;
+    if (headers == null) return null;
     try {
       final uri = Uri.parse(
         '$_baseUrl/api/expenses/stats',
       ).replace(queryParameters: month != null ? {'month': month} : null);
-      final resp = await http.get(uri, headers: _headers);
+      final resp = await http.get(uri, headers: headers);
       if (resp.statusCode != 200) return null;
       return jsonDecode(resp.body) as Map<String, dynamic>;
     } catch (_) {
@@ -674,10 +835,12 @@ class CloudService {
 
   Future<List<Map<String, dynamic>>> fetchJournals() async {
     if (!isConfigured) return [];
+    final headers = _currentUserHeaders;
+    if (headers == null) return [];
     try {
       final resp = await http.get(
         Uri.parse('$_baseUrl/api/journals'),
-        headers: _headers,
+        headers: headers,
       );
       if (resp.statusCode != 200) return [];
       return List<Map<String, dynamic>>.from(
@@ -690,10 +853,12 @@ class CloudService {
 
   Future<bool> createJournal(Map<String, dynamic> journalData) async {
     if (!isConfigured) return false;
+    final headers = _currentUserHeaders;
+    if (headers == null) return false;
     try {
       final resp = await http.post(
         Uri.parse('$_baseUrl/api/journals'),
-        headers: _headers,
+        headers: headers,
         body: jsonEncode(journalData),
       );
       return resp.statusCode == 201;
@@ -704,10 +869,12 @@ class CloudService {
 
   Future<bool> deleteJournal(String id) async {
     if (!isConfigured) return false;
+    final headers = _currentUserHeaders;
+    if (headers == null) return false;
     try {
       final resp = await http.delete(
         Uri.parse('$_baseUrl/api/journals/$id'),
-        headers: _headers,
+        headers: headers,
       );
       return resp.statusCode == 200;
     } catch (_) {
@@ -717,10 +884,12 @@ class CloudService {
 
   Future<bool> updateJournal(String id, Map<String, dynamic> data) async {
     if (!isConfigured) return false;
+    final headers = _currentUserHeaders;
+    if (headers == null) return false;
     try {
       final resp = await http.put(
         Uri.parse('$_baseUrl/api/journals/$id'),
-        headers: _headers,
+        headers: headers,
         body: jsonEncode(data),
       );
       return resp.statusCode == 200;
@@ -728,4 +897,11 @@ class CloudService {
       return false;
     }
   }
+}
+
+class EmailCodeSendResult {
+  final int expiresIn;
+  final String? debugCode;
+
+  const EmailCodeSendResult({required this.expiresIn, this.debugCode});
 }

@@ -11,6 +11,7 @@ class TaskModel {
   final DateTime? dueDate;
   final TaskPriority priority;
   TaskStatus status;
+  final String userId;
   final String createdBy;
   final String? assignedTo;
   final String? groupId;
@@ -28,6 +29,7 @@ class TaskModel {
     this.dueDate,
     required this.priority,
     this.status = TaskStatus.pending,
+    this.userId = '',
     required this.createdBy,
     this.assignedTo,
     this.groupId,
@@ -78,6 +80,7 @@ class TaskModel {
 
   TaskModel copyWith({
     TaskStatus? status,
+    String? userId,
     DateTime? updatedAt,
   }) {
     return TaskModel(
@@ -86,6 +89,7 @@ class TaskModel {
       dueDate: dueDate,
       priority: priority,
       status: status ?? this.status,
+      userId: userId ?? this.userId,
       createdBy: createdBy,
       assignedTo: assignedTo,
       groupId: groupId,

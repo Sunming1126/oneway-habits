@@ -316,6 +316,61 @@ class AppLocalizationsEn extends AppLocalizations {
   String get signInSubtitle => 'Sign in with your email';
 
   @override
+  String get emailCodeLogin => 'Email code login';
+
+  @override
+  String get emailPasswordLogin => 'Email password login';
+
+  @override
+  String get loginWithCode => 'Code login';
+
+  @override
+  String get loginWithPassword => 'Password login';
+
+  @override
+  String get verificationCode => 'Verification code';
+
+  @override
+  String get sendVerificationCode => 'Send code';
+
+  @override
+  String get resendVerificationCode => 'Resend code';
+
+  @override
+  String get forgotPassword => 'Forgot password?';
+
+  @override
+  String get resetPassword => 'Reset password';
+
+  @override
+  String get newPassword => 'New password';
+
+  @override
+  String get confirmPassword => 'Confirm password';
+
+  @override
+  String get passwordsDoNotMatch => 'The two passwords do not match';
+
+  @override
+  String get enterVerificationCode => 'Enter the verification code';
+
+  @override
+  String get verificationCodeSent =>
+      'Verification code sent. Please check your email.';
+
+  @override
+  String verificationCodeSentDebug(Object code) {
+    return 'Verification code generated: $code';
+  }
+
+  @override
+  String get emailVerificationUnavailable =>
+      'Email verification is temporarily unavailable. Please try again later.';
+
+  @override
+  String get backToSignIn => 'Back to sign in';
+
+  @override
   String get inviteCode => 'Invite Code';
 
   @override
@@ -878,7 +933,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get subscription => 'Subscription';
 
   @override
-  String get paywallQuotaTitle => 'Daily Free Quota Reached';
+  String get paywallQuotaTitle => 'Monthly Free Quota Reached';
 
   @override
   String paywallQuotaBody(Object limit) {
@@ -892,6 +947,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get purchaseFailedRetry => 'Purchase failed, please try again';
 
   @override
+  String get purchaseRestored => 'Subscription restored';
+
+  @override
+  String get purchaseCancelled => 'Purchase cancelled';
+
+  @override
+  String get restorePurchases => 'Restore Purchase';
+
+  @override
   String get yearlyPlan => 'Yearly';
 
   @override
@@ -901,7 +965,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bestValue => 'Best Value';
 
   @override
-  String get yearlyBillingNote => '~\$4.17/mo, billed \$49.9/yr';
+  String get yearlyBillingNote => '~¥4.16/mo, billed ¥49.9/yr';
 
   @override
   String get billedMonthly => 'Billed monthly';

@@ -1,11 +1,12 @@
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http/http.dart' as http;
-import '../models/user_model.dart';
 import 'session_service.dart';
 import 'cloud_service.dart';
 
 class SubscriptionStatus {
+  static const int freeMonthlyLimit = 100;
+
   final bool isPremium;
   final String? subscriptionType;
   final int subscriptionExpiry;
@@ -17,7 +18,7 @@ class SubscriptionStatus {
     this.subscriptionType,
     this.subscriptionExpiry = 0,
     this.monthCount = 0,
-    this.monthlyLimit = 999,
+    this.monthlyLimit = freeMonthlyLimit,
   });
 
   bool get canRecord => isPremium || monthCount < monthlyLimit;
@@ -77,7 +78,7 @@ class QuotaService {
       subscriptionType: prefs.getString(_prefKeySubType),
       subscriptionExpiry: prefs.getInt(_prefKeySubExpiry) ?? 0,
       monthCount: prefs.getInt(_prefKeyMonthCount) ?? 0,
-      monthlyLimit: 999,
+      monthlyLimit: SubscriptionStatus.freeMonthlyLimit,
     );
   }
 
@@ -92,25 +93,33 @@ class QuotaService {
     if (userId == 'anonymous') return;
 
     try {
-      final resp = await http.get(
-        Uri.parse('${cloud.baseUrl}/api/voice/can-use'),
-        headers: {'Authorization': 'Bearer ${_getUserId()}'},
-      ).timeout(const Duration(seconds: 10));
+      final resp = await http
+          .get(
+            Uri.parse('${cloud.baseUrl}/api/voice/can-use'),
+            headers: {'Authorization': 'Bearer ${_getUserId()}'},
+          )
+          .timeout(const Duration(seconds: 10));
 
       if (resp.statusCode == 200) {
         final json = jsonDecode(resp.body) as Map<String, dynamic>;
         final prefs = await SharedPreferences.getInstance();
-        await prefs.setBool(_prefKeyIsPremium, json['isPremium'] as bool? ?? false);
+        await prefs.setBool(
+          _prefKeyIsPremium,
+          json['isPremium'] as bool? ?? false,
+        );
         final newCount = json['count'] as int? ?? 0;
         await prefs.setInt(_prefKeyMonthCount, newCount);
         await prefs.setString(_prefKeyMonth, _monthString());
-        _notify(SubscriptionStatus(
-          isPremium: json['isPremium'] as bool? ?? false,
-          subscriptionType: _status.subscriptionType,
-          subscriptionExpiry: _status.subscriptionExpiry,
-          monthCount: newCount,
-          monthlyLimit: json['limit'] as int? ?? 5,
-        ));
+        _notify(
+          SubscriptionStatus(
+            isPremium: json['isPremium'] as bool? ?? false,
+            subscriptionType: _status.subscriptionType,
+            subscriptionExpiry: _status.subscriptionExpiry,
+            monthCount: newCount,
+            monthlyLimit:
+                json['limit'] as int? ?? SubscriptionStatus.freeMonthlyLimit,
+          ),
+        );
       }
     } catch (_) {}
   }
@@ -135,10 +144,12 @@ class QuotaService {
     final cloud = CloudService.instance;
     if (!cloud.isConfigured) return;
     try {
-      await http.post(
-        Uri.parse('${cloud.baseUrl}/api/voice/record'),
-        headers: {'Authorization': 'Bearer ${_getUserId()}'},
-      ).timeout(const Duration(seconds: 10));
+      await http
+          .post(
+            Uri.parse('${cloud.baseUrl}/api/voice/record'),
+            headers: {'Authorization': 'Bearer ${_getUserId()}'},
+          )
+          .timeout(const Duration(seconds: 10));
     } catch (_) {}
   }
 
@@ -147,24 +158,37 @@ class QuotaService {
     if (!cloud.isConfigured) return;
 
     try {
-      final resp = await http.get(
-        Uri.parse('${cloud.baseUrl}/api/subscription/status'),
-        headers: {'Authorization': 'Bearer ${_getUserId()}'},
-      ).timeout(const Duration(seconds: 10));
+      final resp = await http
+          .get(
+            Uri.parse('${cloud.baseUrl}/api/subscription/status'),
+            headers: {'Authorization': 'Bearer ${_getUserId()}'},
+          )
+          .timeout(const Duration(seconds: 10));
 
       if (resp.statusCode == 200) {
         final json = jsonDecode(resp.body) as Map<String, dynamic>;
         final prefs = await SharedPreferences.getInstance();
-        await prefs.setBool(_prefKeyIsPremium, json['isPremium'] as bool? ?? false);
-        await prefs.setString(_prefKeySubType, json['subscriptionType'] as String? ?? '');
-        await prefs.setInt(_prefKeySubExpiry, json['subscriptionExpiry'] as int? ?? 0);
-        _notify(SubscriptionStatus(
-          isPremium: json['isPremium'] as bool? ?? false,
-          subscriptionType: json['subscriptionType'] as String?,
-          subscriptionExpiry: json['subscriptionExpiry'] as int? ?? 0,
-          monthCount: _status.monthCount,
-          monthlyLimit: 999,
-        ));
+        await prefs.setBool(
+          _prefKeyIsPremium,
+          json['isPremium'] as bool? ?? false,
+        );
+        await prefs.setString(
+          _prefKeySubType,
+          json['subscriptionType'] as String? ?? '',
+        );
+        await prefs.setInt(
+          _prefKeySubExpiry,
+          json['subscriptionExpiry'] as int? ?? 0,
+        );
+        _notify(
+          SubscriptionStatus(
+            isPremium: json['isPremium'] as bool? ?? false,
+            subscriptionType: json['subscriptionType'] as String?,
+            subscriptionExpiry: json['subscriptionExpiry'] as int? ?? 0,
+            monthCount: _status.monthCount,
+            monthlyLimit: SubscriptionStatus.freeMonthlyLimit,
+          ),
+        );
       }
     } catch (_) {}
   }
@@ -174,6 +198,10 @@ class QuotaService {
     String? subscriptionType,
     int? subscriptionExpiry,
     String? purchaseToken,
+    String? platform,
+    String? productId,
+    String? purchaseId,
+    String? verificationData,
   }) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_prefKeyIsPremium, isPremium);
@@ -183,25 +211,36 @@ class QuotaService {
     if (subscriptionExpiry != null) {
       await prefs.setInt(_prefKeySubExpiry, subscriptionExpiry);
     }
-    _notify(_status.copyWith(
-      isPremium: isPremium,
-      subscriptionType: subscriptionType,
-      subscriptionExpiry: subscriptionExpiry ?? _status.subscriptionExpiry,
-    ));
+    _notify(
+      _status.copyWith(
+        isPremium: isPremium,
+        subscriptionType: subscriptionType,
+        subscriptionExpiry: subscriptionExpiry ?? _status.subscriptionExpiry,
+      ),
+    );
 
     final cloud = CloudService.instance;
     if (!cloud.isConfigured) return;
     try {
-      await http.patch(
-        Uri.parse('${cloud.baseUrl}/api/subscription/sync'),
-        headers: {'Authorization': 'Bearer ${_getUserId()}'},
-        body: jsonEncode({
-          'isPremium': isPremium,
-          'subscriptionType': subscriptionType,
-          'subscriptionExpiry': subscriptionExpiry ?? 0,
-          'purchaseToken': purchaseToken,
-        }),
-      ).timeout(const Duration(seconds: 10));
+      await http
+          .patch(
+            Uri.parse('${cloud.baseUrl}/api/subscription/sync'),
+            headers: {
+              'Authorization': 'Bearer ${_getUserId()}',
+              'Content-Type': 'application/json',
+            },
+            body: jsonEncode({
+              'isPremium': isPremium,
+              'subscriptionType': subscriptionType,
+              'subscriptionExpiry': subscriptionExpiry ?? 0,
+              'purchaseToken': purchaseToken,
+              'platform': platform,
+              'productId': productId,
+              'purchaseId': purchaseId,
+              'verificationData': verificationData,
+            }),
+          )
+          .timeout(const Duration(seconds: 10));
     } catch (_) {}
   }
 
@@ -214,4 +253,3 @@ class QuotaService {
     onStatusChanged?.call(s);
   }
 }
-

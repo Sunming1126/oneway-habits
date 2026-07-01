@@ -317,6 +317,60 @@ class AppLocalizationsEs extends AppLocalizations {
   String get signInSubtitle => 'Inicia sesión con tu correo electrónico';
 
   @override
+  String get emailCodeLogin => 'Inicio con código por correo';
+
+  @override
+  String get emailPasswordLogin => 'Inicio con correo y contraseña';
+
+  @override
+  String get loginWithCode => 'Iniciar con código';
+
+  @override
+  String get loginWithPassword => 'Iniciar con contraseña';
+
+  @override
+  String get verificationCode => 'Código de verificación';
+
+  @override
+  String get sendVerificationCode => 'Enviar código';
+
+  @override
+  String get resendVerificationCode => 'Reenviar código';
+
+  @override
+  String get forgotPassword => '¿Olvidaste tu contraseña?';
+
+  @override
+  String get resetPassword => 'Restablecer contraseña';
+
+  @override
+  String get newPassword => 'Nueva contraseña';
+
+  @override
+  String get confirmPassword => 'Confirmar contraseña';
+
+  @override
+  String get passwordsDoNotMatch => 'Las dos contraseñas no coinciden';
+
+  @override
+  String get enterVerificationCode => 'Introduce el código de verificación';
+
+  @override
+  String get verificationCodeSent => 'Código enviado. Revisa tu correo.';
+
+  @override
+  String verificationCodeSentDebug(Object code) {
+    return 'Código generado: $code';
+  }
+
+  @override
+  String get emailVerificationUnavailable =>
+      'La verificación por correo no está disponible temporalmente. Inténtalo más tarde.';
+
+  @override
+  String get backToSignIn => 'Volver al inicio de sesión';
+
+  @override
   String get inviteCode => 'Código de invitación';
 
   @override
@@ -886,7 +940,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get subscription => 'Suscripción';
 
   @override
-  String get paywallQuotaTitle => 'Límite gratis alcanzado';
+  String get paywallQuotaTitle => 'Cuota mensual gratis alcanzada';
 
   @override
   String paywallQuotaBody(Object limit) {
@@ -900,6 +954,15 @@ class AppLocalizationsEs extends AppLocalizations {
   String get purchaseFailedRetry => 'Error en la compra, inténtalo de nuevo';
 
   @override
+  String get purchaseRestored => 'Suscripción restaurada';
+
+  @override
+  String get purchaseCancelled => 'Compra cancelada';
+
+  @override
+  String get restorePurchases => 'Restaurar compra';
+
+  @override
   String get yearlyPlan => 'Anual';
 
   @override
@@ -909,7 +972,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get bestValue => 'Mejor valor';
 
   @override
-  String get yearlyBillingNote => '~\$4.17/mes, facturado \$49.9/año';
+  String get yearlyBillingNote => '~¥4.16/mes, facturado ¥49.9/año';
 
   @override
   String get billedMonthly => 'Facturado mensualmente';

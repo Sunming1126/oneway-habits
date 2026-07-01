@@ -164,14 +164,19 @@ class _MainShellState extends State<MainShell>
   List<Widget> _buildScreens() {
     final user = SessionService.instance.currentUser;
     final isLoggedIn = SessionService.instance.isLoggedIn;
-    final userKey = ValueKey(user?.id ?? 'anonymous');
+    final userId = user?.id ?? 'anonymous';
     return [
-      HomeScreen(key: userKey, reloadTrigger: _homeReloadNotifier),
+      HomeScreen(
+        key: ValueKey('home-$userId'),
+        reloadTrigger: _homeReloadNotifier,
+      ),
       ExpenseScreen(
+        key: ValueKey('expense-$userId'),
         reloadTrigger: _expenseReloadNotifier,
         addTrigger: _expenseAddNotifier,
       ),
       _RecordScreen(
+        key: ValueKey('record-$userId'),
         initialTab: _recordTabIndex,
         onTabChanged: (tab) {
           setState(() => _recordTabIndex = tab);
@@ -179,6 +184,7 @@ class _MainShellState extends State<MainShell>
         journalReloadNotifier: _journalReloadNotifier,
       ),
       ProfileScreen(
+        key: ValueKey('profile-$userId'),
         user: user,
         isLoggedIn: isLoggedIn,
         onLogin: () async {
@@ -1929,6 +1935,7 @@ class _RecordScreen extends StatefulWidget {
   final ValueNotifier<int> journalReloadNotifier;
 
   const _RecordScreen({
+    super.key,
     required this.initialTab,
     required this.onTabChanged,
     required this.journalReloadNotifier,

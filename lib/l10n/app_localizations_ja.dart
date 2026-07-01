@@ -309,6 +309,59 @@ class AppLocalizationsJa extends AppLocalizations {
   String get signInSubtitle => 'メールアドレスでログイン';
 
   @override
+  String get emailCodeLogin => 'メール認証コードでログイン';
+
+  @override
+  String get emailPasswordLogin => 'メールとパスワードでログイン';
+
+  @override
+  String get loginWithCode => '認証コードでログイン';
+
+  @override
+  String get loginWithPassword => 'パスワードでログイン';
+
+  @override
+  String get verificationCode => '認証コード';
+
+  @override
+  String get sendVerificationCode => '認証コードを送信';
+
+  @override
+  String get resendVerificationCode => '再送信';
+
+  @override
+  String get forgotPassword => 'パスワードをお忘れですか？';
+
+  @override
+  String get resetPassword => 'パスワードをリセット';
+
+  @override
+  String get newPassword => '新しいパスワード';
+
+  @override
+  String get confirmPassword => 'パスワードを確認';
+
+  @override
+  String get passwordsDoNotMatch => '2つのパスワードが一致しません';
+
+  @override
+  String get enterVerificationCode => '認証コードを入力してください';
+
+  @override
+  String get verificationCodeSent => '認証コードを送信しました。メールをご確認ください。';
+
+  @override
+  String verificationCodeSentDebug(Object code) {
+    return '認証コードを生成しました: $code';
+  }
+
+  @override
+  String get emailVerificationUnavailable => 'メール認証は一時的に利用できません。後でもう一度お試しください。';
+
+  @override
+  String get backToSignIn => 'ログインに戻る';
+
+  @override
   String get inviteCode => '招待コード';
 
   @override
@@ -868,7 +921,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get subscription => 'サブスクリプション';
 
   @override
-  String get paywallQuotaTitle => '本日の無料回数を使い切りました';
+  String get paywallQuotaTitle => '今月の無料枠を使い切りました';
 
   @override
   String paywallQuotaBody(Object limit) {
@@ -882,6 +935,15 @@ class AppLocalizationsJa extends AppLocalizations {
   String get purchaseFailedRetry => '購入に失敗しました。もう一度お試しください';
 
   @override
+  String get purchaseRestored => '購読を復元しました';
+
+  @override
+  String get purchaseCancelled => '購入をキャンセルしました';
+
+  @override
+  String get restorePurchases => '購入を復元';
+
+  @override
   String get yearlyPlan => '年額プラン';
 
   @override
@@ -891,7 +953,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get bestValue => 'おすすめ';
 
   @override
-  String get yearlyBillingNote => '約 \$4.17/月、年額 \$49.9';
+  String get yearlyBillingNote => '約 ¥4.16/月、年額 ¥49.9';
 
   @override
   String get billedMonthly => '毎月自動更新';

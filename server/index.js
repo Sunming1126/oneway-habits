@@ -5,6 +5,10 @@ const fs   = require('fs');
 const path = require('path');
 const rateLimit = require('express-rate-limit');
 const crypto = require('crypto');
+let nodemailer = null;
+try {
+  nodemailer = require('nodemailer');
+} catch (_) {}
 
 const app    = express();
 app.set('trust proxy', 1);
@@ -17,6 +21,17 @@ const SALT = 'ChatBillSecretSalt2024';
 function hashPassword(passwordHash) {
   if (!passwordHash) return '';
   return crypto.createHmac('sha256', SALT).update(passwordHash).digest('hex');
+}
+
+function normalizeEmail(email) {
+  return String(email || '').trim().toLowerCase();
+}
+
+function hashEmailCode(email, purpose, code) {
+  return crypto
+    .createHmac('sha256', SALT)
+    .update(`${normalizeEmail(email)}:${purpose}:${String(code || '').trim()}`)
+    .digest('hex');
 }
 
 // ── Google Play Developer API ─────────────────────────────────
@@ -84,10 +99,14 @@ function loadMonthlyUsage(userId) {
 
 function saveMonthlyUsage(userId, data) {
   const key = getMonthKey();
-  save('usage_' + key + '_' + userId + '_', data);
+  save('usage_' + key + '_' + userId, data);
 }
 
-const FREE_MONTHLY_LIMIT = 999;
+const FREE_MONTHLY_LIMIT = 100;
+const APPLE_SUBSCRIPTION_PRODUCT_IDS = new Set([
+  'onesay_premium_monthly',
+  'onesay_premium_yearly',
+]);
 
 // ── Subscription Guardian ─────────────────────────────────────
 let _guardianInterval = null;
@@ -159,6 +178,9 @@ const authLimiter = rateLimit({
 app.use('/api/', apiLimiter);
 app.use('/api/auth/register', authLimiter);
 app.use('/api/auth/login', authLimiter);
+app.use('/api/auth/email-code/send', authLimiter);
+app.use('/api/auth/email-code/login', authLimiter);
+app.use('/api/auth/password/reset', authLimiter);
 
 const DATA_DIR = path.join(__dirname, 'data');
 if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -215,19 +237,230 @@ wss.on('connection', (ws) => {
 // ── Auth ─────────────────────────────────────────────────────
 
 const INVITE_CODE = '888999';
+const EMAIL_CODE_TTL_MS = 10 * 60 * 1000;
+const EMAIL_CODE_RESEND_MS = 60 * 1000;
+const EMAIL_CODE_MAX_ATTEMPTS = 5;
+const EMAIL_CODE_DAILY_LIMIT = 20;
+const EMAIL_CODE_PURPOSES = new Set(['login', 'register', 'reset_password']);
+
+function emailCodeKey(email, purpose) {
+  return `${purpose}:${normalizeEmail(email)}`;
+}
+
+function todayKey() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function generateEmailCode() {
+  return String(crypto.randomInt(100000, 1000000));
+}
+
+function smtpConfigured() {
+  return Boolean(
+    nodemailer &&
+      process.env.SMTP_HOST &&
+      process.env.SMTP_USER &&
+      process.env.SMTP_PASS
+  );
+}
+
+function emailCodeDebugEnabled() {
+  if (process.env.EMAIL_CODE_DEBUG) {
+    return process.env.EMAIL_CODE_DEBUG === 'true';
+  }
+  return process.env.NODE_ENV !== 'production';
+}
+
+function createMailTransport() {
+  if (!smtpConfigured()) return null;
+  const port = Number(process.env.SMTP_PORT || 465);
+  const secure = process.env.SMTP_SECURE
+    ? process.env.SMTP_SECURE === 'true'
+    : port === 465;
+  return nodemailer.createTransport({
+    host: process.env.SMTP_HOST,
+    port,
+    secure,
+    auth: {
+      user: process.env.SMTP_USER,
+      pass: process.env.SMTP_PASS,
+    },
+  });
+}
+
+function emailPurposeTitle(purpose) {
+  if (purpose === 'register') return '注册验证';
+  if (purpose === 'reset_password') return '重置密码';
+  return '登录验证';
+}
+
+async function sendVerificationEmail(email, purpose, code) {
+  const title = emailPurposeTitle(purpose);
+  const from = process.env.MAIL_FROM || process.env.SMTP_USER || 'OneSay';
+  const transport = createMailTransport();
+  if (!transport) {
+    if (!emailCodeDebugEnabled()) {
+      throw new Error('SMTP is not configured');
+    }
+    console.log(`[EmailCode] ${title} ${normalizeEmail(email)} code: ${code}`);
+    return { sent: false, debugCode: code };
+  }
+  await transport.sendMail({
+    from,
+    to: email,
+    subject: `OneSay ${title}验证码`,
+    text: `你的 OneSay ${title}验证码是：${code}\n\n验证码 10 分钟内有效。若非本人操作，请忽略这封邮件。`,
+    html: `
+      <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;line-height:1.6;color:#111827;">
+        <h2 style="margin:0 0 16px;">OneSay ${title}</h2>
+        <p>你的验证码是：</p>
+        <div style="font-size:32px;font-weight:700;letter-spacing:6px;margin:18px 0;">${code}</div>
+        <p>验证码 10 分钟内有效。若非本人操作，请忽略这封邮件。</p>
+      </div>
+    `,
+  });
+  return { sent: true };
+}
+
+function verifyEmailCode(email, purpose, code, options = {}) {
+  const consume = options.consume !== false;
+  const emailKey = normalizeEmail(email);
+  const submitted = String(code || '').trim();
+  if (!EMAIL_CODE_PURPOSES.has(purpose)) {
+    return { ok: false, status: 400, error: 'Invalid verification purpose' };
+  }
+  if (!emailKey || !/^\S+@\S+\.\S+$/.test(emailKey)) {
+    return { ok: false, status: 400, error: 'Invalid email' };
+  }
+  if (!/^\d{6}$/.test(submitted)) {
+    return { ok: false, status: 400, error: 'Invalid verification code' };
+  }
+  const codes = load('email_codes') || {};
+  const key = emailCodeKey(emailKey, purpose);
+  const record = codes[key];
+  if (!record) {
+    return { ok: false, status: 400, error: 'Verification code not found' };
+  }
+  if (Date.now() > record.expiresAt) {
+    delete codes[key];
+    save('email_codes', codes);
+    return { ok: false, status: 410, error: 'Verification code expired' };
+  }
+  if ((record.attempts || 0) >= EMAIL_CODE_MAX_ATTEMPTS) {
+    delete codes[key];
+    save('email_codes', codes);
+    return { ok: false, status: 429, error: 'Too many incorrect verification attempts' };
+  }
+  const expected = Buffer.from(record.codeHash || '', 'hex');
+  const actual = Buffer.from(hashEmailCode(emailKey, purpose, submitted), 'hex');
+  const matches =
+    expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
+  if (!matches) {
+    record.attempts = (record.attempts || 0) + 1;
+    codes[key] = record;
+    save('email_codes', codes);
+    return { ok: false, status: 400, error: 'Incorrect verification code' };
+  }
+  if (consume) {
+    delete codes[key];
+    save('email_codes', codes);
+  }
+  return { ok: true };
+}
+
+app.post('/api/auth/email-code/send', async (req, res) => {
+  const { email, purpose } = req.body;
+  const emailKey = normalizeEmail(email);
+  if (!emailKey || !/^\S+@\S+\.\S+$/.test(emailKey)) {
+    return res.status(400).json({ error: 'Invalid email' });
+  }
+  if (!EMAIL_CODE_PURPOSES.has(purpose)) {
+    return res.status(400).json({ error: 'Invalid verification purpose' });
+  }
+
+  const users = load('users') || {};
+  const user = users[emailKey];
+  if (purpose === 'register' && user) {
+    return res.status(409).json({ error: 'Email already registered' });
+  }
+  if ((purpose === 'login' || purpose === 'reset_password') && !user) {
+    return res.status(404).json({ error: 'Account not found' });
+  }
+
+  const codes = load('email_codes') || {};
+  const key = emailCodeKey(emailKey, purpose);
+  const existing = codes[key];
+  const now = Date.now();
+  if (existing && now - existing.sentAt < EMAIL_CODE_RESEND_MS) {
+    return res.status(429).json({ error: 'Verification code sent too frequently' });
+  }
+  const dateKey = todayKey();
+  const limits = load('email_code_limits') || {};
+  const limitKey = `${key}:${dateKey}`;
+  const dailyCount = limits[limitKey] || 0;
+  if (dailyCount >= EMAIL_CODE_DAILY_LIMIT) {
+    return res.status(429).json({ error: 'Daily verification code limit reached' });
+  }
+
+  const code = generateEmailCode();
+  codes[key] = {
+    codeHash: hashEmailCode(emailKey, purpose, code),
+    expiresAt: now + EMAIL_CODE_TTL_MS,
+    sentAt: now,
+    attempts: 0,
+  };
+  save('email_codes', codes);
+  limits[limitKey] = dailyCount + 1;
+  save('email_code_limits', limits);
+
+  try {
+    const result = await sendVerificationEmail(emailKey, purpose, code);
+    res.json({
+      ok: true,
+      expiresIn: Math.floor(EMAIL_CODE_TTL_MS / 1000),
+      ...(result.debugCode ? { debugCode: result.debugCode } : {}),
+    });
+  } catch (e) {
+    delete codes[key];
+    save('email_codes', codes);
+    limits[limitKey] = dailyCount;
+    save('email_code_limits', limits);
+    console.error('[EmailCode] send failed:', e.message);
+    res.status(500).json({ error: 'Failed to send verification email' });
+  }
+});
+
+app.post('/api/auth/email-code/login', (req, res) => {
+  const { email, code } = req.body;
+  const emailKey = normalizeEmail(email);
+  const users = load('users') || {};
+  const user = users[emailKey];
+  if (!user) return res.status(404).json({ error: 'Account not found' });
+
+  const verified = verifyEmailCode(emailKey, 'login', code);
+  if (!verified.ok) {
+    return res.status(verified.status).json({ error: verified.error });
+  }
+  res.json({ user });
+});
 
 app.post('/api/auth/register', (req, res) => {
-  const { userId, email, passwordHash, username, avatarColor, inviteCode } = req.body;
+  const { userId, email, passwordHash, username, avatarColor, inviteCode, emailCode } = req.body;
   if (!email || !passwordHash || !username || !userId) {
     return res.status(400).json({ error: 'Missing required fields' });
   }
-  if (inviteCode !== INVITE_CODE) {
+  const effectiveInviteCode = String(inviteCode || '').trim() || INVITE_CODE;
+  if (effectiveInviteCode !== INVITE_CODE) {
     return res.status(403).json({ error: 'Invalid invite code' });
   }
   const users = load('users') || {};
   const emailKey = email.trim().toLowerCase();
   if (users[emailKey]) {
     return res.status(409).json({ error: 'Email already registered' });
+  }
+  const verified = verifyEmailCode(emailKey, 'register', emailCode);
+  if (!verified.ok) {
+    return res.status(verified.status).json({ error: verified.error });
   }
   const user = {
     id: userId, email: emailKey,
@@ -265,6 +498,27 @@ app.post('/api/auth/login', (req, res) => {
       return res.status(401).json({ error: 'Incorrect password' });
     }
   }
+  res.json({ user });
+});
+
+app.post('/api/auth/password/reset', (req, res) => {
+  const { email, code, newPasswordHash } = req.body;
+  if (!email || !code || !newPasswordHash) {
+    return res.status(400).json({ error: 'Missing required fields' });
+  }
+  const users = load('users') || {};
+  const emailKey = normalizeEmail(email);
+  const user = users[emailKey];
+  if (!user) return res.status(404).json({ error: 'Account not found' });
+
+  const verified = verifyEmailCode(emailKey, 'reset_password', code);
+  if (!verified.ok) {
+    return res.status(verified.status).json({ error: verified.error });
+  }
+
+  user.passwordHash = hashPassword(newPasswordHash);
+  users[emailKey] = user;
+  save('users', users);
   res.json({ user });
 });
 
@@ -565,7 +819,16 @@ app.patch('/api/subscription/sync', async (req, res) => {
   const user = Object.values(users).find(u => u.id === userId);
   if (!user) return res.status(404).json({ error: 'User not found' });
 
-  const { isPremium, subscriptionType, subscriptionExpiry, purchaseToken } = req.body;
+  const {
+    isPremium,
+    subscriptionType,
+    subscriptionExpiry,
+    purchaseToken,
+    platform,
+    productId,
+    purchaseId,
+    verificationData,
+  } = req.body;
   const emailKey = user.email;
 
   if (isPremium === true && purchaseToken) {
@@ -584,6 +847,29 @@ app.patch('/api/subscription/sync', async (req, res) => {
       subscriptionType: subscriptionType || user.subscriptionType || null,
       subscriptionExpiry: googleExpirySec,
       purchaseToken,
+      purchasePlatform: 'android',
+      updatedAt: new Date().toISOString(),
+    };
+  } else if (
+    isPremium === true &&
+    platform === 'ios' &&
+    APPLE_SUBSCRIPTION_PRODUCT_IDS.has(productId)
+  ) {
+    const expirySec = Number(subscriptionExpiry || 0);
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (expirySec <= nowSec) {
+      return res.status(403).json({ error: 'Subscription has expired.' });
+    }
+    users[emailKey] = {
+      ...user,
+      isPremium: true,
+      subscriptionType: subscriptionType || user.subscriptionType || null,
+      subscriptionExpiry: expirySec,
+      purchaseToken: user.purchaseToken || null,
+      purchasePlatform: 'ios',
+      productId,
+      purchaseId: purchaseId || user.purchaseId || null,
+      appleReceiptData: verificationData || user.appleReceiptData || null,
       updatedAt: new Date().toISOString(),
     };
   } else {
