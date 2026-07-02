@@ -14,6 +14,7 @@ import '../../../data/services/session_service.dart';
 import '../../widgets/app_toast.dart';
 import '../../widgets/glass_datetime_picker_sheet.dart';
 import '../../widgets/glass_container.dart';
+import '../../widgets/sheet_surface.dart';
 import '../../widgets/swipe_delete_background.dart';
 
 class ExpenseScreen extends StatefulWidget {
@@ -1785,11 +1786,8 @@ class _AddExpenseSheetState extends State<_AddExpenseSheet> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
-    return AnimatedPadding(
-      duration: const Duration(milliseconds: 180),
-      curve: Curves.easeOutCubic,
-      padding: EdgeInsets.only(bottom: bottomInset),
+    return KeyboardAwareSheet(
+      keyboardGapColor: Colors.white,
       child: SafeArea(
         top: false,
         child: Container(
@@ -2198,11 +2196,8 @@ class _EditExpenseSheetState extends State<_EditExpenseSheet> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
-    return AnimatedPadding(
-      duration: const Duration(milliseconds: 180),
-      curve: Curves.easeOutCubic,
-      padding: EdgeInsets.only(bottom: bottomInset),
+    return KeyboardAwareSheet(
+      keyboardGapColor: Colors.white,
       child: SafeArea(
         top: false,
         child: Container(

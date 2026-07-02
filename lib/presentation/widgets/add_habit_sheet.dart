@@ -297,12 +297,8 @@ class _AddHabitSheetState extends State<AddHabitSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final bottom = MediaQuery.of(context).viewInsets.bottom;
     final maxH = MediaQuery.of(context).size.height * 0.90;
-    return AnimatedPadding(
-      duration: const Duration(milliseconds: 180),
-      curve: Curves.easeOutCubic,
-      padding: EdgeInsets.only(bottom: bottom),
+    return KeyboardAwareSheet(
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: maxH),
         child: SheetSurface(

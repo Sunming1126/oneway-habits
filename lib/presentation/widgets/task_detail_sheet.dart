@@ -215,12 +215,8 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
   Widget build(BuildContext context) {
     final task = widget.task;
     final l10n = context.l10n;
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
     return SizedBox.expand(
-      child: AnimatedPadding(
-        duration: const Duration(milliseconds: 180),
-        curve: Curves.easeOutCubic,
-        padding: EdgeInsets.only(bottom: bottomInset),
+      child: KeyboardAwareSheet(
         child: SheetSurface(
           child: Column(
             mainAxisSize: MainAxisSize.max,

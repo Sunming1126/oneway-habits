@@ -244,11 +244,7 @@ class _AddTaskSheetState extends State<AddTaskSheet>
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final bottom = MediaQuery.of(context).viewInsets.bottom;
-    return AnimatedPadding(
-      duration: const Duration(milliseconds: 180),
-      curve: Curves.easeOutCubic,
-      padding: EdgeInsets.only(bottom: bottom),
+    return KeyboardAwareSheet(
       child: SheetSurface(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
         child: SingleChildScrollView(

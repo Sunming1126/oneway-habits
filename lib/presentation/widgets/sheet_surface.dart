@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 /// Opaque warm-white surface for bottom sheets.
 /// Avoids BackdropFilter which turns gray when blurring the modal barrier.
 class SheetSurface extends StatelessWidget {
+  static const Color defaultColor = Color(0xFFF5F2FA);
+
   final Widget child;
   final EdgeInsetsGeometry? padding;
   final double borderRadius;
@@ -20,7 +22,7 @@ class SheetSurface extends StatelessWidget {
       padding: padding,
       decoration: BoxDecoration(
         // Warm off-white with a faint lavender tint — matches the morning-sky palette
-        color: const Color(0xFFF5F2FA),
+        color: defaultColor,
         borderRadius: BorderRadius.vertical(top: Radius.circular(borderRadius)),
         boxShadow: [
           BoxShadow(
@@ -31,6 +33,46 @@ class SheetSurface extends StatelessWidget {
         ],
       ),
       child: child,
+    );
+  }
+}
+
+class KeyboardAwareSheet extends StatelessWidget {
+  final Widget child;
+  final Color keyboardGapColor;
+  final Duration duration;
+  final Curve curve;
+
+  const KeyboardAwareSheet({
+    super.key,
+    required this.child,
+    this.keyboardGapColor = SheetSurface.defaultColor,
+    this.duration = const Duration(milliseconds: 180),
+    this.curve = Curves.easeOutCubic,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+
+    return Stack(
+      alignment: Alignment.bottomCenter,
+      children: [
+        if (bottomInset > 0)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: bottomInset + 2,
+            child: ColoredBox(color: keyboardGapColor),
+          ),
+        AnimatedPadding(
+          duration: duration,
+          curve: curve,
+          padding: EdgeInsets.only(bottom: bottomInset),
+          child: child,
+        ),
+      ],
     );
   }
 }

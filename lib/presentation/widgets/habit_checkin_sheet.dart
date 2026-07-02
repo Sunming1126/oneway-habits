@@ -105,13 +105,9 @@ class _HabitCheckInSheetState extends State<HabitCheckInSheet> {
   Widget build(BuildContext context) {
     final habit = widget.habit;
     final color = habit.color;
-    final bottom = MediaQuery.of(context).viewInsets.bottom;
     final isEdit = widget.existing != null;
 
-    return AnimatedPadding(
-      duration: const Duration(milliseconds: 180),
-      curve: Curves.easeOutCubic,
-      padding: EdgeInsets.only(bottom: bottom),
+    return KeyboardAwareSheet(
       child: SheetSurface(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),

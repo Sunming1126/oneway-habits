@@ -7,6 +7,7 @@ import '../../../data/services/cloud_service.dart';
 import '../../../data/services/database_service.dart';
 import '../../widgets/glass_datetime_picker_sheet.dart';
 import '../../widgets/glass_container.dart';
+import '../../widgets/sheet_surface.dart';
 
 class JournalScreen extends StatefulWidget {
   final ValueNotifier<int>? reloadTrigger;
@@ -537,11 +538,8 @@ class _EditJournalSheetState extends State<_EditJournalSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
-    return AnimatedPadding(
-      duration: const Duration(milliseconds: 180),
-      curve: Curves.easeOutCubic,
-      padding: EdgeInsets.only(bottom: bottomInset),
+    return KeyboardAwareSheet(
+      keyboardGapColor: Colors.white,
       child: SafeArea(
         top: false,
         child: Container(

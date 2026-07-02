@@ -65,6 +65,26 @@ class QuotaService {
     await _syncWithServer();
   }
 
+  Future<void> refreshForCurrentUser() async {
+    if (_getUserId() == 'anonymous') {
+      await resetForSignedOut();
+      return;
+    }
+    await _resetIfNewMonth();
+    await _syncWithServer();
+    await syncSubscriptionFromBackend();
+  }
+
+  Future<void> resetForSignedOut() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_prefKeyIsPremium, false);
+    await prefs.remove(_prefKeySubType);
+    await prefs.remove(_prefKeySubExpiry);
+    await prefs.setInt(_prefKeyMonthCount, 0);
+    await prefs.setString(_prefKeyMonth, _monthString());
+    _notify(const SubscriptionStatus());
+  }
+
   Future<void> _resetIfNewMonth() async {
     final prefs = await SharedPreferences.getInstance();
     final month = _monthString();
@@ -100,9 +120,12 @@ class QuotaService {
 
   Future<void> _syncWithServer() async {
     final cloud = CloudService.instance;
-    if (!cloud.isConfigured) return;
     final userId = _getUserId();
-    if (userId == 'anonymous') return;
+    if (userId == 'anonymous') {
+      await resetForSignedOut();
+      return;
+    }
+    if (!cloud.isConfigured) return;
 
     try {
       final resp = await http
@@ -165,6 +188,11 @@ class QuotaService {
   }
 
   Future<void> syncSubscriptionFromBackend() async {
+    if (_getUserId() == 'anonymous') {
+      await resetForSignedOut();
+      return;
+    }
+
     final cloud = CloudService.instance;
     if (!cloud.isConfigured) return;
 
@@ -214,6 +242,11 @@ class QuotaService {
     String? purchaseId,
     String? verificationData,
   }) async {
+    if (_getUserId() == 'anonymous') {
+      await resetForSignedOut();
+      return;
+    }
+
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_prefKeyIsPremium, isPremium);
     if (subscriptionType != null) {

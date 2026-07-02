@@ -6,6 +6,7 @@ import 'package:in_app_purchase_storekit/in_app_purchase_storekit.dart';
 import 'package:in_app_purchase_storekit/store_kit_2_wrappers.dart';
 import 'package:in_app_purchase_storekit/store_kit_wrappers.dart';
 import 'quota_service.dart';
+import 'session_service.dart';
 
 enum SubscriptionEventType {
   purchaseStarted,
@@ -218,6 +219,16 @@ class SubscriptionManager {
   }
 
   Future<void> _handlePurchaseDetails(PurchaseDetails purchase) async {
+    if (!SessionService.instance.isLoggedIn) {
+      debugPrint(
+        '[SubscriptionManager] Ignoring purchase update while signed out: ${purchase.productID}',
+      );
+      if (purchase.pendingCompletePurchase) {
+        _completePurchaseSilently(purchase);
+      }
+      return;
+    }
+
     final subType = _determineSubType(purchase);
 
     String? purchaseToken;
@@ -285,6 +296,11 @@ class SubscriptionManager {
   Future<bool> subscribeYearly() => _subscribe(_yearlyProduct);
 
   Future<bool> _subscribe(ProductDetails? product) async {
+    if (!SessionService.instance.isLoggedIn) {
+      debugPrint('[SubscriptionManager] Cannot subscribe while signed out');
+      return false;
+    }
+
     if (!_isConnected || product == null) {
       debugPrint(
         '[SubscriptionManager] Cannot subscribe: not connected or product unavailable',

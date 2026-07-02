@@ -33,6 +33,7 @@ import '../widgets/expense_confirm_sheet.dart';
 import '../widgets/journal_confirm_sheet.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/mood_picker.dart';
+import '../widgets/sheet_surface.dart';
 import '../widgets/paywall_dialog.dart';
 import '../widgets/guide_overlay.dart';
 import '../widgets/glass_container.dart';
@@ -5161,11 +5162,8 @@ class _ShellEditJournalSheetState extends State<_ShellEditJournalSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
-    return AnimatedPadding(
-      duration: const Duration(milliseconds: 180),
-      curve: Curves.easeOutCubic,
-      padding: EdgeInsets.only(bottom: bottomInset),
+    return KeyboardAwareSheet(
+      keyboardGapColor: Colors.white,
       child: SafeArea(
         top: false,
         child: Container(

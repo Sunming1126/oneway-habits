@@ -6,6 +6,7 @@ import 'apple_auth_service.dart';
 import 'database_service.dart';
 import 'cloud_service.dart';
 import 'google_auth_service.dart';
+import 'quota_service.dart';
 
 class SessionService {
   SessionService._();
@@ -68,9 +69,7 @@ class SessionService {
       );
       if (serverUser != null) {
         final user = await _syncServerUser(serverUser);
-        _currentUser = user;
-        await _saveSession(user.id);
-        return user;
+        return _activateSession(user);
       }
       if (emailCode != null && emailCode.trim().isNotEmpty) {
         throw Exception(appL10n().emailVerificationUnavailable);
@@ -82,9 +81,7 @@ class SessionService {
     final existing = await db.getUserByEmail(email);
     if (existing != null) throw Exception(appL10n().emailAlreadyRegistered);
     final user = await db.createUser(email, password, username);
-    _currentUser = user;
-    await _saveSession(user.id);
-    return user;
+    return _activateSession(user);
   }
 
   Future<UserModel> login(String email, String password) async {
@@ -108,9 +105,7 @@ class SessionService {
             googleId: serverUser['googleId'] as String?,
             appleId: serverUser['appleId'] as String?,
           );
-          _currentUser = user;
-          await _saveSession(user.id);
-          return user;
+          return _activateSession(user);
         }
       } catch (e) {
         cloudAuthError = e is Exception ? e : Exception(e.toString());
@@ -143,9 +138,7 @@ class SessionService {
     if (!db.verifyPassword(password, storedHash)) {
       throw Exception(appL10n().incorrectLoginPassword);
     }
-    _currentUser = user;
-    await _saveSession(user.id);
-    return user;
+    return _activateSession(user);
   }
 
   Future<EmailCodeSendResult> sendEmailCode(
@@ -173,9 +166,7 @@ class SessionService {
       throw Exception(appL10n().emailVerificationUnavailable);
     }
     final user = await _syncServerUser(serverUser);
-    _currentUser = user;
-    await _saveSession(user.id);
-    return user;
+    return _activateSession(user);
   }
 
   Future<UserModel> resetPassword(
@@ -197,9 +188,7 @@ class SessionService {
       throw Exception(appL10n().emailVerificationUnavailable);
     }
     final user = await _syncServerUser(serverUser);
-    _currentUser = user;
-    await _saveSession(user.id);
-    return user;
+    return _activateSession(user);
   }
 
   Future<UserModel> _syncServerUser(Map<String, dynamic> serverUser) {
@@ -220,6 +209,7 @@ class SessionService {
     _currentUser = null;
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('session_user_id');
+    await QuotaService.instance.resetForSignedOut();
     // Clear locally cached groups so the next user starts with a clean slate.
     await DatabaseService.instance.clearAllGroups();
   }
@@ -253,9 +243,7 @@ class SessionService {
         googleId: serverUser['googleId'] as String?,
         appleId: serverUser['appleId'] as String?,
       );
-      _currentUser = user;
-      await _saveSession(user.id);
-      return user;
+      return _activateSession(user);
     }
 
     // 云端不可用：本地也找不到（无网络 + 首次 Google 登录）
@@ -273,9 +261,7 @@ class SessionService {
         googleId: googleResult.googleId,
         appleId: existing.appleId,
       );
-      _currentUser = updated;
-      await _saveSession(updated.id);
-      return updated;
+      return _activateSession(updated);
     }
     final newUser = await db.createUser(
       googleResult.email,
@@ -283,9 +269,7 @@ class SessionService {
       googleResult.name,
       googleId: googleResult.googleId,
     );
-    _currentUser = newUser;
-    await _saveSession(newUser.id);
-    return newUser;
+    return _activateSession(newUser);
   }
 
   /// Apple 登录：触发 Apple OAuth 流程，将 Firebase Apple 用户同步到服务器和本地数据库。
@@ -315,9 +299,7 @@ class SessionService {
         googleId: serverUser['googleId'] as String?,
         appleId: (serverUser['appleId'] as String?) ?? appleResult.appleId,
       );
-      _currentUser = user;
-      await _saveSession(user.id);
-      return user;
+      return _activateSession(user);
     }
 
     final db = DatabaseService.instance;
@@ -332,9 +314,7 @@ class SessionService {
         googleId: existing.googleId,
         appleId: appleResult.appleId,
       );
-      _currentUser = updated;
-      await _saveSession(updated.id);
-      return updated;
+      return _activateSession(updated);
     }
 
     final newUser = await db.createUser(
@@ -343,9 +323,7 @@ class SessionService {
       appleResult.name,
       appleId: appleResult.appleId,
     );
-    _currentUser = newUser;
-    await _saveSession(newUser.id);
-    return newUser;
+    return _activateSession(newUser);
   }
 
   /// 退出 Google 登录（同时退出 Google 账号和 Firebase）。
@@ -367,6 +345,13 @@ class SessionService {
   Future<void> _saveSession(String userId) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('session_user_id', userId);
+  }
+
+  Future<UserModel> _activateSession(UserModel user) async {
+    _currentUser = user;
+    await _saveSession(user.id);
+    await QuotaService.instance.refreshForCurrentUser();
+    return user;
   }
 
   String encryptMessage(String text, String groupId) {

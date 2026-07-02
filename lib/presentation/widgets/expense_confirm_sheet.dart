@@ -9,6 +9,7 @@ import '../../data/services/database_service.dart';
 import '../../data/services/session_service.dart';
 import 'app_toast.dart';
 import 'glass_datetime_picker_sheet.dart';
+import 'sheet_surface.dart';
 
 class ExpenseConfirmSheet extends StatefulWidget {
   final double amount;
@@ -252,12 +253,8 @@ class _ExpenseConfirmSheetState extends State<ExpenseConfirmSheet> {
     final l10n = context.l10n;
     final progress = _remaining / _totalSeconds;
     final isIncome = _amount >= 0;
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
-
-    return AnimatedPadding(
-      duration: const Duration(milliseconds: 180),
-      curve: Curves.easeOutCubic,
-      padding: EdgeInsets.only(bottom: bottomInset),
+    return KeyboardAwareSheet(
+      keyboardGapColor: Colors.white,
       child: SafeArea(
         top: false,
         child: Container(

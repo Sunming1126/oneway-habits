@@ -187,11 +187,7 @@ class _MemoConfirmSheetState extends State<MemoConfirmSheet> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final progress = _remaining / _totalSeconds;
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
-    return AnimatedPadding(
-      duration: const Duration(milliseconds: 180),
-      curve: Curves.easeOutCubic,
-      padding: EdgeInsets.only(bottom: bottomInset),
+    return KeyboardAwareSheet(
       child: SafeArea(
         top: false,
         child: Container(

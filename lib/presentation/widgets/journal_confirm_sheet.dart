@@ -15,6 +15,7 @@ import '../../data/services/session_service.dart';
 import 'app_toast.dart';
 import 'glass_datetime_picker_sheet.dart';
 import 'mood_picker.dart';
+import 'sheet_surface.dart';
 
 class JournalConfirmSheet extends StatefulWidget {
   final String content;
@@ -289,11 +290,8 @@ class _JournalConfirmSheetState extends State<JournalConfirmSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
-    return AnimatedPadding(
-      duration: const Duration(milliseconds: 180),
-      curve: Curves.easeOutCubic,
-      padding: EdgeInsets.only(bottom: bottomInset),
+    return KeyboardAwareSheet(
+      keyboardGapColor: Colors.white,
       child: SafeArea(
         top: false,
         child: Container(
