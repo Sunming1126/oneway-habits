@@ -84,7 +84,11 @@ module.exports = {
       SMTP_USER: process.env.SMTP_USER || '',
       SMTP_PASS: process.env.SMTP_PASS || '',
       MAIL_FROM: process.env.MAIL_FROM || '',
-      EMAIL_CODE_DEBUG: process.env.EMAIL_CODE_DEBUG || ''
+      EMAIL_CODE_DEBUG: process.env.EMAIL_CODE_DEBUG || '',
+      APPLE_ISSUER_ID: process.env.APPLE_ISSUER_ID || '',
+      APPLE_KEY_ID: process.env.APPLE_KEY_ID || '',
+      APPLE_BUNDLE_ID: process.env.APPLE_BUNDLE_ID || '',
+      APPLE_PRIVATE_KEY: process.env.APPLE_PRIVATE_KEY || ''
     },
     instances: 1,
     exec_mode: 'fork',

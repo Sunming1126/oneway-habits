@@ -108,7 +108,8 @@ private enum OneSayTasksActivityManager {
       overdueCount: payload["overdueCount"] as? Int ?? 0,
       urgentCount: payload["urgentCount"] as? Int ?? 0,
       tasks: items,
-      updatedAt: Date()
+      updatedAt: Date(),
+      locale: payload["locale"] as? String
     )
   }
 }

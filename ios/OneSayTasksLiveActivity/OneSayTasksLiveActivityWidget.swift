@@ -11,7 +11,7 @@ struct OneSayTasksLiveActivityWidget: Widget {
     } dynamicIsland: { context in
       DynamicIsland {
         DynamicIslandExpandedRegion(.leading) {
-          Text(taskCountText(context.state.count))
+          Text(taskCountText(context.state.count, locale: context.state.locale))
             .font(.headline)
             .foregroundStyle(.primary)
         }
@@ -36,7 +36,7 @@ struct OneSayTasksLiveActivityWidget: Widget {
                 .foregroundStyle(first.isDueSoon ? .red : .primary)
             }
           } else {
-            Text(countOnlyText(context.state.count))
+            Text(countOnlyText(context.state.count, locale: context.state.locale))
               .font(.subheadline.weight(.semibold))
               .lineLimit(1)
           }
@@ -62,19 +62,19 @@ private struct OneSayTasksLockScreenView: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
       HStack(spacing: 10) {
-        Text(taskCountText(state.count))
+        Text(taskCountText(state.count, locale: state.locale))
           .font(.system(size: 18, weight: .bold, design: .rounded))
           .foregroundStyle(.black)
 
         if state.overdueCount > 0 {
-          Text(overdueText(state.overdueCount))
+          Text(overdueText(state.overdueCount, locale: state.locale))
             .font(.system(size: 13, weight: .semibold, design: .rounded))
             .foregroundStyle(.red.opacity(0.72))
             .lineLimit(1)
         }
 
         if state.urgentCount > 0 {
-          Text(urgentText(state.urgentCount))
+          Text(urgentText(state.urgentCount, locale: state.locale))
             .font(.system(size: 13, weight: .bold, design: .rounded))
             .foregroundStyle(.red)
             .padding(.horizontal, 10)
@@ -106,7 +106,7 @@ private struct OneSayTasksLockScreenView: View {
           Image(systemName: "lock.fill")
             .font(.system(size: 14, weight: .semibold))
             .foregroundStyle(.secondary)
-          Text(countOnlyText(state.count))
+          Text(countOnlyText(state.count, locale: state.locale))
             .font(.system(size: 16, weight: .semibold, design: .rounded))
             .foregroundStyle(.black)
           Spacer()
@@ -150,22 +150,53 @@ private struct OneSayTaskRow: View {
   }
 }
 
-private func isChineseLocale() -> Bool {
-  Locale.preferredLanguages.first?.hasPrefix("zh") == true
+private func currentLanguageCode(_ locale: String?) -> String {
+  if let code = locale {
+    if code.hasPrefix("zh") { return "zh" }
+    if code.hasPrefix("es") { return "es" }
+    if code.hasPrefix("ja") { return "ja" }
+    return "en"
+  }
+  // Fallback to system language for older activities without a locale.
+  let preferred = Locale.preferredLanguages.first ?? ""
+  if preferred.hasPrefix("zh") { return "zh" }
+  if preferred.hasPrefix("es") { return "es" }
+  if preferred.hasPrefix("ja") { return "ja" }
+  return "en"
 }
 
-private func taskCountText(_ count: Int) -> String {
-  isChineseLocale() ? "\(count)件待办" : "\(count) tasks"
+private func taskCountText(_ count: Int, locale: String?) -> String {
+  switch currentLanguageCode(locale) {
+  case "zh": return "\(count)件待办"
+  case "es": return "\(count) tareas"
+  case "ja": return "\(count)件のタスク"
+  default: return "\(count) tasks"
+  }
 }
 
-private func overdueText(_ count: Int) -> String {
-  isChineseLocale() ? "\(count)件事已逾期" : "\(count) overdue"
+private func overdueText(_ count: Int, locale: String?) -> String {
+  switch currentLanguageCode(locale) {
+  case "zh": return "\(count)件事已逾期"
+  case "es": return "\(count) atrasadas"
+  case "ja": return "\(count)件期限超過"
+  default: return "\(count) overdue"
+  }
 }
 
-private func urgentText(_ count: Int) -> String {
-  isChineseLocale() ? "\(count)项紧急" : "\(count) urgent"
+private func urgentText(_ count: Int, locale: String?) -> String {
+  switch currentLanguageCode(locale) {
+  case "zh": return "\(count)项紧急"
+  case "es": return "\(count) urgentes"
+  case "ja": return "\(count)件緊急"
+  default: return "\(count) urgent"
+  }
 }
 
-private func countOnlyText(_ count: Int) -> String {
-  isChineseLocale() ? "还有 \(count) 件待办" : "\(count) tasks remaining"
+private func countOnlyText(_ count: Int, locale: String?) -> String {
+  switch currentLanguageCode(locale) {
+  case "zh": return "还有 \(count) 件待办"
+  case "es": return "\(count) tareas restantes"
+  case "ja": return "残り \(count) 件"
+  default: return "\(count) tasks remaining"
+  }
 }

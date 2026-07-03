@@ -1023,6 +1023,20 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get voiceLoginRequired => 'Inicia sesión para usar la voz';
+
+  @override
+  String memberLoginPrompt(Object limit) {
+    return 'Inicia sesión para $limit grabaciones de voz gratis/mes';
+  }
+
+  @override
+  String get manageSubscription => 'Gestionar suscripción';
+
+  @override
+  String get requestRefund => 'Solicitar reembolso';
+
+  @override
   String get upgradeToPremium => 'Mejorar a Premium';
 
   @override

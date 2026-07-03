@@ -256,6 +256,14 @@ class _MainShellState extends State<MainShell>
   }
 
   Future<void> _startRecording() async {
+    if (!SessionService.instance.isLoggedIn) {
+      HapticFeedback.lightImpact();
+      _showVoiceProblemToast(
+        message: context.l10n.voiceLoginRequired,
+        icon: Icons.lock_outline_rounded,
+      );
+      return;
+    }
     final status = QuotaService.instance.status;
     if (!status.canRecord) {
       _showQuotaPaywall();

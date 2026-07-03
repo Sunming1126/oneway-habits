@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/locale/app_localizations_lookup.dart';
+import '../../core/locale/locale_service.dart';
 import '../models/task_model.dart';
 
 enum LockScreenPrivacyMode {
@@ -74,6 +75,7 @@ class LockScreenLiveActivityService extends ChangeNotifier {
           .where((task) => task.priority == TaskPriority.high)
           .length,
       'tasks': activeTasks.take(3).map(_taskPayload).toList(),
+      'locale': LocaleService.instance.localeCode,
     };
 
     await _invokeSafely('syncTasksActivity', payload);

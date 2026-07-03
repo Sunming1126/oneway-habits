@@ -1902,6 +1902,30 @@ abstract class AppLocalizations {
   /// **'{used}/{total} voice records used this month'**
   String remainingQuota(Object total, Object used);
 
+  /// No description provided for @voiceLoginRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Please sign in to use voice'**
+  String get voiceLoginRequired;
+
+  /// No description provided for @memberLoginPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in for {limit} free voice records/month'**
+  String memberLoginPrompt(Object limit);
+
+  /// No description provided for @manageSubscription.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage subscription'**
+  String get manageSubscription;
+
+  /// No description provided for @requestRefund.
+  ///
+  /// In en, this message translates to:
+  /// **'Request refund'**
+  String get requestRefund;
+
   /// No description provided for @upgradeToPremium.
   ///
   /// In en, this message translates to:

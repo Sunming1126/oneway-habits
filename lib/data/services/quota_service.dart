@@ -286,48 +286,68 @@ class QuotaService {
     debugPrint(
       '[QuotaService] applySubscription: PATCH ${cloud.baseUrl}/api/subscription/sync',
     );
-    try {
-      final resp = await http
-          .patch(
-            Uri.parse('${cloud.baseUrl}/api/subscription/sync'),
-            headers: {
-              'Authorization': 'Bearer ${_getUserId()}',
-              'Content-Type': 'application/json',
-            },
-            body: jsonEncode({
-              'isPremium': isPremium,
-              'subscriptionType': subscriptionType,
-              'subscriptionExpiry': subscriptionExpiry ?? 0,
-              'purchaseToken': purchaseToken,
-              'platform': platform,
-              'productId': productId,
-              'purchaseId': purchaseId,
-              'verificationData': verificationData,
-              'isRestore': isRestore,
-              'appleOriginalTransactionId': appleOriginalTransactionId,
-              'appAccountToken': appAccountToken,
-            }),
-          )
-          .timeout(const Duration(seconds: 10));
+    final uri = Uri.parse('${cloud.baseUrl}/api/subscription/sync');
+    final headers = {
+      'Authorization': 'Bearer ${_getUserId()}',
+      'Content-Type': 'application/json',
+    };
+    final body = jsonEncode({
+      'isPremium': isPremium,
+      'subscriptionType': subscriptionType,
+      'subscriptionExpiry': subscriptionExpiry ?? 0,
+      'purchaseToken': purchaseToken,
+      'platform': platform,
+      'productId': productId,
+      'purchaseId': purchaseId,
+      'verificationData': verificationData,
+      'isRestore': isRestore,
+      'appleOriginalTransactionId': appleOriginalTransactionId,
+      'appAccountToken': appAccountToken,
+    });
 
-      final bodyPreview = resp.body.length > 500
-          ? '${resp.body.substring(0, 500)}...(${resp.body.length} chars)'
-          : resp.body;
+    // Retry transient network errors (e.g. TLS handshake interruptions).
+    http.Response? resp;
+    for (var attempt = 1; attempt <= 3; attempt++) {
+      try {
+        resp = await http
+            .patch(uri, headers: headers, body: body)
+            .timeout(const Duration(seconds: 10));
+        break;
+      } catch (e) {
+        debugPrint(
+          '[QuotaService] applySubscription: attempt $attempt network error: $e',
+        );
+        if (attempt < 3) {
+          await Future.delayed(const Duration(seconds: 1));
+          continue;
+        }
+        debugPrint('[QuotaService] subscription sync error after retries: $e');
+        _lastSubscriptionErrorMessage = appL10n().purchaseFailedRetry;
+        await syncSubscriptionFromBackend();
+        return false;
+      }
+    }
+
+    try {
+      final response = resp!;
+      final bodyPreview = response.body.length > 500
+          ? '${response.body.substring(0, 500)}...(${response.body.length} chars)'
+          : response.body;
       debugPrint(
-        '[QuotaService] applySubscription: response status=${resp.statusCode}, '
+        '[QuotaService] applySubscription: response status=${response.statusCode}, '
         'body=$bodyPreview',
       );
 
-      if (resp.statusCode < 200 || resp.statusCode >= 300) {
+      if (response.statusCode < 200 || response.statusCode >= 300) {
         debugPrint(
-          '[QuotaService] subscription sync failed: ${resp.statusCode} ${resp.body}',
+          '[QuotaService] subscription sync failed: ${response.statusCode} ${response.body}',
         );
-        _lastSubscriptionErrorMessage = _subscriptionErrorMessage(resp.body);
+        _lastSubscriptionErrorMessage = _subscriptionErrorMessage(response.body);
         await syncSubscriptionFromBackend();
         return false;
       }
 
-      final json = jsonDecode(resp.body) as Map<String, dynamic>;
+      final json = jsonDecode(response.body) as Map<String, dynamic>;
       final serverIsPremium = json['isPremium'] as bool? ?? isPremium;
       debugPrint(
         '[QuotaService] applySubscription: serverIsPremium=$serverIsPremium '

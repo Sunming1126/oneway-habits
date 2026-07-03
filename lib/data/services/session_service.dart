@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/locale/app_localizations_lookup.dart';
 import '../models/user_model.dart';
@@ -7,6 +9,7 @@ import 'database_service.dart';
 import 'cloud_service.dart';
 import 'google_auth_service.dart';
 import 'quota_service.dart';
+import 'subscription_manager.dart';
 
 class SessionService {
   SessionService._();
@@ -351,6 +354,11 @@ class SessionService {
     _currentUser = user;
     await _saveSession(user.id);
     await QuotaService.instance.refreshForCurrentUser();
+    // Silently restore Apple purchases so a returning subscriber is
+    // recognised automatically without a manual "restore" button.
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+      unawaited(SubscriptionManager.instance.restorePurchases(silent: true));
+    }
     return user;
   }
 

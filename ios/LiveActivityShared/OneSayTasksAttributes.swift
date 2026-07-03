@@ -21,6 +21,7 @@ struct OneSayTasksAttributes: ActivityAttributes {
     let urgentCount: Int
     let tasks: [OneSayTaskItem]
     let updatedAt: Date
+    let locale: String?
 
     var showsTitles: Bool {
       privacyMode == "titles"

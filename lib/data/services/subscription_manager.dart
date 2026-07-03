@@ -97,6 +97,7 @@ class SubscriptionManager {
 
       if (SessionService.instance.isLoggedIn) {
         unawaited(QuotaService.instance.syncSubscriptionFromBackend());
+        unawaited(restorePurchases(silent: true));
       }
     } catch (e) {
       debugPrint('[SubscriptionManager] Init error: $e');

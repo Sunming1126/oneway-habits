@@ -440,27 +440,32 @@ class CloudService {
     String passwordHash,
   ) async {
     if (!isConfigured) return null;
-    try {
-      final resp = await http.post(
-        Uri.parse('$_baseUrl/api/auth/login'),
-        headers: _headers,
-        body: jsonEncode({'email': email, 'passwordHash': passwordHash}),
-      );
-      if (resp.statusCode == 200) {
-        final data = jsonDecode(resp.body) as Map<String, dynamic>;
-        return data['user'] as Map<String, dynamic>?;
+    final uri = Uri.parse('$_baseUrl/api/auth/login');
+    final body = jsonEncode({'email': email, 'passwordHash': passwordHash});
+    http.Response? resp;
+    for (var attempt = 1; attempt <= 3; attempt++) {
+      try {
+        resp = await http
+            .post(uri, headers: _headers, body: body)
+            .timeout(const Duration(seconds: 10));
+        break;
+      } catch (e) {
+        debugPrint('[CloudService] login attempt $attempt error: $e');
+        if (attempt < 3) {
+          await Future.delayed(const Duration(seconds: 1));
+          continue;
+        }
+        return null;
       }
-      if (resp.statusCode == 404) throw Exception('Account not found');
-      if (resp.statusCode == 401) throw Exception('Incorrect password');
-      return null;
-    } catch (e) {
-      if (e is Exception &&
-          (e.toString().contains('not found') ||
-              e.toString().contains('Incorrect'))) {
-        rethrow;
-      }
-      return null;
     }
+    if (resp == null) return null;
+    if (resp.statusCode == 200) {
+      final data = jsonDecode(resp.body) as Map<String, dynamic>;
+      return data['user'] as Map<String, dynamic>?;
+    }
+    if (resp.statusCode == 404) throw Exception('Account not found');
+    if (resp.statusCode == 401) throw Exception('Incorrect password');
+    return null;
   }
 
   /// 在服务器通过 Google 登录。传入 Google ID token 的解码信息。

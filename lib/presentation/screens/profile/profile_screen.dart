@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/locale/l10n_extension.dart';
 import '../../../core/locale/locale_service.dart';
@@ -1961,6 +1962,47 @@ class _SubscriptionCard extends StatelessWidget {
     return '${date.year}/${date.month.toString().padLeft(2, '0')}/${date.day.toString().padLeft(2, '0')}';
   }
 
+  Future<void> _launchUrl(String url) async {
+    final uri = Uri.parse(url);
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+  }
+
+  Widget _subscriptionActionChip({
+    required String label,
+    required IconData icon,
+    required VoidCallback onTap,
+    Color? color,
+  }) {
+    final c = color ?? AppColors.accent;
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: c.withValues(alpha: 0.10),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 15, color: c),
+            const SizedBox(width: 4),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: c,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -2075,21 +2117,49 @@ class _SubscriptionCard extends StatelessWidget {
                 ],
               ),
             ],
+            if (isPremium) ...[
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  _subscriptionActionChip(
+                    label: l10n.manageSubscription,
+                    icon: Icons.manage_accounts_outlined,
+                    onTap: () => _launchUrl(
+                      'https://apps.apple.com/account/subscriptions',
+                    ),
+                  ),
+                  _subscriptionActionChip(
+                    label: l10n.requestRefund,
+                    icon: Icons.receipt_long_outlined,
+                    color: AppColors.muted,
+                    onTap: () => _launchUrl(
+                      'https://reportaproblem.apple.com',
+                    ),
+                  ),
+                ],
+              ),
+            ],
             if (!isPremium) ...[
               const SizedBox(height: 8),
               Row(
                 children: [
                   Icon(
-                    Icons.calendar_today_outlined,
+                    SessionService.instance.isLoggedIn
+                        ? Icons.calendar_today_outlined
+                        : Icons.lock_outline_rounded,
                     size: 14,
                     color: AppColors.muted.withValues(alpha: 0.6),
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    l10n.remainingQuota(
-                      '${status.monthCount}',
-                      '${status.monthlyLimit}',
-                    ),
+                    SessionService.instance.isLoggedIn
+                        ? l10n.remainingQuota(
+                            '${status.monthCount}',
+                            '${status.monthlyLimit}',
+                          )
+                        : l10n.memberLoginPrompt('${status.monthlyLimit}'),
                     style: TextStyle(
                       fontSize: 12,
                       color: AppColors.muted.withValues(alpha: 0.6),
@@ -2097,18 +2167,20 @@ class _SubscriptionCard extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 6),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  value: status.monthCount / status.monthlyLimit,
-                  backgroundColor: AppColors.muted.withValues(alpha: 0.15),
-                  valueColor: AlwaysStoppedAnimation(
-                    status.remainingFree == 0 ? AppColors.accentRed : accent,
+              if (SessionService.instance.isLoggedIn) ...[
+                const SizedBox(height: 6),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: status.monthCount / status.monthlyLimit,
+                    backgroundColor: AppColors.muted.withValues(alpha: 0.15),
+                    valueColor: AlwaysStoppedAnimation(
+                      status.remainingFree == 0 ? AppColors.accentRed : accent,
+                    ),
+                    minHeight: 4,
                   ),
-                  minHeight: 4,
                 ),
-              ),
+              ],
             ],
           ],
         ),

@@ -1,7 +1,7 @@
 name: chatbill
 description: "OneSay: Voice Memo — AI Voice Note & Habit Tracker"
 publish_to: 'none'
-version: 1.0.0+15
+version: 1.0.0+19
 
 environment:
   sdk: ^3.11.5
@@ -63,7 +63,7 @@ dependencies:
   # Google Play Billing
   in_app_purchase: ^3.2.3
   in_app_purchase_android: ^0.4.0+11
-  in_app_purchase_storekit: ^0.4.10
+  url_launcher: ^6.3.2
 
 dev_dependencies:
   flutter_test:

@@ -994,6 +994,20 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get voiceLoginRequired => '请登录后使用';
+
+  @override
+  String memberLoginPrompt(Object limit) {
+    return '登录后可享受 $limit 条免费语音记录';
+  }
+
+  @override
+  String get manageSubscription => '管理订阅';
+
+  @override
+  String get requestRefund => '申请退款';
+
+  @override
   String get upgradeToPremium => '升级为 Premium';
 
   @override

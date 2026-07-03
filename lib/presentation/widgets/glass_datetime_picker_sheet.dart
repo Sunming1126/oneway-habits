@@ -27,7 +27,7 @@ class GlassDateTimePickerSheet extends StatefulWidget {
     required this.lastDate,
     this.allowAllDay = false,
     this.initialAllDay = false,
-    this.minuteStep = 5,
+    this.minuteStep = 1,
     this.title,
   });
 
@@ -74,7 +74,7 @@ class GlassDateTimePickerSheet extends StatefulWidget {
   static Future<TimeOfDay?> pickTime(
     BuildContext context, {
     TimeOfDay? initialTime,
-    int minuteStep = 5,
+    int minuteStep = 1,
     String? title,
   }) async {
     final now = DateTime.now();
@@ -106,7 +106,7 @@ class GlassDateTimePickerSheet extends StatefulWidget {
     required DateTime lastDate,
     bool allowAllDay = false,
     bool initialAllDay = false,
-    int minuteStep = 5,
+    int minuteStep = 1,
     String? title,
   }) {
     return showModalBottomSheet<DateTime>(

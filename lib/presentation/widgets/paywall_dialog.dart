@@ -108,31 +108,6 @@ class _PaywallDialogState extends State<PaywallDialog> {
     );
   }
 
-  Future<void> _restorePurchases() async {
-    if (_busy) return;
-    setState(() {
-      _purchasingPlan = null;
-      _restoring = true;
-    });
-    _startPurchaseTimeout();
-    try {
-      await widget.subscriptionManager.restorePurchases();
-    } catch (_) {
-      if (!mounted) return;
-      _purchaseTimeout?.cancel();
-      setState(() {
-        _purchasingPlan = null;
-        _restoring = false;
-      });
-      showAppToast(
-        context,
-        message: context.l10n.purchaseFailedRetry,
-        icon: Icons.error_outline_rounded,
-        accent: AppColors.accentRed,
-      );
-    }
-  }
-
   void _startPurchaseTimeout({
     Duration duration = const Duration(seconds: 90),
     String? timeoutMessage,
@@ -426,19 +401,6 @@ class _PaywallDialogState extends State<PaywallDialog> {
                 ),
               ),
               const SizedBox(height: 12),
-
-              TextButton.icon(
-                onPressed: _busy ? null : _restorePurchases,
-                icon: _restoring
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.restore_rounded, size: 18),
-                label: Text(context.l10n.restorePurchases),
-              ),
-              const SizedBox(height: 6),
 
               // Not now
               TextButton(

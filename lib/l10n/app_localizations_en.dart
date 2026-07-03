@@ -1015,6 +1015,20 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get voiceLoginRequired => 'Please sign in to use voice';
+
+  @override
+  String memberLoginPrompt(Object limit) {
+    return 'Sign in for $limit free voice records/month';
+  }
+
+  @override
+  String get manageSubscription => 'Manage subscription';
+
+  @override
+  String get requestRefund => 'Request refund';
+
+  @override
   String get upgradeToPremium => 'Upgrade to Premium';
 
   @override

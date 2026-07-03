@@ -5,6 +5,8 @@ const fs   = require('fs');
 const path = require('path');
 const rateLimit = require('express-rate-limit');
 const crypto = require('crypto');
+const https = require('https');
+const jwt = require('jsonwebtoken');
 let nodemailer = null;
 try {
   nodemailer = require('nodemailer');
@@ -107,6 +109,81 @@ const APPLE_SUBSCRIPTION_PRODUCT_IDS = new Set([
   'onesay_premium_monthly',
   'onesay_premium_yearly',
 ]);
+
+// ── App Store Server API ──────────────────────────────────────
+function makeAppleApiToken() {
+  const issuerId = process.env.APPLE_ISSUER_ID;
+  const keyId = process.env.APPLE_KEY_ID;
+  const bundleId = process.env.APPLE_BUNDLE_ID;
+  const privateKey = process.env.APPLE_PRIVATE_KEY;
+  if (!issuerId || !keyId || !bundleId || !privateKey) return null;
+  const now = Math.floor(Date.now() / 1000);
+  return jwt.sign(
+    {
+      iss: issuerId,
+      iat: now,
+      exp: now + 5 * 60,
+      aud: 'appstoreconnect-v1',
+      bid: bundleId,
+    },
+    privateKey,
+    { algorithm: 'ES256', header: { alg: 'ES256', kid: keyId, typ: 'JWT' } }
+  );
+}
+
+function appleApiGet(host, requestPath) {
+  return new Promise((resolve, reject) => {
+    const token = makeAppleApiToken();
+    if (!token) { reject(new Error('Apple API credentials not configured')); return; }
+    const req = https.get(
+      { host, path: requestPath, headers: { Authorization: `Bearer ${token}` } },
+      (res) => {
+        let body = '';
+        res.on('data', (d) => { body += d; });
+        res.on('end', () => resolve({ status: res.statusCode, body }));
+      }
+    );
+    req.on('error', reject);
+    req.setTimeout(10000, () => { req.destroy(new Error('Apple API timeout')); });
+  });
+}
+
+// Returns { isActive, expirySec, status } or null on failure.
+// status: 1=active, 2=expired, 3=in_billing_retry_period, 4=in_grace_period, 5=revoked
+async function verifyAppleSubscription(originalTransactionId, environment, productId) {
+  const host = environment === 'Sandbox'
+    ? 'api.storekit-sandbox.itunes.apple.com'
+    : 'api.storekit.itunes.apple.com';
+  try {
+    const { status, body } = await appleApiGet(
+      host,
+      `/inApps/v1/subscriptions/${encodeURIComponent(originalTransactionId)}`
+    );
+    if (status !== 200) {
+      console.error('[AppleAPI] status query failed:', status, body);
+      return null;
+    }
+    const parsed = JSON.parse(body);
+    const groups = Array.isArray(parsed.data) ? parsed.data : [];
+    let best = null;
+    for (const group of groups) {
+      const txs = Array.isArray(group.lastTransactions) ? group.lastTransactions : [];
+      for (const tx of txs) {
+        if (productId && tx.productId && tx.productId !== productId) continue;
+        const txExpiry = Number(tx.expiresDate || 0);
+        if (!best || txExpiry > Number(best.expiresDate || 0)) best = tx;
+      }
+    }
+    if (!best) return null;
+    const isActive = best.status === 1 || best.status === 4;
+    const expiryMs = Number(best.expiresDate || 0);
+    const expirySec = expiryMs > 0 ? Math.floor(expiryMs / 1000) : 0;
+    return { isActive, expirySec, status: best.status };
+  } catch (e) {
+    console.error('[AppleAPI] verify error:', e.message);
+    return null;
+  }
+}
 
 function normalizeAppleEntitlementValue(value) {
   const normalized = String(value || '').trim();
@@ -957,16 +1034,6 @@ app.patch('/api/subscription/sync', async (req, res) => {
       });
     }
 
-    const appleExpirySec = appleExpirySecondsFromPayload(appleTransactionPayload);
-    const clientExpirySec = Number(subscriptionExpiry || 0);
-    const expirySec = appleExpirySec > 0 ? appleExpirySec : clientExpirySec;
-    const nowSec = Math.floor(Date.now() / 1000);
-    if (expirySec <= nowSec) {
-      return res.status(403).json({
-        code: 'APPLE_SUBSCRIPTION_EXPIRED',
-        error: 'Subscription has expired.',
-      });
-    }
     const receiptHash = appleReceiptHash(verificationData);
     const normalizedOriginalTransactionId =
       normalizeAppleEntitlementValue(appleTransactionPayload?.originalTransactionId) ||
@@ -976,6 +1043,35 @@ app.patch('/api/subscription/sync', async (req, res) => {
       normalizeAppleEntitlementValue(purchaseId) || normalizedTransactionId;
     const transactionKey =
       normalizedOriginalTransactionId || normalizedPurchaseId || receiptHash;
+
+    const environment = normalizeAppleEntitlementValue(appleTransactionPayload?.environment);
+    const appleVerified = normalizedOriginalTransactionId
+      ? await verifyAppleSubscription(normalizedOriginalTransactionId, environment, effectiveProductId)
+      : null;
+
+    let expirySec;
+    if (appleVerified) {
+      if (!appleVerified.isActive) {
+        return res.status(403).json({
+          code: 'APPLE_SUBSCRIPTION_EXPIRED',
+          error: 'Subscription has expired.',
+        });
+      }
+      expirySec = appleVerified.expirySec;
+    } else {
+      // Fallback to local JWS judgement when Apple API is unavailable.
+      const appleExpirySec = appleExpirySecondsFromPayload(appleTransactionPayload);
+      const clientExpirySec = Number(subscriptionExpiry || 0);
+      expirySec = appleExpirySec > 0 ? appleExpirySec : clientExpirySec;
+      const nowSec = Math.floor(Date.now() / 1000);
+      if (expirySec <= nowSec) {
+        return res.status(403).json({
+          code: 'APPLE_SUBSCRIPTION_EXPIRED',
+          error: 'Subscription has expired.',
+        });
+      }
+    }
+
     users[emailKey] = {
       ...user,
       isPremium: true,
@@ -993,10 +1089,7 @@ app.patch('/api/subscription/sync', async (req, res) => {
       appAccountToken:
         normalizeAppleEntitlementValue(appAccountToken) || user.appAccountToken || null,
       appleReceiptData: verificationData || user.appleReceiptData || null,
-      appleEnvironment:
-        normalizeAppleEntitlementValue(appleTransactionPayload?.environment) ||
-        user.appleEnvironment ||
-        null,
+      appleEnvironment: environment || user.appleEnvironment || null,
       updatedAt: new Date().toISOString(),
     };
   } else {

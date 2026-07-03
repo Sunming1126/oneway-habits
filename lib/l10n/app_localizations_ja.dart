@@ -1002,6 +1002,20 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get voiceLoginRequired => 'サインインして音声機能を使用してください';
+
+  @override
+  String memberLoginPrompt(Object limit) {
+    return 'サインインで月 $limit 件の音声録音が無料で利用可能';
+  }
+
+  @override
+  String get manageSubscription => 'サブスクリプションを管理';
+
+  @override
+  String get requestRefund => '返金をリクエスト';
+
+  @override
   String get upgradeToPremium => 'プレミアムにアップグレード';
 
   @override
