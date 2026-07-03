@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/locale/l10n_extension.dart';
+import '../../../data/services/quota_service.dart';
 import '../../../data/services/session_service.dart';
 import '../../widgets/google_logo_icon.dart';
 
@@ -168,6 +169,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       } else {
         await SessionService.instance.login(email, pw);
       }
+      await _restoreSubscriptionAfterSignIn();
       if (!mounted) return;
       Navigator.of(
         context,
@@ -188,6 +190,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     });
     try {
       await SessionService.instance.loginWithGoogle();
+      await _restoreSubscriptionAfterSignIn();
       if (!mounted) return;
       Navigator.of(
         context,
@@ -208,6 +211,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     });
     try {
       await SessionService.instance.loginWithApple();
+      await _restoreSubscriptionAfterSignIn();
       if (!mounted) return;
       Navigator.of(
         context,
@@ -218,6 +222,11 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         _loadingAction = null;
       });
     }
+  }
+
+  Future<void> _restoreSubscriptionAfterSignIn() async {
+    if (!SessionService.instance.isLoggedIn) return;
+    await QuotaService.instance.syncSubscriptionFromBackend();
   }
 
   void _skip() {

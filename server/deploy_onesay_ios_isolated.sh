@@ -12,13 +12,30 @@ ARCHIVE="/tmp/onesay-ios-server.tar.gz"
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 
 echo "== Package server code =="
-tar -czf "$ARCHIVE" -C "$ROOT_DIR/server" .
+COPYFILE_DISABLE=1 tar -czf "$ARCHIVE" -C "$ROOT_DIR/server" .
 
 echo "== Upload to $REMOTE_USER@$REMOTE_HOST:$SSH_PORT =="
-scp -P "$SSH_PORT" "$ARCHIVE" "$REMOTE_USER@$REMOTE_HOST:/tmp/onesay-ios-server.tar.gz"
+if ! scp \
+  -P "$SSH_PORT" \
+  -o ServerAliveInterval=20 \
+  -o ServerAliveCountMax=3 \
+  "$ARCHIVE" "$REMOTE_USER@$REMOTE_HOST:/tmp/onesay-ios-server.tar.gz"; then
+  echo "== scp failed, retry upload over plain ssh stream =="
+  cat "$ARCHIVE" | ssh \
+    -p "$SSH_PORT" \
+    -o ServerAliveInterval=20 \
+    -o ServerAliveCountMax=3 \
+    "$REMOTE_USER@$REMOTE_HOST" \
+    "cat > /tmp/onesay-ios-server.tar.gz"
+fi
 
 echo "== Deploy isolated iOS backend =="
-ssh -p "$SSH_PORT" "$REMOTE_USER@$REMOTE_HOST" "bash -s" -- "$REMOTE_DIR" "$REMOTE_PORT" "$PM2_NAME" <<'REMOTE_SCRIPT'
+ssh \
+  -p "$SSH_PORT" \
+  -o ServerAliveInterval=20 \
+  -o ServerAliveCountMax=6 \
+  "$REMOTE_USER@$REMOTE_HOST" \
+  "bash -s" -- "$REMOTE_DIR" "$REMOTE_PORT" "$PM2_NAME" <<'REMOTE_SCRIPT'
 set -euo pipefail
 
 REMOTE_DIR="$1"
@@ -43,7 +60,7 @@ fi
 
 echo "== Install dependencies =="
 cd "$RELEASE_DIR"
-npm install --production
+npm install --omit=dev --no-audit --no-fund
 
 echo "== Write PM2 config =="
 if [ -f "$ENV_FILE" ]; then

@@ -108,6 +108,80 @@ const APPLE_SUBSCRIPTION_PRODUCT_IDS = new Set([
   'onesay_premium_yearly',
 ]);
 
+function normalizeAppleEntitlementValue(value) {
+  const normalized = String(value || '').trim();
+  return normalized.length > 0 ? normalized : null;
+}
+
+function appleReceiptHash(verificationData) {
+  const receipt = normalizeAppleEntitlementValue(verificationData);
+  if (!receipt) return null;
+  return crypto.createHash('sha256').update(receipt).digest('hex');
+}
+
+function decodeBase64UrlJson(segment) {
+  try {
+    const normalized = String(segment || '').replace(/-/g, '+').replace(/_/g, '/');
+    const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, '=');
+    return JSON.parse(Buffer.from(padded, 'base64').toString('utf8'));
+  } catch (_) {
+    return null;
+  }
+}
+
+function parseAppleSignedTransaction(verificationData) {
+  const raw = normalizeAppleEntitlementValue(verificationData);
+  if (!raw) return null;
+  const parts = raw.split('.');
+  if (parts.length < 3) return null;
+  return decodeBase64UrlJson(parts[1]);
+}
+
+function appleExpirySecondsFromPayload(payload) {
+  if (!payload) return 0;
+  const raw = Number(payload.expiresDate || payload.expirationDate || 0);
+  if (!Number.isFinite(raw) || raw <= 0) return 0;
+  return raw > 100000000000 ? Math.floor(raw / 1000) : Math.floor(raw);
+}
+
+function appleEntitlementKeysFromPayload({
+  appleOriginalTransactionId,
+  purchaseId,
+  verificationData,
+  transactionPayload,
+}) {
+  return [
+    normalizeAppleEntitlementValue(transactionPayload?.originalTransactionId),
+    normalizeAppleEntitlementValue(transactionPayload?.transactionId),
+    normalizeAppleEntitlementValue(appleOriginalTransactionId),
+    normalizeAppleEntitlementValue(purchaseId),
+    appleReceiptHash(verificationData),
+  ].filter(Boolean);
+}
+
+function appleEntitlementKeysFromUser(user) {
+  return [
+    normalizeAppleEntitlementValue(user.appleTransactionKey),
+    normalizeAppleEntitlementValue(user.appleOriginalTransactionId),
+    normalizeAppleEntitlementValue(user.appleTransactionId),
+    normalizeAppleEntitlementValue(user.purchaseId),
+    normalizeAppleEntitlementValue(user.appleReceiptHash),
+    appleReceiptHash(user.appleReceiptData),
+  ].filter(Boolean);
+}
+
+function findAppleEntitlementOwner(users, entitlementKeys) {
+  const keySet = new Set(entitlementKeys.filter(Boolean));
+  if (keySet.size === 0) return null;
+  for (const [emailKey, candidate] of Object.entries(users)) {
+    const storedKeys = appleEntitlementKeysFromUser(candidate);
+    if (storedKeys.some(key => keySet.has(key))) {
+      return { emailKey, user: candidate };
+    }
+  }
+  return null;
+}
+
 // ── Subscription Guardian ─────────────────────────────────────
 let _guardianInterval = null;
 
@@ -828,6 +902,9 @@ app.patch('/api/subscription/sync', async (req, res) => {
     productId,
     purchaseId,
     verificationData,
+    isRestore,
+    appleOriginalTransactionId,
+    appAccountToken,
   } = req.body;
   const emailKey = user.email;
 
@@ -850,16 +927,55 @@ app.patch('/api/subscription/sync', async (req, res) => {
       purchasePlatform: 'android',
       updatedAt: new Date().toISOString(),
     };
-  } else if (
-    isPremium === true &&
-    platform === 'ios' &&
-    APPLE_SUBSCRIPTION_PRODUCT_IDS.has(productId)
-  ) {
-    const expirySec = Number(subscriptionExpiry || 0);
+  } else if (isPremium === true && platform === 'ios') {
+    const appleTransactionPayload = parseAppleSignedTransaction(verificationData);
+    const payloadProductId = normalizeAppleEntitlementValue(appleTransactionPayload?.productId);
+    const effectiveProductId = payloadProductId || normalizeAppleEntitlementValue(productId);
+    if (!APPLE_SUBSCRIPTION_PRODUCT_IDS.has(effectiveProductId)) {
+      return res.status(403).json({
+        code: 'APPLE_SUBSCRIPTION_PRODUCT_MISMATCH',
+        error: 'Apple subscription product does not match this app.',
+      });
+    }
+    const entitlementKeys = appleEntitlementKeysFromPayload({
+      appleOriginalTransactionId,
+      purchaseId,
+      verificationData,
+      transactionPayload: appleTransactionPayload,
+    });
+    const entitlementOwner = findAppleEntitlementOwner(users, entitlementKeys);
+    if (entitlementKeys.length === 0) {
+      return res.status(403).json({
+        code: 'APPLE_SUBSCRIPTION_MISSING_TRANSACTION',
+        error: 'Missing Apple transaction identity.',
+      });
+    }
+    if (entitlementOwner && entitlementOwner.user.id !== userId) {
+      return res.status(409).json({
+        code: 'APPLE_SUBSCRIPTION_BOUND_TO_OTHER_ACCOUNT',
+        error: 'This Apple subscription is already linked to another OneSay account.',
+      });
+    }
+
+    const appleExpirySec = appleExpirySecondsFromPayload(appleTransactionPayload);
+    const clientExpirySec = Number(subscriptionExpiry || 0);
+    const expirySec = appleExpirySec > 0 ? appleExpirySec : clientExpirySec;
     const nowSec = Math.floor(Date.now() / 1000);
     if (expirySec <= nowSec) {
-      return res.status(403).json({ error: 'Subscription has expired.' });
+      return res.status(403).json({
+        code: 'APPLE_SUBSCRIPTION_EXPIRED',
+        error: 'Subscription has expired.',
+      });
     }
+    const receiptHash = appleReceiptHash(verificationData);
+    const normalizedOriginalTransactionId =
+      normalizeAppleEntitlementValue(appleTransactionPayload?.originalTransactionId) ||
+      normalizeAppleEntitlementValue(appleOriginalTransactionId);
+    const normalizedTransactionId = normalizeAppleEntitlementValue(appleTransactionPayload?.transactionId);
+    const normalizedPurchaseId =
+      normalizeAppleEntitlementValue(purchaseId) || normalizedTransactionId;
+    const transactionKey =
+      normalizedOriginalTransactionId || normalizedPurchaseId || receiptHash;
     users[emailKey] = {
       ...user,
       isPremium: true,
@@ -867,9 +983,20 @@ app.patch('/api/subscription/sync', async (req, res) => {
       subscriptionExpiry: expirySec,
       purchaseToken: user.purchaseToken || null,
       purchasePlatform: 'ios',
-      productId,
-      purchaseId: purchaseId || user.purchaseId || null,
+      productId: effectiveProductId,
+      purchaseId: normalizedPurchaseId || user.purchaseId || null,
+      appleOriginalTransactionId:
+        normalizedOriginalTransactionId || user.appleOriginalTransactionId || null,
+      appleTransactionId: normalizedTransactionId || user.appleTransactionId || null,
+      appleTransactionKey: transactionKey || user.appleTransactionKey || null,
+      appleReceiptHash: receiptHash || user.appleReceiptHash || null,
+      appAccountToken:
+        normalizeAppleEntitlementValue(appAccountToken) || user.appAccountToken || null,
       appleReceiptData: verificationData || user.appleReceiptData || null,
+      appleEnvironment:
+        normalizeAppleEntitlementValue(appleTransactionPayload?.environment) ||
+        user.appleEnvironment ||
+        null,
       updatedAt: new Date().toISOString(),
     };
   } else {
@@ -883,7 +1010,12 @@ app.patch('/api/subscription/sync', async (req, res) => {
   }
 
   save('users', users);
-  res.json({ ok: true, isPremium: users[emailKey].isPremium });
+  res.json({
+    ok: true,
+    isPremium: users[emailKey].isPremium === true,
+    subscriptionType: users[emailKey].subscriptionType || null,
+    subscriptionExpiry: users[emailKey].subscriptionExpiry || 0,
+  });
 });
 
 app.get('/api/subscription/status', (req, res) => {

@@ -119,6 +119,7 @@ class _MainShellState extends State<MainShell>
       context,
       SubscriptionManager.instance,
       QuotaService.instance.status,
+      reason: PaywallEntryReason.quotaExceeded,
     );
   }
 
@@ -2774,8 +2775,19 @@ class _JournalTabContentState extends State<_JournalTabContent>
       final local = await _db.getJournals();
       if (!mounted) return;
 
-      // Show local data immediately
-      final mergedFromLocal = _buildMergedList(local, []);
+      // Show local data + currently displayed server-only entries together.
+      // Reusing the already-displayed _journals (instead of a stale server
+      // cache) means deletions/edits already applied to _journals carry
+      // over, so a refresh neither drops history nor resurrects deleted
+      // entries while waiting for the server fetch.
+      final localIds = local.map((j) => j.id).toSet();
+      final mergedFromLocal = <JournalModel>[...local];
+      for (final j in _journals) {
+        if (!localIds.contains(j.id)) {
+          mergedFromLocal.add(j);
+        }
+      }
+      mergedFromLocal.sort((a, b) => b.journalDate.compareTo(a.journalDate));
       _updateJournalsState(mergedFromLocal, isFirstLoad: _loading);
 
       // 2. Fetch server data in background

@@ -16,6 +16,7 @@ enum SubscriptionEventType {
   purchaseCancelled,
   purchaseFailed,
   restoreStarted,
+  restoreNotFound,
 }
 
 class SubscriptionEvent {
@@ -33,8 +34,6 @@ class SubscriptionManager {
   /// App Store Connect subscription product IDs.
   static const String _iosMonthlyProductId = 'onesay_premium_monthly';
   static const String _iosYearlyProductId = 'onesay_premium_yearly';
-  static const String _expectedMonthlyPriceLabel = '¥9.90';
-  static const String _expectedYearlyPriceLabel = '¥49.90';
 
   /// Legacy Google Play product ID. Android is not the current shipping target,
   /// but keeping this path avoids breaking old development builds.
@@ -50,6 +49,8 @@ class SubscriptionManager {
   ProductDetails? get yearlyProduct => _yearlyProduct;
 
   StreamSubscription<List<PurchaseDetails>>? _purchaseSub;
+  DateTime? _restoreRequestedAt;
+  String? _activePurchaseProductId;
 
   void Function(bool isPremium, String? subType)? onSubscriptionChanged;
   void Function(SubscriptionEvent event)? onSubscriptionEvent;
@@ -94,7 +95,9 @@ class SubscriptionManager {
         '[SubscriptionManager] Connected. monthly=${_monthlyProduct != null}, yearly=${_yearlyProduct != null}, missing=${result.notFoundIDs}',
       );
 
-      await InAppPurchase.instance.restorePurchases(applicationUserName: null);
+      if (SessionService.instance.isLoggedIn) {
+        unawaited(QuotaService.instance.syncSubscriptionFromBackend());
+      }
     } catch (e) {
       debugPrint('[SubscriptionManager] Init error: $e');
     }
@@ -147,6 +150,11 @@ class SubscriptionManager {
 
   void _onPurchaseUpdated(List<PurchaseDetails> results) {
     for (final result in results) {
+      debugPrint(
+        '[SubscriptionManager] purchaseStream: status=${result.status}, '
+        'productID=${result.productID}, purchaseID=${result.purchaseID}, '
+        'pendingComplete=${result.pendingCompletePurchase}',
+      );
       if (result.status == PurchaseStatus.purchased ||
           result.status == PurchaseStatus.restored) {
         _handlePurchaseDetails(result);
@@ -210,6 +218,21 @@ class SubscriptionManager {
     return _productSubType(purchase.productID);
   }
 
+  bool get _isHandlingRestoreFlow {
+    final startedAt = _restoreRequestedAt;
+    return startedAt != null &&
+        DateTime.now().difference(startedAt) < const Duration(minutes: 2);
+  }
+
+  void _clearPurchaseFlow(PurchaseDetails purchase) {
+    if (_activePurchaseProductId == purchase.productID) {
+      _activePurchaseProductId = null;
+    }
+    if (_isHandlingRestoreFlow) {
+      _restoreRequestedAt = null;
+    }
+  }
+
   int _estimatedExpiryFor(String subType) {
     final now = DateTime.now();
     final expires = subType == 'yearly'
@@ -219,6 +242,10 @@ class SubscriptionManager {
   }
 
   Future<void> _handlePurchaseDetails(PurchaseDetails purchase) async {
+    debugPrint(
+      '[SubscriptionManager] _handlePurchaseDetails: productID=${purchase.productID}, '
+      'status=${purchase.status}, loggedIn=${SessionService.instance.isLoggedIn}',
+    );
     if (!SessionService.instance.isLoggedIn) {
       debugPrint(
         '[SubscriptionManager] Ignoring purchase update while signed out: ${purchase.productID}',
@@ -230,6 +257,12 @@ class SubscriptionManager {
     }
 
     final subType = _determineSubType(purchase);
+    final isRestore =
+        purchase.status == PurchaseStatus.restored && _isHandlingRestoreFlow;
+    debugPrint(
+      '[SubscriptionManager] handling: subType=$subType, isRestore=$isRestore, '
+      'appleOrigTxId=${_appleOriginalTransactionId(purchase)}',
+    );
 
     String? purchaseToken;
     if (purchase is GooglePlayPurchaseDetails) {
@@ -239,7 +272,10 @@ class SubscriptionManager {
     final platform = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS
         ? 'ios'
         : 'android';
-    await QuotaService.instance.applySubscription(
+    debugPrint(
+      '[SubscriptionManager] calling applySubscription (platform=$platform)...',
+    );
+    final applied = await QuotaService.instance.applySubscription(
       isPremium: true,
       subscriptionType: subType,
       subscriptionExpiry: _estimatedExpiryFor(subType),
@@ -248,20 +284,52 @@ class SubscriptionManager {
       productId: purchase.productID,
       purchaseId: purchase.purchaseID,
       verificationData: purchase.verificationData.serverVerificationData,
+      isRestore: isRestore,
+      appleOriginalTransactionId: _appleOriginalTransactionId(purchase),
+      appAccountToken: _appAccountToken(purchase),
+    );
+    debugPrint(
+      '[SubscriptionManager] applySubscription returned: applied=$applied',
     );
 
     if (purchase.pendingCompletePurchase) {
       try {
         await InAppPurchase.instance.completePurchase(purchase);
+        debugPrint('[SubscriptionManager] completePurchase done');
       } catch (e) {
         debugPrint('[SubscriptionManager] completePurchase error: $e');
       }
     }
 
+    if (!applied) {
+      final errorMessage = QuotaService.instance.lastSubscriptionErrorMessage;
+      debugPrint(
+        '[SubscriptionManager] apply FAILED -> emitting '
+        '${isRestore ? 'restoreNotFound' : 'purchaseFailed'}. '
+        'errorMessage=$errorMessage',
+      );
+      _clearPurchaseFlow(purchase);
+      onSubscriptionEvent?.call(
+        SubscriptionEvent(
+          isRestore
+              ? SubscriptionEventType.restoreNotFound
+              : SubscriptionEventType.purchaseFailed,
+          subscriptionType: subType,
+          message: errorMessage,
+        ),
+      );
+      return;
+    }
+
+    debugPrint(
+      '[SubscriptionManager] apply SUCCESS -> emitting '
+      '${isRestore ? 'purchaseRestored' : 'purchaseSucceeded'}',
+    );
+    _clearPurchaseFlow(purchase);
     onSubscriptionChanged?.call(true, subType);
     onSubscriptionEvent?.call(
       SubscriptionEvent(
-        purchase.status == PurchaseStatus.restored
+        isRestore
             ? SubscriptionEventType.purchaseRestored
             : SubscriptionEventType.purchaseSucceeded,
         subscriptionType: subType,
@@ -269,27 +337,40 @@ class SubscriptionManager {
     );
   }
 
+  String? _applicationUserName() {
+    if (!SessionService.instance.isLoggedIn) return null;
+    final userId = SessionService.instance.currentUserId.trim();
+    return userId.isEmpty || userId == 'anonymous' ? null : userId;
+  }
+
+  String? _appleOriginalTransactionId(PurchaseDetails purchase) {
+    if (purchase is AppStorePurchaseDetails) {
+      final transaction = purchase.skPaymentTransaction;
+      return transaction.originalTransaction?.transactionIdentifier ??
+          transaction.transactionIdentifier ??
+          purchase.purchaseID;
+    }
+    if (purchase is SK2PurchaseDetails) {
+      return purchase.purchaseID;
+    }
+    return null;
+  }
+
+  String? _appAccountToken(PurchaseDetails purchase) {
+    if (purchase is SK2PurchaseDetails) {
+      return purchase.appAccountToken;
+    }
+    return null;
+  }
+
   String getMonthlyPrice() {
     final p = _monthlyProduct;
-    if (p == null) return _expectedMonthlyPriceLabel;
-    if (_looksLikeYearlyPrice(p)) {
-      debugPrint(
-        '[SubscriptionManager] Monthly product ${p.id} returned ${p.price}. Expected $_expectedMonthlyPriceLabel. Check App Store Connect pricing.',
-      );
-      return _expectedMonthlyPriceLabel;
-    }
-    return p.price;
+    return p?.price ?? '—';
   }
 
   String getYearlyPrice() {
     final p = _yearlyProduct;
-    if (p == null) return _expectedYearlyPriceLabel;
-    return p.price;
-  }
-
-  bool _looksLikeYearlyPrice(ProductDetails product) {
-    if (product.id != _iosMonthlyProductId) return false;
-    return product.rawPrice >= 20;
+    return p?.price ?? '—';
   }
 
   Future<bool> subscribeMonthly() => _subscribe(_monthlyProduct);
@@ -309,6 +390,8 @@ class SubscriptionManager {
     }
 
     try {
+      _activePurchaseProductId = product.id;
+      _restoreRequestedAt = null;
       onSubscriptionEvent?.call(
         SubscriptionEvent(
           SubscriptionEventType.purchaseStarted,
@@ -325,10 +408,14 @@ class SubscriptionManager {
         }
         param = GooglePlayPurchaseParam(
           productDetails: product,
+          applicationUserName: _applicationUserName(),
           offerToken: offerToken,
         );
       } else {
-        param = PurchaseParam(productDetails: product);
+        param = PurchaseParam(
+          productDetails: product,
+          applicationUserName: _applicationUserName(),
+        );
       }
 
       final success = await InAppPurchase.instance.buyNonConsumable(
@@ -336,6 +423,7 @@ class SubscriptionManager {
       );
       debugPrint('[SubscriptionManager] buyNonConsumable: $success');
       if (!success) {
+        _activePurchaseProductId = null;
         onSubscriptionEvent?.call(
           SubscriptionEvent(
             SubscriptionEventType.purchaseFailed,
@@ -345,6 +433,7 @@ class SubscriptionManager {
       }
       return success;
     } catch (e) {
+      _activePurchaseProductId = null;
       debugPrint('[SubscriptionManager] buyNonConsumable error: $e');
       onSubscriptionEvent?.call(
         SubscriptionEvent(
@@ -357,11 +446,17 @@ class SubscriptionManager {
     }
   }
 
-  Future<void> restorePurchases() async {
-    onSubscriptionEvent?.call(
-      const SubscriptionEvent(SubscriptionEventType.restoreStarted),
+  Future<void> restorePurchases({bool silent = false}) async {
+    _restoreRequestedAt = DateTime.now();
+    _activePurchaseProductId = null;
+    if (!silent) {
+      onSubscriptionEvent?.call(
+        const SubscriptionEvent(SubscriptionEventType.restoreStarted),
+      );
+    }
+    await InAppPurchase.instance.restorePurchases(
+      applicationUserName: _applicationUserName(),
     );
-    await InAppPurchase.instance.restorePurchases(applicationUserName: null);
   }
 
   Future<void> dispose() async {

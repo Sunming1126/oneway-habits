@@ -939,6 +939,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get paywallQuotaTitle => 'Monthly Free Quota Reached';
 
   @override
+  String get paywallUpgradeBody =>
+      'Upgrade for unlimited voice records and AI features';
+
+  @override
   String paywallQuotaBody(Object limit) {
     return 'Free plan: $limit voice records per month\nSubscribe for unlimited access';
   }
@@ -950,7 +954,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get purchaseFailedRetry => 'Purchase failed, please try again';
 
   @override
+  String get appleSubscriptionBoundToOtherAccount =>
+      'This Apple ID subscription is already linked to another OneSay account. Sign in to that account or use another Apple ID.';
+
+  @override
+  String get appleSubscriptionExpired =>
+      'This Apple subscription has expired. Please subscribe again.';
+
+  @override
+  String get appleSubscriptionCannotVerify =>
+      'Unable to verify this Apple subscription. Please try again later.';
+
+  @override
   String get purchaseRestored => 'Subscription restored';
+
+  @override
+  String get restoreNotFound => 'No active subscription found';
 
   @override
   String get purchaseCancelled => 'Purchase cancelled';
@@ -968,7 +987,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bestValue => 'Best Value';
 
   @override
-  String get yearlyBillingNote => '~¥4.16/mo, billed ¥49.9/yr';
+  String get yearlyBillingNote => 'Billed yearly';
 
   @override
   String get billedMonthly => 'Billed monthly';

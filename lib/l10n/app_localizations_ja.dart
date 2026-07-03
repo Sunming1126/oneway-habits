@@ -927,6 +927,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get paywallQuotaTitle => '今月の無料枠を使い切りました';
 
   @override
+  String get paywallUpgradeBody => 'アップグレードで音声録音と AI 機能を無制限に利用できます';
+
+  @override
   String paywallQuotaBody(Object limit) {
     return '無料プラン：月 $limit 件の音声録音\n購読すると無制限で利用できます';
   }
@@ -938,7 +941,22 @@ class AppLocalizationsJa extends AppLocalizations {
   String get purchaseFailedRetry => '購入に失敗しました。もう一度お試しください';
 
   @override
+  String get appleSubscriptionBoundToOtherAccount =>
+      'このApple IDのサブスクリプションは別のOneSayアカウントに連携済みです。そのアカウントでログインするか、別のApple IDを使用してください。';
+
+  @override
+  String get appleSubscriptionExpired =>
+      'このAppleサブスクリプションは期限切れです。もう一度購読してください。';
+
+  @override
+  String get appleSubscriptionCannotVerify =>
+      'Appleサブスクリプションを確認できません。後でもう一度お試しください。';
+
+  @override
   String get purchaseRestored => '購読を復元しました';
+
+  @override
+  String get restoreNotFound => '復元できる有効な購読が見つかりません';
 
   @override
   String get purchaseCancelled => '購入をキャンセルしました';
@@ -956,7 +974,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get bestValue => 'おすすめ';
 
   @override
-  String get yearlyBillingNote => '約 ¥4.16/月、年額 ¥49.9';
+  String get yearlyBillingNote => '年払いで自動更新';
 
   @override
   String get billedMonthly => '毎月自動更新';

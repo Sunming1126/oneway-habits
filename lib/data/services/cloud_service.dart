@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 import 'dart:ui';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:web_socket_channel/web_socket_channel.dart';
 import '../models/task_model.dart';
@@ -486,8 +487,12 @@ class CloudService {
         final data = jsonDecode(resp.body) as Map<String, dynamic>;
         return data['user'] as Map<String, dynamic>?;
       }
+      debugPrint(
+        '[CloudService] Google auth sync failed: ${resp.statusCode} ${resp.body}',
+      );
       return null;
-    } catch (_) {
+    } catch (e) {
+      debugPrint('[CloudService] Google auth sync error: $e');
       return null;
     }
   }
@@ -509,8 +514,12 @@ class CloudService {
         final data = jsonDecode(resp.body) as Map<String, dynamic>;
         return data['user'] as Map<String, dynamic>?;
       }
+      debugPrint(
+        '[CloudService] Apple auth sync failed: ${resp.statusCode} ${resp.body}',
+      );
       return null;
-    } catch (_) {
+    } catch (e) {
+      debugPrint('[CloudService] Apple auth sync error: $e');
       return null;
     }
   }

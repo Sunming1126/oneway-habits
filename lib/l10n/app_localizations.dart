@@ -1770,6 +1770,12 @@ abstract class AppLocalizations {
   /// **'Monthly Free Quota Reached'**
   String get paywallQuotaTitle;
 
+  /// No description provided for @paywallUpgradeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Upgrade for unlimited voice records and AI features'**
+  String get paywallUpgradeBody;
+
   /// No description provided for @paywallQuotaBody.
   ///
   /// In en, this message translates to:
@@ -1788,11 +1794,35 @@ abstract class AppLocalizations {
   /// **'Purchase failed, please try again'**
   String get purchaseFailedRetry;
 
+  /// No description provided for @appleSubscriptionBoundToOtherAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'This Apple ID subscription is already linked to another OneSay account. Sign in to that account or use another Apple ID.'**
+  String get appleSubscriptionBoundToOtherAccount;
+
+  /// No description provided for @appleSubscriptionExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'This Apple subscription has expired. Please subscribe again.'**
+  String get appleSubscriptionExpired;
+
+  /// No description provided for @appleSubscriptionCannotVerify.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to verify this Apple subscription. Please try again later.'**
+  String get appleSubscriptionCannotVerify;
+
   /// No description provided for @purchaseRestored.
   ///
   /// In en, this message translates to:
   /// **'Subscription restored'**
   String get purchaseRestored;
+
+  /// No description provided for @restoreNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No active subscription found'**
+  String get restoreNotFound;
 
   /// No description provided for @purchaseCancelled.
   ///
@@ -1827,7 +1857,7 @@ abstract class AppLocalizations {
   /// No description provided for @yearlyBillingNote.
   ///
   /// In en, this message translates to:
-  /// **'~¥4.16/mo, billed ¥49.9/yr'**
+  /// **'Billed yearly'**
   String get yearlyBillingNote;
 
   /// No description provided for @billedMonthly.

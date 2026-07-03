@@ -7,28 +7,36 @@ import '../../data/services/quota_service.dart';
 import '../../data/services/subscription_manager.dart';
 import 'app_toast.dart';
 
+enum PaywallEntryReason { quotaExceeded, manualUpgrade }
+
 class PaywallDialog extends StatefulWidget {
   final SubscriptionManager subscriptionManager;
   final SubscriptionStatus currentStatus;
+  final PaywallEntryReason entryReason;
 
   const PaywallDialog({
     super.key,
     required this.subscriptionManager,
     required this.currentStatus,
+    this.entryReason = PaywallEntryReason.manualUpgrade,
   });
 
   static void show(
     BuildContext context,
     SubscriptionManager manager,
-    SubscriptionStatus status,
-  ) {
+    SubscriptionStatus status, {
+    PaywallEntryReason reason = PaywallEntryReason.manualUpgrade,
+  }) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       barrierColor: Colors.black.withValues(alpha: 0.5),
-      builder: (_) =>
-          PaywallDialog(subscriptionManager: manager, currentStatus: status),
+      builder: (_) => PaywallDialog(
+        subscriptionManager: manager,
+        currentStatus: status,
+        entryReason: reason,
+      ),
     );
   }
 
@@ -94,7 +102,10 @@ class _PaywallDialogState extends State<PaywallDialog> {
       return;
     }
 
-    _startPurchaseTimeout();
+    _startPurchaseTimeout(
+      duration: const Duration(seconds: 18),
+      timeoutMessage: context.l10n.restoreNotFound,
+    );
   }
 
   Future<void> _restorePurchases() async {
@@ -122,14 +133,24 @@ class _PaywallDialogState extends State<PaywallDialog> {
     }
   }
 
-  void _startPurchaseTimeout() {
+  void _startPurchaseTimeout({
+    Duration duration = const Duration(seconds: 90),
+    String? timeoutMessage,
+  }) {
     _purchaseTimeout?.cancel();
-    _purchaseTimeout = Timer(const Duration(seconds: 90), () {
+    _purchaseTimeout = Timer(duration, () {
       if (!mounted) return;
       setState(() {
         _purchasingPlan = null;
         _restoring = false;
       });
+      if (timeoutMessage == null) return;
+      showAppToast(
+        context,
+        message: timeoutMessage,
+        icon: Icons.error_outline_rounded,
+        accent: AppColors.accentRed,
+      );
     });
   }
 
@@ -178,6 +199,7 @@ class _PaywallDialogState extends State<PaywallDialog> {
         );
         break;
       case SubscriptionEventType.purchaseFailed:
+      case SubscriptionEventType.restoreNotFound:
         _purchaseTimeout?.cancel();
         setState(() {
           _purchasingPlan = null;
@@ -185,7 +207,9 @@ class _PaywallDialogState extends State<PaywallDialog> {
         });
         showAppToast(
           context,
-          message: context.l10n.purchaseFailedRetry,
+          message: event.type == SubscriptionEventType.restoreNotFound
+              ? (event.message ?? context.l10n.restoreNotFound)
+              : (event.message ?? context.l10n.purchaseFailedRetry),
           icon: Icons.error_outline_rounded,
           accent: AppColors.accentRed,
         );
@@ -197,6 +221,8 @@ class _PaywallDialogState extends State<PaywallDialog> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final status = widget.currentStatus;
+    final quotaExceeded =
+        widget.entryReason == PaywallEntryReason.quotaExceeded;
     return Container(
       decoration: const BoxDecoration(
         color: Color(0xFFF5F2FA),
@@ -237,7 +263,7 @@ class _PaywallDialogState extends State<PaywallDialog> {
               ),
               const SizedBox(height: 14),
               Text(
-                l10n.paywallQuotaTitle,
+                quotaExceeded ? l10n.paywallQuotaTitle : l10n.upgradeToPremium,
                 style: const TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w800,
@@ -246,7 +272,9 @@ class _PaywallDialogState extends State<PaywallDialog> {
               ),
               const SizedBox(height: 6),
               Text(
-                l10n.paywallQuotaBody('${status.monthlyLimit}'),
+                quotaExceeded
+                    ? l10n.paywallQuotaBody('${status.monthlyLimit}')
+                    : l10n.paywallUpgradeBody,
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 13,

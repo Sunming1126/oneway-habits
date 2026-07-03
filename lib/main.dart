@@ -29,9 +29,13 @@ void main() async {
     DeviceOrientation.portraitUp,
     DeviceOrientation.portraitDown,
   ]);
+  const iosApiBaseUrl = String.fromEnvironment(
+    'ONESAY_IOS_API_BASE_URL',
+    defaultValue: 'https://onesay.top',
+  );
   CloudService.instance.configure(
     baseUrl: defaultTargetPlatform == TargetPlatform.iOS
-        ? 'http://43.173.103.77:8013'
+        ? iosApiBaseUrl
         : 'http://43.173.103.77/chatbill',
     apiKey: '',
   );

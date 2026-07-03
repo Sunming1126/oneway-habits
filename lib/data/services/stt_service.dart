@@ -70,6 +70,8 @@ class _RecordSttSession implements SttSession {
   Object? _terminalError;
   String _taskId = '';
   String _finalText = '';
+  String _committedText = '';
+  String _currentSegmentText = '';
   bool _wsHandshakeCompleted = false;
 
   _RecordSttSession({required this.lang});
@@ -157,8 +159,10 @@ class _RecordSttSession implements SttSession {
                   msg['payload']?['output']?['sentence']?['text'] as String?;
               debugPrint('[WS-STT] Real-time text output: "$text"');
               if (text != null && text.isNotEmpty) {
-                _textCtrl.add(text);
-                _finalText = text;
+                final mergedText = _mergeResultText(text);
+                if (mergedText.isNotEmpty) {
+                  _textCtrl.add(mergedText);
+                }
               }
             } else if (event == 'task-finished') {
               debugPrint('[WS-STT] Task finished successfully by server.');
@@ -261,6 +265,135 @@ class _RecordSttSession implements SttSession {
 
   @override
   Future<String> stop() => _stopFuture ??= _stop();
+
+  String _mergeResultText(String rawText) {
+    final text = rawText.trim();
+    if (text.isEmpty) return _finalText;
+
+    final combined = _combinedTranscript;
+    if (combined.isEmpty) {
+      _currentSegmentText = text;
+      return _updateFinalText();
+    }
+
+    // Some ASR engines occasionally resend the whole transcript. Treat that as
+    // the source of truth instead of appending it as a new sentence.
+    if (text.startsWith(combined)) {
+      _committedText = '';
+      _currentSegmentText = text;
+      return _updateFinalText();
+    }
+
+    // Shorter partials may arrive while the current segment is being corrected.
+    // Keeping the richer transcript avoids text disappearing in the UI.
+    if (combined.startsWith(text) || combined.endsWith(text)) {
+      return _updateFinalText();
+    }
+
+    if (_currentSegmentText.isEmpty) {
+      _currentSegmentText = text;
+      return _updateFinalText();
+    }
+
+    if (text == _currentSegmentText || _currentSegmentText.startsWith(text)) {
+      return _updateFinalText();
+    }
+
+    if (text.startsWith(_currentSegmentText)) {
+      _currentSegmentText = text;
+      return _updateFinalText();
+    }
+
+    if (_looksLikeSameSegmentCorrection(_currentSegmentText, text)) {
+      _currentSegmentText = text;
+      return _updateFinalText();
+    }
+
+    final overlap = _suffixPrefixOverlap(_currentSegmentText, text);
+    if (overlap >= 2) {
+      _currentSegmentText += text.substring(overlap);
+      return _updateFinalText();
+    }
+
+    _commitCurrentSegment();
+    _currentSegmentText = text;
+    return _updateFinalText();
+  }
+
+  String get _combinedTranscript =>
+      _joinTranscript(_committedText, _currentSegmentText);
+
+  String _updateFinalText() {
+    _finalText = _combinedTranscript.trim();
+    return _finalText;
+  }
+
+  void _commitCurrentSegment() {
+    final segment = _currentSegmentText.trim();
+    if (segment.isEmpty) return;
+    _committedText = _joinTranscript(_committedText, segment);
+    _currentSegmentText = '';
+  }
+
+  bool _looksLikeSameSegmentCorrection(String current, String next) {
+    final prefixLength = _commonPrefixLength(current, next);
+    if (prefixLength >= 4) return true;
+
+    final shorterLength = math.min(current.length, next.length);
+    if (shorterLength == 0) return false;
+    return prefixLength >= 2 && prefixLength / shorterLength >= 0.6;
+  }
+
+  int _commonPrefixLength(String a, String b) {
+    final max = math.min(a.length, b.length);
+    for (var i = 0; i < max; i++) {
+      if (a.codeUnitAt(i) != b.codeUnitAt(i)) return i;
+    }
+    return max;
+  }
+
+  int _suffixPrefixOverlap(String left, String right) {
+    final max = math.min(left.length, right.length);
+    for (var i = max; i > 0; i--) {
+      if (left.endsWith(right.substring(0, i))) return i;
+    }
+    return 0;
+  }
+
+  String _joinTranscript(String first, String second) {
+    final left = first.trim();
+    final right = second.trim();
+    if (left.isEmpty) return right;
+    if (right.isEmpty) return left;
+
+    if (_shouldInsertJoinSpace(left, right)) {
+      return '$left $right';
+    }
+    return '$left$right';
+  }
+
+  bool _shouldInsertJoinSpace(String left, String right) {
+    final leftCode = left.runes.last;
+    final rightCode = right.runes.first;
+    if (_isCjkCode(leftCode) || _isCjkCode(rightCode)) return false;
+    if (_isLeadingPunctuation(rightCode) || _isTrailingPunctuation(leftCode)) {
+      return false;
+    }
+    return true;
+  }
+
+  bool _isCjkCode(int code) =>
+      (code >= 0x3400 && code <= 0x9FFF) || (code >= 0xF900 && code <= 0xFAFF);
+
+  bool _isLeadingPunctuation(int code) {
+    const chars = '，。！？；：、,.!?;:)]}）】》」』';
+    return chars.contains(String.fromCharCode(code));
+  }
+
+  bool _isTrailingPunctuation(int code) {
+    const chars = '([{（【《「『';
+    return chars.contains(String.fromCharCode(code));
+  }
 
   Future<String> _stop() async {
     if (_closed) return _finalText;

@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http/http.dart' as http;
+import '../../core/locale/app_localizations_lookup.dart';
 import 'session_service.dart';
 import 'cloud_service.dart';
 
@@ -57,6 +59,8 @@ class QuotaService {
 
   SubscriptionStatus _status = const SubscriptionStatus();
   SubscriptionStatus get status => _status;
+  String? _lastSubscriptionErrorMessage;
+  String? get lastSubscriptionErrorMessage => _lastSubscriptionErrorMessage;
 
   void Function(SubscriptionStatus)? onStatusChanged;
 
@@ -116,6 +120,15 @@ class QuotaService {
       return SubscriptionStatus.freeMonthlyLimit;
     }
     return serverLimit.clamp(0, SubscriptionStatus.freeMonthlyLimit).toInt();
+  }
+
+  int? _intFromJson(dynamic value) {
+    return switch (value) {
+      int v => v,
+      num v => v.toInt(),
+      String v => int.tryParse(v),
+      _ => null,
+    };
   }
 
   Future<void> _syncWithServer() async {
@@ -232,7 +245,7 @@ class QuotaService {
     } catch (_) {}
   }
 
-  Future<void> applySubscription({
+  Future<bool> applySubscription({
     required bool isPremium,
     String? subscriptionType,
     int? subscriptionExpiry,
@@ -241,32 +254,40 @@ class QuotaService {
     String? productId,
     String? purchaseId,
     String? verificationData,
+    bool isRestore = false,
+    String? appleOriginalTransactionId,
+    String? appAccountToken,
   }) async {
-    if (_getUserId() == 'anonymous') {
-      await resetForSignedOut();
-      return;
-    }
-
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_prefKeyIsPremium, isPremium);
-    if (subscriptionType != null) {
-      await prefs.setString(_prefKeySubType, subscriptionType);
-    }
-    if (subscriptionExpiry != null) {
-      await prefs.setInt(_prefKeySubExpiry, subscriptionExpiry);
-    }
-    _notify(
-      _status.copyWith(
-        isPremium: isPremium,
-        subscriptionType: subscriptionType,
-        subscriptionExpiry: subscriptionExpiry ?? _status.subscriptionExpiry,
-      ),
+    _lastSubscriptionErrorMessage = null;
+    debugPrint(
+      '[QuotaService] applySubscription: userId=${_getUserId()}, platform=$platform, '
+      'productId=$productId, isRestore=$isRestore, isPremium=$isPremium, '
+      'subType=$subscriptionType',
     );
+    if (_getUserId() == 'anonymous') {
+      debugPrint('[QuotaService] applySubscription: anonymous user, abort');
+      await resetForSignedOut();
+      return false;
+    }
 
     final cloud = CloudService.instance;
-    if (!cloud.isConfigured) return;
+    if (!cloud.isConfigured) {
+      debugPrint(
+        '[QuotaService] applySubscription: cloud not configured, storing locally',
+      );
+      await _storeSubscriptionStatus(
+        isPremium: isPremium,
+        subscriptionType: subscriptionType,
+        subscriptionExpiry: subscriptionExpiry,
+      );
+      return true;
+    }
+
+    debugPrint(
+      '[QuotaService] applySubscription: PATCH ${cloud.baseUrl}/api/subscription/sync',
+    );
     try {
-      await http
+      final resp = await http
           .patch(
             Uri.parse('${cloud.baseUrl}/api/subscription/sync'),
             headers: {
@@ -282,10 +303,122 @@ class QuotaService {
               'productId': productId,
               'purchaseId': purchaseId,
               'verificationData': verificationData,
+              'isRestore': isRestore,
+              'appleOriginalTransactionId': appleOriginalTransactionId,
+              'appAccountToken': appAccountToken,
             }),
           )
           .timeout(const Duration(seconds: 10));
+
+      final bodyPreview = resp.body.length > 500
+          ? '${resp.body.substring(0, 500)}...(${resp.body.length} chars)'
+          : resp.body;
+      debugPrint(
+        '[QuotaService] applySubscription: response status=${resp.statusCode}, '
+        'body=$bodyPreview',
+      );
+
+      if (resp.statusCode < 200 || resp.statusCode >= 300) {
+        debugPrint(
+          '[QuotaService] subscription sync failed: ${resp.statusCode} ${resp.body}',
+        );
+        _lastSubscriptionErrorMessage = _subscriptionErrorMessage(resp.body);
+        await syncSubscriptionFromBackend();
+        return false;
+      }
+
+      final json = jsonDecode(resp.body) as Map<String, dynamic>;
+      final serverIsPremium = json['isPremium'] as bool? ?? isPremium;
+      debugPrint(
+        '[QuotaService] applySubscription: serverIsPremium=$serverIsPremium '
+        '(requested isPremium=$isPremium)',
+      );
+      if (isPremium && !serverIsPremium) {
+        debugPrint(
+          '[QuotaService] applySubscription: server did NOT grant premium, '
+          'returning false',
+        );
+        await syncSubscriptionFromBackend();
+        return false;
+      }
+
+      await _storeSubscriptionStatus(
+        isPremium: serverIsPremium,
+        subscriptionType:
+            json['subscriptionType'] as String? ?? subscriptionType,
+        subscriptionExpiry:
+            _intFromJson(json['subscriptionExpiry']) ?? subscriptionExpiry,
+      );
+      debugPrint(
+        '[QuotaService] applySubscription: SUCCESS, premium stored locally',
+      );
+      return true;
+    } catch (e) {
+      debugPrint('[QuotaService] subscription sync error: $e');
+      _lastSubscriptionErrorMessage = appL10n().purchaseFailedRetry;
+      await syncSubscriptionFromBackend();
+      return false;
+    }
+  }
+
+  String _subscriptionErrorMessage(String body) {
+    final l10n = appL10n();
+    try {
+      final json = jsonDecode(body) as Map<String, dynamic>;
+      final code = json['code'] as String?;
+      switch (code) {
+        case 'APPLE_SUBSCRIPTION_BOUND_TO_OTHER_ACCOUNT':
+          return l10n.appleSubscriptionBoundToOtherAccount;
+        case 'APPLE_SUBSCRIPTION_EXPIRED':
+          return l10n.appleSubscriptionExpired;
+        case 'APPLE_SUBSCRIPTION_MISSING_TRANSACTION':
+        case 'APPLE_SUBSCRIPTION_PRODUCT_MISMATCH':
+          return l10n.appleSubscriptionCannotVerify;
+      }
+      final serverMessage = (json['error'] as String?)?.trim();
+      if (serverMessage != null && serverMessage.isNotEmpty) {
+        return serverMessage;
+      }
     } catch (_) {}
+    return l10n.purchaseFailedRetry;
+  }
+
+  Future<void> _storeSubscriptionStatus({
+    required bool isPremium,
+    String? subscriptionType,
+    int? subscriptionExpiry,
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    final nextType = isPremium
+        ? (subscriptionType?.isNotEmpty == true
+              ? subscriptionType
+              : _status.subscriptionType)
+        : null;
+    final nextExpiry = isPremium
+        ? (subscriptionExpiry ?? _status.subscriptionExpiry)
+        : 0;
+
+    await prefs.setBool(_prefKeyIsPremium, isPremium);
+    if (nextType == null || nextType.isEmpty) {
+      await prefs.remove(_prefKeySubType);
+    } else {
+      await prefs.setString(_prefKeySubType, nextType);
+    }
+    if (nextExpiry <= 0) {
+      await prefs.remove(_prefKeySubExpiry);
+    } else {
+      await prefs.setInt(_prefKeySubExpiry, nextExpiry);
+    }
+
+    _notify(
+      SubscriptionStatus(
+        isPremium: isPremium,
+        subscriptionType: nextType,
+        subscriptionExpiry: nextExpiry,
+        monthCount: _status.monthCount,
+        monthlyLimit: _status.monthlyLimit,
+      ),
+    );
   }
 
   String _getUserId() {

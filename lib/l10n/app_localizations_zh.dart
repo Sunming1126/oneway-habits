@@ -921,6 +921,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get paywallQuotaTitle => '本月免费额度已用完';
 
   @override
+  String get paywallUpgradeBody => '升级后可无限使用语音记录与 AI 功能';
+
+  @override
   String paywallQuotaBody(Object limit) {
     return '免费用户每月 $limit 条语音记录\n订阅解锁无限语音记录';
   }
@@ -932,7 +935,20 @@ class AppLocalizationsZh extends AppLocalizations {
   String get purchaseFailedRetry => '订阅失败，请稍后重试';
 
   @override
+  String get appleSubscriptionBoundToOtherAccount =>
+      '当前 Apple ID 的订阅已绑定其他 OneSay 账号。请切回原账号恢复，或使用另一个 Apple ID 为当前账号购买。';
+
+  @override
+  String get appleSubscriptionExpired => '当前 Apple 订阅已过期，请重新购买。';
+
+  @override
+  String get appleSubscriptionCannotVerify => '无法验证 Apple 订阅，请稍后再试。';
+
+  @override
   String get purchaseRestored => '已恢复订阅';
+
+  @override
+  String get restoreNotFound => '未找到可恢复的有效订阅';
 
   @override
   String get purchaseCancelled => '已取消购买';
@@ -950,7 +966,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get bestValue => '推荐';
 
   @override
-  String get yearlyBillingNote => '约 ¥4.16/月，折合 ¥49.9/年';
+  String get yearlyBillingNote => '按年自动续费';
 
   @override
   String get billedMonthly => '每月自动续费';
