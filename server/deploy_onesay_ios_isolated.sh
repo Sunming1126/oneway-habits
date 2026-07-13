@@ -53,6 +53,10 @@ sudo chown -R "$USER":"$USER" "$REMOTE_DIR"
 echo "== Extract release =="
 mkdir -p "$RELEASE_DIR"
 tar -xzf /tmp/onesay-ios-server.tar.gz -C "$RELEASE_DIR"
+# tar 包可能自带 data/ 目录（本地开发产物），ln -sfn 对已存在的目录不会替换，
+# 而是建成嵌套 data/data 软链，导致后端读 data/users.json 读到空目录。
+# 先删掉 release 里解压出的 data 目录（如存在），再建软链到共享数据目录。
+rm -rf "$RELEASE_DIR/data"
 ln -sfn "$SHARED_DATA" "$RELEASE_DIR/data"
 if [ -f "$REMOTE_DIR/service-account.json" ]; then
   ln -sfn "$REMOTE_DIR/service-account.json" "$RELEASE_DIR/service-account.json"
@@ -102,7 +106,16 @@ echo "== Start or reload PM2 app =="
 if ! command -v pm2 >/dev/null 2>&1; then
   sudo npm install -g pm2
 fi
-pm2 startOrReload "$REMOTE_DIR/ecosystem.config.js" --only "$PM2_NAME"
+
+# 先按新 ecosystem.config.js 启动；若该进程已存在，pm2 start 对已存在名字会报错，
+# 这时 delete 旧定义（释放旧的 cwd/script path 绑定）再按新配置启动。
+# 不能用 startOrReload：它对已存在进程只 reload，不会更新 cwd，导致
+# 新 release 解压好了、PM2 却还跑旧目录的代码。
+if ! pm2 start "$REMOTE_DIR/ecosystem.config.js" --only "$PM2_NAME" 2>/dev/null; then
+  echo "== Existing process found, restarting with new release cwd =="
+  pm2 delete "$PM2_NAME" 2>/dev/null || true
+  pm2 start "$REMOTE_DIR/ecosystem.config.js" --only "$PM2_NAME"
+fi
 pm2 save
 
 echo "== Health check =="

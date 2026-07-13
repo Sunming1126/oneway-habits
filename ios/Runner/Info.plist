@@ -29,12 +29,12 @@
 			<string>Editor</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>com.googleusercontent.apps.767105169260-0dbsmeha6gpjkphfn6mk6fqftj1akt6c</string>
+				<string>com.googleusercontent.apps.437380061416-ctnaskurfo9imuet5h4eush3ohiqbm0t</string>
 			</array>
 		</dict>
 	</array>
 	<key>GIDClientID</key>
-	<string>767105169260-0dbsmeha6gpjkphfn6mk6fqftj1akt6c.apps.googleusercontent.com</string>
+	<string>437380061416-ctnaskurfo9imuet5h4eush3ohiqbm0t.apps.googleusercontent.com</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>

@@ -39,7 +39,7 @@ import '../widgets/guide_overlay.dart';
 import '../widgets/glass_container.dart';
 import '../widgets/liquid_glass_navigation_bar.dart';
 import 'home/home_screen.dart';
-import 'expense/expense_screen.dart';
+import 'habits/habit_dashboard_screen.dart';
 import 'profile/profile_screen.dart';
 
 const _journalMediaChannel = MethodChannel('com.screenremind/journal_media');
@@ -56,8 +56,11 @@ class _MainShellState extends State<MainShell>
   final _db = DatabaseService.instance;
   final _homeReloadNotifier = ValueNotifier<int>(0);
   final _journalReloadNotifier = ValueNotifier<int>(0);
-  final _expenseReloadNotifier = ValueNotifier<int>(0);
-  final _expenseAddNotifier = ValueNotifier<int>(0);
+  // Tab 1 是「习惯」仪表盘；这两个 notifier 驱动它的刷新/添加。
+  // 旧名 _expense* 保留语义历史：语音分类若命中 expense 仍会 bump reload，
+  // 只是触发的页面已由记账改为习惯（harmless，记账数据保留在本地/云端）。
+  final _habitReloadNotifier = ValueNotifier<int>(0);
+  final _habitAddNotifier = ValueNotifier<int>(0);
   int _index = 0;
   int _recordTabIndex = 0;
 
@@ -143,8 +146,8 @@ class _MainShellState extends State<MainShell>
     NotificationService.instance.stopReminderPolling();
     _homeReloadNotifier.dispose();
     _journalReloadNotifier.dispose();
-    _expenseReloadNotifier.dispose();
-    _expenseAddNotifier.dispose();
+    _habitReloadNotifier.dispose();
+    _habitAddNotifier.dispose();
     _countdownTimer?.cancel();
     _recordingStartupTimer?.cancel();
     _ampSub?.cancel();
@@ -172,10 +175,10 @@ class _MainShellState extends State<MainShell>
         key: ValueKey('home-$userId'),
         reloadTrigger: _homeReloadNotifier,
       ),
-      ExpenseScreen(
-        key: ValueKey('expense-$userId'),
-        reloadTrigger: _expenseReloadNotifier,
-        addTrigger: _expenseAddNotifier,
+      HabitDashboardScreen(
+        key: ValueKey('habits-$userId'),
+        reloadTrigger: _habitReloadNotifier,
+        addTrigger: _habitAddNotifier,
       ),
       _RecordScreen(
         key: ValueKey('record-$userId'),
@@ -542,7 +545,11 @@ class _MainShellState extends State<MainShell>
           journalDate: result.journal.journalDate,
         );
         if (saved == true && mounted) {
-          await QuotaService.instance.recordUsage();
+          // recordUsage() 内部会 await 一个网络 POST(/api/voice/record)，
+          // 若这里 await 它，会阻塞 _journalReloadNotifier.value++，
+          // 导致保存后列表刷新被网络往返卡住（表现：晚约 1s 才显示新记事）。
+          // 配额只关心最终一致，无需阻塞 UI 刷新，改为 fire-and-forget。
+          unawaited(QuotaService.instance.recordUsage());
           _journalReloadNotifier.value++;
           setState(() => _index = 2);
         }
@@ -561,8 +568,8 @@ class _MainShellState extends State<MainShell>
           notes: result.expense.notes,
         );
         if (saved == true && mounted) {
-          await QuotaService.instance.recordUsage();
-          _expenseReloadNotifier.value++;
+          unawaited(QuotaService.instance.recordUsage());
+          _habitReloadNotifier.value++;
           setState(() => _index = 1);
         }
       } else {
@@ -576,7 +583,7 @@ class _MainShellState extends State<MainShell>
           ),
         );
         if (saved == true && mounted) {
-          await QuotaService.instance.recordUsage();
+          unawaited(QuotaService.instance.recordUsage());
           _homeReloadNotifier.value++;
           setState(() => _index = 0);
         }
@@ -609,7 +616,9 @@ class _MainShellState extends State<MainShell>
       case 0:
         return VoiceParseTarget.memo;
       case 1:
-        return VoiceParseTarget.expense;
+        // Tab 1 已改为「习惯」仪表盘（本地数据），语音不再强制按记账解析，
+        // 改为 auto 自动分类（用户若提及消费仍可命中 expense，记账数据保留）。
+        return VoiceParseTarget.auto;
       case 2:
         return VoiceParseTarget.journal;
       default:
@@ -634,8 +643,8 @@ class _MainShellState extends State<MainShell>
         notes: partialPrefill,
       );
       if (saved == true && mounted) {
-        await QuotaService.instance.recordUsage();
-        _expenseReloadNotifier.value++;
+        unawaited(QuotaService.instance.recordUsage());
+        _habitReloadNotifier.value++;
         setState(() => _index = 1);
       }
       return;
@@ -648,7 +657,7 @@ class _MainShellState extends State<MainShell>
         journalDate: DateTime.now(),
       );
       if (saved == true && mounted) {
-        await QuotaService.instance.recordUsage();
+        unawaited(QuotaService.instance.recordUsage());
         _journalReloadNotifier.value++;
         setState(() => _index = 2);
       }
@@ -686,6 +695,15 @@ class _MainShellState extends State<MainShell>
     if (locale == 'zh') return 'CNY';
     if (locale == 'ja') return 'JPY';
     return 'USD';
+  }
+
+  /// Tab 1（习惯仪表盘）导航标签，按当前语言内联返回，避免改动 l10n 资源。
+  String get _habitNavLabel {
+    final lang = LocaleService.instance.localeCode;
+    if (lang == 'en') return 'Habits';
+    if (lang == 'ja') return '習慣';
+    if (lang == 'es') return 'Hábitos';
+    return '习惯';
   }
 
   Future<void> _cancelRecording() async {
@@ -750,7 +768,7 @@ class _MainShellState extends State<MainShell>
     JournalConfirmSheet.show(context, content: '', journalDate: DateTime.now())
         .then((saved) async {
           if (saved == true && mounted) {
-            await QuotaService.instance.recordUsage();
+            unawaited(QuotaService.instance.recordUsage());
             _journalReloadNotifier.value++;
           }
         })
@@ -817,7 +835,7 @@ class _MainShellState extends State<MainShell>
         _showAddTaskDialog();
         break;
       case 1:
-        _expenseAddNotifier.value++;
+        _habitAddNotifier.value++;
         break;
       case 2:
         _showManualInputDialog();
@@ -855,8 +873,9 @@ class _MainShellState extends State<MainShell>
                     label: l10n.navToday,
                   ),
                   LiquidGlassNavigationItem(
-                    icon: Icons.receipt_long_rounded,
-                    label: l10n.navStats,
+                    icon: Icons.local_fire_department_outlined,
+                    selectedIcon: Icons.local_fire_department_rounded,
+                    label: _habitNavLabel,
                   ),
                   LiquidGlassNavigationItem(
                     icon: Icons.auto_stories_rounded,
@@ -2752,6 +2771,10 @@ class _JournalTabContentState extends State<_JournalTabContent>
   List<JournalModel> _journals = [];
   bool _loading = true;
   bool _isLoading = false; // Guard against concurrent calls
+  // 保存后立即刷新的信号不能被 in-flight 的加载吞掉：
+  // 若加载中又来一次 reload（如刚保存），记下待补刷，当前加载结束后立刻再刷一次。
+  // 否则用户保存后要等云端 fetch（最长 8s）结束才看到新记事，体验为"晚1s+"。
+  bool _needsReload = false;
 
   @override
   void initState() {
@@ -2776,7 +2799,12 @@ class _JournalTabContentState extends State<_JournalTabContent>
   }
 
   Future<void> _loadJournals() async {
-    if (_isLoading) return;
+    if (_isLoading) {
+      // 已有加载在进行：不打断它（避免中途取消导致状态错乱），
+      // 但记下"还需再刷一次"，保证刚保存的记事不会因这次 guard 被吞。
+      _needsReload = true;
+      return;
+    }
     _isLoading = true;
     try {
       // 1. Load local data first (instant, offline-safe)
@@ -2812,6 +2840,12 @@ class _JournalTabContentState extends State<_JournalTabContent>
       }
     } finally {
       _isLoading = false;
+      // 若加载期间又收到过 reload（如用户刚保存），立刻补刷一次，
+      // 保证最终状态包含最新数据，而非停留在本次加载的快照。
+      if (_needsReload && mounted) {
+        _needsReload = false;
+        _loadJournals();
+      }
     }
   }
 

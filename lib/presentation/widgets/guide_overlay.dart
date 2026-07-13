@@ -424,7 +424,7 @@ class _GuideWidgetState extends State<_GuideWidget> {
       case 0:
         return Icons.check_circle_outline_rounded;
       case 1:
-        return Icons.receipt_long_rounded;
+        return Icons.local_fire_department_rounded;
       case 2:
         return Icons.auto_stories_rounded;
       case 3:

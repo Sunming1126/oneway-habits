@@ -1,16 +1,20 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/locale/l10n_extension.dart';
+import '../../core/locale/locale_service.dart';
 import '../../core/locale/task_format.dart';
 import '../../data/models/journal_model.dart';
 import '../../data/services/cloud_service.dart';
+import '../../data/services/dashscope_service.dart';
 import '../../data/services/database_service.dart';
+import '../../data/services/llm_service.dart';
 import '../../data/services/session_service.dart';
 import 'app_toast.dart';
 import 'glass_datetime_picker_sheet.dart';
@@ -62,6 +66,10 @@ class _JournalConfirmSheetState extends State<JournalConfirmSheet> {
   bool _recordingAudio = false;
   DateTime? _recordingStartedAt;
   bool _saving = false;
+  // AI 美化相关状态
+  bool _polishing = false;
+  String? _originalContent;
+  bool _canUndo = false;
 
   @override
   void initState() {
@@ -268,6 +276,82 @@ class _JournalConfirmSheetState extends State<JournalConfirmSheet> {
     });
   }
 
+  // ─── AI 美化 ──────────────────────────────────────────────────
+
+  /// 弹出美化力度选择 sheet；选中即执行 [_applyPolish]，取消则什么都不做。
+  Future<void> _showPolishPicker() async {
+    if (_polishing || _saving) return;
+    final current = _contentCtrl.text.trim();
+    if (current.isEmpty) {
+      showAppToast(
+        context,
+        message: context.l10n.polishEmpty,
+        icon: Icons.error_outline_rounded,
+        accent: AppColors.accentOrange,
+      );
+      return;
+    }
+    HapticFeedback.selectionClick();
+    final level = await showModalBottomSheet<PolishLevel>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => const _PolishPickerSheet(),
+    );
+    if (level == null || !mounted) return;
+    await _applyPolish(level);
+  }
+
+  Future<void> _applyPolish(PolishLevel level) async {
+    final current = _contentCtrl.text.trim();
+    if (current.isEmpty) return;
+    // 仅在第一次美化时锚定「最初的原文」；之后美化不再覆盖，
+    // 这样多次美化（轻度->重度）后撤销仍能回到最初的转写原文。
+    _originalContent ??= current;
+    setState(() {
+      _polishing = true;
+      _canUndo = false;
+    });
+    String? result;
+    try {
+      result = await DashScopeLlmService.instance.polishContent(
+        current,
+        level,
+        locale: LocaleService.instance.localeCode,
+      );
+    } catch (e) {
+      debugPrint('[JournalConfirmSheet] polish error: $e');
+    }
+    if (!mounted) return;
+    setState(() => _polishing = false);
+    if (result == null || result.trim().isEmpty) {
+      // 失败时正文未改动，保持原样，仅提示。
+      showAppToast(
+        context,
+        message: context.l10n.polishFailed,
+        icon: Icons.error_outline_rounded,
+        accent: AppColors.accentRed,
+      );
+      return;
+    }
+    _contentCtrl.text = result.trim();
+    // 美化后把光标移到末尾，方便用户续写（否则光标停在开头）。
+    _contentCtrl.selection = TextSelection.fromPosition(
+      TextPosition(offset: _contentCtrl.text.length),
+    );
+    setState(() => _canUndo = true);
+    showAppToast(context, message: context.l10n.polishDone);
+  }
+
+  void _undoPolish() {
+    final original = _originalContent;
+    if (original == null) return;
+    _contentCtrl.text = original;
+    setState(() {
+      _canUndo = false;
+      _originalContent = null;
+    });
+  }
+
   String _durationLabel(int? ms) {
     if (ms == null) return '录音';
     final seconds = (ms / 1000).round();
@@ -368,35 +452,72 @@ class _JournalConfirmSheetState extends State<JournalConfirmSheet> {
                   ],
                 ),
                 const SizedBox(height: 16),
-                TextField(
-                  controller: _contentCtrl,
-                  maxLines: 6,
-                  autofocus: false,
-                  style: TextStyle(
-                    fontSize: 15,
-                    height: 1.6,
-                    color: AppColors.fg,
-                  ),
-                  decoration: InputDecoration(
-                    hintText: context.l10n.writeSomething,
-                    hintStyle: TextStyle(color: AppColors.muted),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: AppColors.border),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: AppColors.border),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(
-                        color: AppColors.accent,
-                        width: 1.5,
+                Stack(
+                  children: [
+                    TextField(
+                      controller: _contentCtrl,
+                      maxLines: 6,
+                      autofocus: false,
+                      enabled: !_polishing,
+                      style: TextStyle(
+                        fontSize: 15,
+                        height: 1.6,
+                        color: AppColors.fg,
+                      ),
+                      decoration: InputDecoration(
+                        hintText: context.l10n.writeSomething,
+                        hintStyle: TextStyle(color: AppColors.muted),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(color: AppColors.border),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(color: AppColors.border),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(
+                            color: AppColors.accent,
+                            width: 1.5,
+                          ),
+                        ),
+                        contentPadding: const EdgeInsets.all(14),
                       ),
                     ),
-                    contentPadding: const EdgeInsets.all(14),
-                  ),
+                    if (_polishing)
+                      Positioned.fill(
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: Container(
+                            color: Colors.white.withValues(alpha: 0.78),
+                            alignment: Alignment.center,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: AppColors.accent,
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Text(
+                                  context.l10n.polishPolishing,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.muted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
                 const SizedBox(height: 12),
                 Wrap(
@@ -429,8 +550,23 @@ class _JournalConfirmSheetState extends State<JournalConfirmSheet> {
                       active: _mood != null,
                       onTap: _pickMood,
                     ),
+                    _JournalActionChip(
+                      icon: Icons.auto_fix_high,
+                      label: context.l10n.polishChip,
+                      active: _polishing,
+                      onTap: _polishing ? () {} : _showPolishPicker,
+                    ),
                   ],
                 ),
+                if (_canUndo)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: _JournalMetaChip(
+                      icon: Icons.undo_rounded,
+                      label: context.l10n.polishUndo,
+                      onDeleted: _undoPolish,
+                    ),
+                  ),
                 if (_mood != null || _attachments.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   Wrap(
@@ -464,7 +600,7 @@ class _JournalConfirmSheetState extends State<JournalConfirmSheet> {
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton(
-                    onPressed: () => _save(),
+                    onPressed: (_saving || _polishing) ? null : () => _save(),
                     style: FilledButton.styleFrom(
                       backgroundColor: AppColors.accent,
                       padding: const EdgeInsets.symmetric(vertical: 14),
@@ -604,6 +740,123 @@ class _JournalMetaChip extends StatelessWidget {
             child: Icon(Icons.close_rounded, size: 15, color: AppColors.accent),
           ),
         ],
+      ),
+    );
+  }
+}
+
+// ─── AI 美化力度选择 sheet ──────────────────────────────────────
+
+class _PolishPickerSheet extends StatelessWidget {
+  const _PolishPickerSheet();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 0, 12, 18),
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.10),
+            blurRadius: 24,
+            offset: const Offset(0, -4),
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            l10n.polishPickerTitle,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              color: AppColors.fg,
+            ),
+          ),
+          const SizedBox(height: 6),
+          _PolishOption(
+            icon: Icons.auto_fix_high,
+            title: l10n.polishLightTitle,
+            desc: l10n.polishLightDesc,
+            onTap: () => Navigator.pop(context, PolishLevel.light),
+          ),
+          _PolishOption(
+            icon: Icons.auto_awesome,
+            title: l10n.polishDeepTitle,
+            desc: l10n.polishDeepDesc,
+            onTap: () => Navigator.pop(context, PolishLevel.deep),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PolishOption extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String desc;
+  final VoidCallback onTap;
+
+  const _PolishOption({
+    required this.icon,
+    required this.title,
+    required this.desc,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: AppColors.accent.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(icon, size: 19, color: AppColors.accent),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.fg,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    desc,
+                    style: TextStyle(fontSize: 12, color: AppColors.muted),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(
+              Icons.chevron_right_rounded,
+              size: 20,
+              color: AppColors.muted,
+            ),
+          ],
+        ),
       ),
     );
   }

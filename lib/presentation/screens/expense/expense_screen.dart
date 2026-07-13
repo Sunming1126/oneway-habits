@@ -1506,16 +1506,6 @@ class _ExpenseCard extends StatefulWidget {
 }
 
 class _ExpenseCardState extends State<_ExpenseCard> {
-  bool _showSwipeCornerFill = false;
-
-  void _handleDismissUpdate(DismissUpdateDetails details) {
-    final active =
-        details.direction == DismissDirection.endToStart &&
-        details.progress > 0.002;
-    if (active == _showSwipeCornerFill) return;
-    setState(() => _showSwipeCornerFill = active);
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -1531,161 +1521,119 @@ class _ExpenseCardState extends State<_ExpenseCard> {
       movementDuration: const Duration(milliseconds: 220),
       resizeDuration: const Duration(milliseconds: 160),
       confirmDismiss: (_) async => true,
-      onUpdate: _handleDismissUpdate,
       onDismissed: (_) => widget.onDelete(),
       background: SwipeDeleteBackground(
         label: l10n.delete,
         margin: const EdgeInsets.only(bottom: 10),
         borderRadius: 16,
       ),
-      child: Container(
+      child: GlassContainer(
         margin: const EdgeInsets.only(bottom: 10),
-        child: Stack(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        borderRadius: 16,
+        child: Row(
           children: [
-            if (_showSwipeCornerFill) ...[
-              Positioned(
-                top: 0,
-                right: 0,
-                width: 30,
-                height: 24,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: AppColors.accentRed.withValues(alpha: 0.30),
-                  ),
-                ),
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(12),
               ),
-              Positioned(
-                right: 0,
-                bottom: 0,
-                width: 30,
-                height: 24,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: AppColors.accentRed.withValues(alpha: 0.30),
-                  ),
-                ),
+              child: Icon(
+                catInfo?.iconData ?? Icons.receipt,
+                color: color,
+                size: 22,
               ),
-            ],
-            GlassContainer(
-              margin: EdgeInsets.zero,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              borderRadius: 16,
-              child: Row(
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: color.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(
-                      catInfo?.iconData ?? Icons.receipt,
-                      color: color,
-                      size: 22,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          widget.expense.description.isNotEmpty
-                              ? widget.expense.description
-                              : categoryName,
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.fg,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 3),
-                        Row(
-                          children: [
-                            Text(
-                              '$categoryName · ${_expenseTimeLabel(widget.expense.expenseDate)}',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: AppColors.muted,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
                   Text(
-                    widget.expense.amountLabel,
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: isIncome
-                          ? AppColors.accentGreen
-                          : AppColors.accentOrange,
+                    widget.expense.description.isNotEmpty
+                        ? widget.expense.description
+                        : categoryName,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.fg,
                     ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  const SizedBox(width: 4),
-                  PopupMenuButton<String>(
-                    icon: Icon(
-                      Icons.more_vert,
-                      size: 20,
-                      color: AppColors.muted,
-                    ),
-                    padding: EdgeInsets.zero,
-                    onSelected: (val) {
-                      if (val == 'edit') widget.onEdit();
-                      if (val == 'delete') widget.onDelete();
-                    },
-                    itemBuilder: (_) => [
-                      PopupMenuItem(
-                        value: 'edit',
-                        height: 40,
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.edit_outlined,
-                              size: 18,
-                              color: AppColors.accentBlue,
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              l10n.expenseEditRecord,
-                              style: TextStyle(
-                                fontSize: 14,
-                                color: AppColors.fg,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      PopupMenuItem(
-                        value: 'delete',
-                        height: 40,
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.delete_outline,
-                              size: 18,
-                              color: AppColors.accentRed,
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              l10n.delete,
-                              style: TextStyle(
-                                fontSize: 14,
-                                color: AppColors.accentRed,
-                              ),
-                            ),
-                          ],
-                        ),
+                  const SizedBox(height: 3),
+                  Row(
+                    children: [
+                      Text(
+                        '$categoryName · ${_expenseTimeLabel(widget.expense.expenseDate)}',
+                        style: TextStyle(fontSize: 12, color: AppColors.muted),
                       ),
                     ],
                   ),
                 ],
               ),
+            ),
+            Text(
+              widget.expense.amountLabel,
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: isIncome
+                    ? AppColors.accentGreen
+                    : AppColors.accentOrange,
+              ),
+            ),
+            const SizedBox(width: 4),
+            PopupMenuButton<String>(
+              icon: Icon(Icons.more_vert, size: 20, color: AppColors.muted),
+              padding: EdgeInsets.zero,
+              onSelected: (val) {
+                if (val == 'edit') widget.onEdit();
+                if (val == 'delete') widget.onDelete();
+              },
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  value: 'edit',
+                  height: 40,
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.edit_outlined,
+                        size: 18,
+                        color: AppColors.accentBlue,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        l10n.expenseEditRecord,
+                        style: TextStyle(fontSize: 14, color: AppColors.fg),
+                      ),
+                    ],
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'delete',
+                  height: 40,
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.delete_outline,
+                        size: 18,
+                        color: AppColors.accentRed,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        l10n.delete,
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: AppColors.accentRed,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ],
         ),

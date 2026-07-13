@@ -5,6 +5,9 @@ enum IntentType { memo, expense, journal }
 
 enum VoiceParseTarget { auto, memo, expense, journal }
 
+/// 记事正文美化的力度档次。
+enum PolishLevel { light, deep }
+
 /// 用户小组引用，供语音解析匹配群组名。
 class UserGroupRef {
   final String id;
@@ -160,6 +163,14 @@ abstract class LlmService {
     String locale = 'zh',
     VoiceParseTarget target = VoiceParseTarget.auto,
   });
+
+  /// 美化记事正文（轻度整理 / 深度改写）。返回润色后的纯文本；
+  /// 失败/空结果返回 null（调用方应保留原文，避免正文被清空）。
+  Future<String?> polishContent(
+    String content,
+    PolishLevel level, {
+    String locale = 'zh',
+  });
 }
 
 /// 本地关键字兜底实现（离线时可用）。
@@ -266,5 +277,15 @@ class DefaultLlmService implements LlmService {
     }
     final memo = await parseMemo(transcript, groups: groups);
     return VoiceIntentResult.memo(memo);
+  }
+
+  @override
+  Future<String?> polishContent(
+    String content,
+    PolishLevel level, {
+    String locale = 'zh',
+  }) async {
+    // 离线兜底：直接返回原文（不美化），由调用方决定是否提示。
+    return content.trim().isEmpty ? null : content.trim();
   }
 }

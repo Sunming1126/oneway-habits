@@ -766,16 +766,16 @@ class _EmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     final lang = LocaleService.instance.localeCode;
     String emptyTitle = '还没有习惯数据';
-    String emptySub = '在今日页面创建你的第一个习惯吧';
+    String emptySub = '切到「习惯」页，创建你的第一个习惯吧';
     if (lang == 'en') {
       emptyTitle = 'No habit data yet';
-      emptySub = 'Create your first habit on the Today page';
+      emptySub = 'Switch to the Habits tab and create your first habit';
     } else if (lang == 'ja') {
       emptyTitle = '習慣データがありません';
-      emptySub = '今日ページで最初の習慣を作成しましょう';
+      emptySub = '「習慣」タブに切り替えて最初の習慣を作成しましょう';
     } else if (lang == 'es') {
       emptyTitle = 'Sin datos de hábitos';
-      emptySub = 'Crea tu primer hábito en la página Hoy';
+      emptySub = 'Ve a la pestaña Hábitos y crea tu primer hábito';
     }
 
     return Center(

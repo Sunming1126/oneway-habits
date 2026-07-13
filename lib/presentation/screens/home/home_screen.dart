@@ -2129,7 +2129,7 @@ class _TaskSection extends StatelessWidget {
               onDismissed: (_) => onDelete(task),
               background: SwipeDeleteBackground(
                 label: context.l10n.delete,
-                margin: const EdgeInsets.only(bottom: 10),
+                margin: const EdgeInsets.only(bottom: 8),
                 borderRadius: 18,
               ),
               child: TaskCard(

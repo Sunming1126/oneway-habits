@@ -425,6 +425,138 @@ Return JSON only, no markdown.
     }
   }
 
+  /// 与 [_callLlm] 相同的 HTTP 结构，但返回纯文本而非 JSON。
+  /// 供美化等「输出就是正文」的场景使用。
+  Future<String?> _callLlmText(
+    String systemPrompt,
+    String userContent, {
+    double temperature = 0.2,
+    Duration timeout = const Duration(seconds: 15),
+  }) async {
+    final uri = Uri.parse('${DashScopeConfig.compatBase}/chat/completions');
+    final http.Response resp;
+    try {
+      resp = await http
+          .post(
+            uri,
+            headers: {
+              'Authorization': 'Bearer ${DashScopeConfig.apiKey}',
+              'Content-Type': 'application/json',
+            },
+            body: jsonEncode({
+              'model': DashScopeConfig.llmModel,
+              'messages': [
+                {'role': 'system', 'content': systemPrompt},
+                {'role': 'user', 'content': userContent},
+              ],
+              'temperature': temperature,
+              'enable_thinking': false,
+            }),
+          )
+          .timeout(timeout);
+    } catch (_) {
+      return null;
+    }
+    if (resp.statusCode != 200) return null;
+    try {
+      final body = jsonDecode(resp.body) as Map<String, dynamic>;
+      final content =
+          ((body['choices'] as List).first['message']
+                  as Map<String, dynamic>)['content']
+              as String;
+      final trimmed = content.trim();
+      return trimmed.isEmpty ? null : trimmed;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  String _polishSystemPrompt(PolishLevel level, String locale) {
+    // 两档的核心差异：
+    //   light -- 只做「清洁」：删语气词/错字/重复、补标点，但保留用户原话的口语句式和措辞。
+    //   deep  -- 在清洁基础上做「书面化重写」：把碎片化的口语重组成通顺的记事正文，
+    //            允许调整语序、合并句子、补主语，但仍严禁添加用户未表达的事实或情绪。
+    // 关键：deep 不再像 light 那样禁止「改写句式」，这正是两档效果差异的来源。
+    final lightRulesZh = '''
+你的任务仅是「清洁」，保留用户原话的口语句式与措辞，不做改写：
+- 删除语气助词与无意义重复（如「嗯」「呃」「那个」「就是」「然后」「啊」）以及口吃式重复（如「我我我」）。
+- 修正 ASR 语音识别产生的近音/同音错字，按日常语境合理还原正确用字。
+- 按语义补全逗号、句号、问号等标点，使断句清晰。
+- 保留用户的原话措辞、人称与全部事实信息；不要合并句子、不要调整语序、不要补主语、不要改写句式。
+- 输出仍是第一人称口语体。
+示例（light）：
+输入：「嗯那个今天我跟那个小李，呃，去吃了火锅，那个，味道还行」
+输出：「今天我跟小李去吃了火锅，味道还行」
+''';
+    final deepRulesZh = '''
+你的任务是「书面化重写」：在完成轻度清洁后，把碎片化的口语重组成通顺、连贯的记事正文：
+- 先完成轻度清洁的全部清理（语气词、错字、标点、重复）。
+- 重排句子逻辑顺序，合并口语中重复或断裂的碎片句为完整、通顺的句子。
+- 补全省略的主语与必要连接词，修正明显的语病，使表达像一篇简短的日记。
+- 可以调整措辞使行文更书面，但必须忠实于原意，不得添加用户未表达的事实、原因、细节或情绪，不得杜撰。
+示例（deep）：
+输入：「嗯那个今天我跟那个小李，呃，去吃了火锅，那个，味道还行」
+输出：「今天我和小李一起去吃了火锅。火锅的味道还不错。」
+''';
+    final lightRulesEn = '''
+Your task is only "tidying"; keep the user's spoken phrasing and sentence structure, do not rewrite:
+- Remove filler words and meaningless repetition (um, uh, like, you know, so) and stuttering duplicates.
+- Fix ASR near-homophone / spelling errors based on context.
+- Add punctuation (commas, periods) for clear sentence breaks.
+- Preserve the user's wording, person, and all facts. Do not merge sentences, reorder, supply subjects, or rewrite sentence structure.
+- Output stays in first-person spoken style.
+Example (light):
+Input: "um so today I like went with, uh, Tom to get ramen, it was, you know, pretty good"
+Output: "Today I went with Tom to get ramen. It was pretty good."
+''';
+    final deepRulesEn = '''
+Your task is "written rewrite": after light tidying, reorganize the fragmented spoken input into smooth, coherent journal prose:
+- First apply all light-tidy cleaning (fillers, errors, punctuation, repetition).
+- Reorder sentence logic, merge fragmented spoken sentences into complete, smooth ones.
+- Supply omitted subjects and necessary connectors; fix obvious grammar, so it reads like a short journal entry.
+- You may adjust wording for a more written style, but stay faithful to the meaning. Do not add facts, reasons, details, or emotions the user did not express; do not invent.
+Example (deep):
+Input: "um so today I like went with, uh, Tom to get ramen, it was, you know, pretty good"
+Output: "Today I went to get ramen with Tom. The ramen tasted pretty good."
+''';
+
+    final isZh = locale == 'zh' || locale == 'ja'; // ja 复用 zh 规则集（均为 CJK 整理）
+    final rules = level == PolishLevel.light
+        ? (isZh ? lightRulesZh : lightRulesEn)
+        : (isZh ? deepRulesZh : deepRulesEn);
+
+    if (isZh) {
+      return '''
+你是一个口语记事整理助手。下面是一段语音转写后的记事正文，其中可能含有语气助词、重复、近音错字和混乱语序。请按规则整理后输出纯净正文。
+$rules
+直接输出整理后的正文，不要解释，不要 markdown，不要前后缀。
+''';
+    }
+    return '''
+You are a spoken-note tidying assistant. Below is a journal entry transcribed from speech, which may contain filler words, repetition, near-homophone errors, and tangled word order. Tidy it per the rules and output the clean text.
+$rules
+Output only the tidied text, no explanation, no markdown, no prefix or suffix.
+''';
+  }
+
+  /// 美化记事正文。返回润色后的纯文本；调用失败/超时/空结果时返回 null，
+  /// 由调用方决定是否保留原文（建议保留，避免正文被清空）。
+  @override
+  Future<String?> polishContent(
+    String content,
+    PolishLevel level, {
+    String locale = 'zh',
+  }) async {
+    final trimmed = content.trim();
+    if (trimmed.isEmpty) return null;
+    final prompt = _polishSystemPrompt(level, locale);
+    return _callLlmText(
+      prompt,
+      trimmed,
+      temperature: level == PolishLevel.deep ? 0.5 : 0.2,
+    );
+  }
+
   @override
   Future<ParsedMemo> parseMemo(
     String transcript, {

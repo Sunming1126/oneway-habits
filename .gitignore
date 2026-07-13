@@ -55,3 +55,7 @@ app.*.map.json
 /downloads/
 google-services.json
 google下载的配置文件/
+
+# server 依赖与运行数据不纳入版本控制
+server/node_modules/
+server/data/

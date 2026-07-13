@@ -804,11 +804,11 @@ class AppLocalizationsEs extends AppLocalizations {
       'Abre Tareas aquí. Revisa hoy o la fecha elegida, cambia entre lista y agenda, y gestiona recordatorios, prioridad y elementos de todo el día.';
 
   @override
-  String get guideStep1Title => 'Pestaña Gastos';
+  String get guideStep1Title => 'Pestaña Hábitos';
 
   @override
   String get guideStep1Desc =>
-      'Abre Gastos aquí. Consulta ingresos, gastos, estadísticas por categoría y registros por fecha, o añade transacciones diarias rápidamente.';
+      'Abre Hábitos aquí. Alterna entre los segmentos Hábitos y Estadísticas: registra el check-in por franja horaria en Hábitos, y revisa el mapa de calor, las rachas y la tasa de cumplimiento en Estadísticas.';
 
   @override
   String get guideStep2Title => 'Pestaña Notas';
@@ -829,14 +829,14 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get guideStep4Desc =>
-      'Mantén pulsado el micrófono para hablar. La IA detecta tu intención, la dirige a tarea, gasto o nota cuando sea posible, y organiza el resultado. Suelta para crear o arrastra fuera para cancelar.';
+      'Mantén pulsado el micrófono para hablar. La IA detecta tu intención, la dirige a tarea o nota cuando sea posible, y organiza el resultado. Suelta para crear o arrastra fuera para cancelar.';
 
   @override
   String get guideStep5Title => 'Botón + arrastrable';
 
   @override
   String get guideStep5Desc =>
-      'Arrastra este botón + a cualquiera de los bordes de la pantalla. Tócalo para añadir según la página actual: una tarea, una transacción o una nota manual.';
+      'Arrastra este botón + a cualquiera de los bordes de la pantalla. Tócalo para añadir según la página actual: una tarea, un nuevo hábito o una nota manual.';
 
   @override
   String get speakTooShort => 'Mantén pulsado para dictar';
@@ -980,10 +980,33 @@ class AppLocalizationsEs extends AppLocalizations {
   String get restoreNotFound => 'No se encontró una suscripción activa';
 
   @override
-  String get purchaseCancelled => 'Compra cancelada';
+  String get purchaseCancelled =>
+      'La compra no se completó. Si ya estás suscrito, usa Restaurar compra o revisa Suscripciones en Ajustes.';
+
+  @override
+  String get purchaseCancelledAlreadySubscribed =>
+      'Este Apple ID ya tiene una suscripción activa. Usa Restaurar compra para sincronizar tu membresía.';
 
   @override
   String get restorePurchases => 'Restaurar compra';
+
+  @override
+  String get rebindDialogTitle => '¿Transferir la membresía a esta cuenta?';
+
+  @override
+  String rebindDialogBody(String accountHint) {
+    return 'Esta membresía de Apple está vinculada actualmente a la cuenta $accountHint. ¿Transferirla a la cuenta actual? La cuenta original dejará de ser premium.';
+  }
+
+  @override
+  String get rebindConfirm => 'Transferir y continuar';
+
+  @override
+  String get rebindSuccess => 'Membresía transferida a esta cuenta';
+
+  @override
+  String get rebindFailed =>
+      'Error en la transferencia, vuelve a intentar la compra';
 
   @override
   String get yearlyPlan => 'Anual';
@@ -1567,4 +1590,39 @@ class AppLocalizationsEs extends AppLocalizations {
   String expenseTotalFormat(Object amount, Object income) {
     return 'Gasto ¥$amount$income';
   }
+
+  @override
+  String get polishChip => 'Pulir con IA';
+
+  @override
+  String get polishPolishing => 'Puliendo…';
+
+  @override
+  String get polishPickerTitle => 'Elige el nivel de pulido';
+
+  @override
+  String get polishLightTitle => 'Limpieza ligera';
+
+  @override
+  String get polishLightDesc =>
+      'Quita muletillas y errores, corrige faltas, mantiene tus palabras';
+
+  @override
+  String get polishDeepTitle => 'Reescritura profunda';
+
+  @override
+  String get polishDeepDesc =>
+      'Reordena la lógica, une frases, estilo más fluido';
+
+  @override
+  String get polishDone => 'Pulido';
+
+  @override
+  String get polishFailed => 'No se pudo pulir, inténtalo de nuevo';
+
+  @override
+  String get polishEmpty => 'Escribe algo antes de pulir';
+
+  @override
+  String get polishUndo => 'Deshacer pulido';
 }

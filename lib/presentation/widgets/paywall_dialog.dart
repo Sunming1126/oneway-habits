@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/locale/l10n_extension.dart';
 import '../../data/services/quota_service.dart';
+import '../../data/services/session_service.dart';
 import '../../data/services/subscription_manager.dart';
 import 'app_toast.dart';
 
@@ -47,6 +49,7 @@ class PaywallDialog extends StatefulWidget {
 class _PaywallDialogState extends State<PaywallDialog> {
   String? _purchasingPlan;
   bool _restoring = false;
+  bool _rebinding = false;
   Timer? _purchaseTimeout;
   void Function(SubscriptionEvent event)? _previousSubscriptionEventHandler;
   late final void Function(SubscriptionEvent event) _subscriptionEventHandler;
@@ -104,8 +107,20 @@ class _PaywallDialogState extends State<PaywallDialog> {
 
     _startPurchaseTimeout(
       duration: const Duration(seconds: 18),
+      timeoutMessage: context.l10n.purchaseFailedRetry,
+    );
+  }
+
+  Future<void> _restorePurchases() async {
+    if (_busy) return;
+    if (!SessionService.instance.isLoggedIn) return;
+
+    setState(() => _restoring = true);
+    _startPurchaseTimeout(
+      duration: const Duration(seconds: 90),
       timeoutMessage: context.l10n.restoreNotFound,
     );
+    await widget.subscriptionManager.restorePurchases();
   }
 
   void _startPurchaseTimeout({
@@ -168,7 +183,9 @@ class _PaywallDialogState extends State<PaywallDialog> {
         });
         showAppToast(
           context,
-          message: context.l10n.purchaseCancelled,
+          message: event.alreadySubscribed
+              ? context.l10n.purchaseCancelledAlreadySubscribed
+              : context.l10n.purchaseCancelled,
           icon: Icons.close_rounded,
           accent: AppColors.muted,
         );
@@ -180,6 +197,13 @@ class _PaywallDialogState extends State<PaywallDialog> {
           _purchasingPlan = null;
           _restoring = false;
         });
+        // 若是「Apple 订阅已绑在别的账号」，服务端会附带一次性换绑 token：
+        // 弹确认框引导用户把会员从原账号转移到当前账号，而非只弹错误 toast。
+        if (QuotaService.instance.lastRebindToken != null &&
+            QuotaService.instance.lastRebindToken!.isNotEmpty) {
+          _showRebindConfirm();
+          return;
+        }
         showAppToast(
           context,
           message: event.type == SubscriptionEventType.restoreNotFound
@@ -189,6 +213,58 @@ class _PaywallDialogState extends State<PaywallDialog> {
           accent: AppColors.accentRed,
         );
         break;
+    }
+  }
+
+  Future<void> _showRebindConfirm() async {
+    final hint = QuotaService.instance.lastBoundAccountIdHint;
+    final l10n = context.l10n;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.rebindDialogTitle),
+        content: Text(l10n.rebindDialogBody(hint ?? '')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(l10n.rebindConfirm),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await _performRebind();
+  }
+
+  Future<void> _performRebind() async {
+    final token = QuotaService.instance.lastRebindToken;
+    if (token == null || token.isEmpty) return;
+    setState(() => _rebinding = true);
+    final ok = await QuotaService.instance.rebindSubscription(token);
+    if (!mounted) return;
+    setState(() => _rebinding = false);
+    if (ok) {
+      widget.subscriptionManager.onSubscriptionChanged?.call(true, null);
+      showAppToast(
+        context,
+        message: context.l10n.rebindSuccess,
+        icon: Icons.check_rounded,
+        accent: AppColors.accentGreen,
+      );
+      Navigator.pop(context);
+    } else {
+      showAppToast(
+        context,
+        message:
+            QuotaService.instance.lastSubscriptionErrorMessage ??
+            context.l10n.rebindFailed,
+        icon: Icons.error_outline_rounded,
+        accent: AppColors.accentRed,
+      );
     }
   }
 
@@ -402,6 +478,28 @@ class _PaywallDialogState extends State<PaywallDialog> {
               ),
               const SizedBox(height: 12),
 
+              if (!kIsWeb &&
+                  defaultTargetPlatform == TargetPlatform.iOS &&
+                  SessionService.instance.isLoggedIn &&
+                  !widget.currentStatus.isPremium)
+                TextButton(
+                  onPressed: _busy ? null : _restorePurchases,
+                  child: _restoring
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : Text(
+                          l10n.restorePurchases,
+                          style: const TextStyle(
+                            color: AppColors.muted,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                ),
+
               // Not now
               TextButton(
                 onPressed: _busy ? null : () => Navigator.pop(context),
@@ -437,5 +535,6 @@ class _PaywallDialogState extends State<PaywallDialog> {
 
   bool get _purchasing => _purchasingPlan != null;
 
-  bool get _busy => _purchasing || _restoring;
+  // 换绑期间也禁用交互，避免重入。
+  bool get _busy => _purchasing || _restoring || _rebinding;
 }

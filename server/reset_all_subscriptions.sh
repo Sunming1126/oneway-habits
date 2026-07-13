@@ -15,6 +15,9 @@ This will clear subscription entitlement fields for every user on:
 It keeps accounts, emails, passwords, Google/Apple login ids, and usage data.
 It backs up users.json before editing.
 
+Note: this only clears server-side membership. It does NOT cancel Apple sandbox
+subscriptions. For the habits app backend, use server/reset_habits_subscriptions.sh.
+
 Run:
   bash server/reset_all_subscriptions.sh --apply
 EOF

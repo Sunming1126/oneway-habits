@@ -18,18 +18,18 @@ class SwipeDeleteBackground extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       margin: margin,
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(borderRadius),
         gradient: LinearGradient(
           begin: Alignment.centerLeft,
           end: Alignment.centerRight,
           colors: [
-            AppColors.accentRed.withValues(alpha: 0.02),
             AppColors.accentRed.withValues(alpha: 0.18),
-            AppColors.accentRed.withValues(alpha: 0.34),
+            AppColors.accentRed.withValues(alpha: 0.42),
+            AppColors.accentRed.withValues(alpha: 0.72),
           ],
         ),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.46)),
         boxShadow: [
           BoxShadow(
             color: AppColors.accentRed.withValues(alpha: 0.18),

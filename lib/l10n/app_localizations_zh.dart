@@ -784,10 +784,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get guideStep0Desc => '这里进入【待办】。查看今天和选中日期的任务，切换列表或日程视图，管理提醒、优先级和全天事项。';
 
   @override
-  String get guideStep1Title => '记账导航';
+  String get guideStep1Title => '习惯导航';
 
   @override
-  String get guideStep1Desc => '这里进入【记账】。按日期查看收入支出、分类统计和账单记录，也可以快速补记日常消费。';
+  String get guideStep1Desc =>
+      '这里进入【习惯】。切换「习惯/统计」两个分段：习惯页按时段打卡、记录每日坚持；统计页查看热力图、连续天数与完成率。';
 
   @override
   String get guideStep2Title => '记事导航';
@@ -806,14 +807,14 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get guideStep4Desc =>
-      '长按底部麦克风说话。AI 会判断你的意图，自动识别是待办、记账还是记事，并尽量整理成对应内容；松手创建，移出可取消。';
+      '长按底部麦克风说话。AI 会判断你的意图，自动识别是待办还是记事，并尽量整理成对应内容；松手创建，移出可取消。';
 
   @override
   String get guideStep5Title => '拖拽加号添加';
 
   @override
   String get guideStep5Desc =>
-      '这个加号可以拖到屏幕左右边缘。点一下会根据当前页面添加内容：待办里加任务，记账里加账单，记事里写手动记录。';
+      '这个加号可以拖到屏幕左右边缘。点一下会根据当前页面添加内容：待办里加任务，习惯里添加新习惯，记事里写手动记录。';
 
   @override
   String get speakTooShort => '长按输入语音';
@@ -951,10 +952,31 @@ class AppLocalizationsZh extends AppLocalizations {
   String get restoreNotFound => '未找到可恢复的有效订阅';
 
   @override
-  String get purchaseCancelled => '已取消购买';
+  String get purchaseCancelled => '购买未完成。若已订阅，请使用恢复购买，或在系统设置中查看订阅状态。';
+
+  @override
+  String get purchaseCancelledAlreadySubscribed =>
+      '当前 Apple ID 已有有效订阅，无需重复购买。可使用恢复购买同步会员状态。';
 
   @override
   String get restorePurchases => '恢复购买';
+
+  @override
+  String get rebindDialogTitle => '把会员转移到当前账号？';
+
+  @override
+  String rebindDialogBody(String accountHint) {
+    return '这份 Apple 会员当前绑在账号 $accountHint。是否把会员转移到当前账号？转移后原账号将不再享有会员。';
+  }
+
+  @override
+  String get rebindConfirm => '转移并继续';
+
+  @override
+  String get rebindSuccess => '会员已转移到当前账号';
+
+  @override
+  String get rebindFailed => '转移失败，请重新尝试购买';
 
   @override
   String get yearlyPlan => '年度订阅';
@@ -1540,4 +1562,37 @@ class AppLocalizationsZh extends AppLocalizations {
   String expenseTotalFormat(Object amount, Object income) {
     return '支出 ¥$amount$income';
   }
+
+  @override
+  String get polishChip => 'AI 美化';
+
+  @override
+  String get polishPolishing => '美化中…';
+
+  @override
+  String get polishPickerTitle => '选择美化力度';
+
+  @override
+  String get polishLightTitle => '轻度整理';
+
+  @override
+  String get polishLightDesc => '去除语气词与口癖，修正错字，保留原话';
+
+  @override
+  String get polishDeepTitle => '深度改写';
+
+  @override
+  String get polishDeepDesc => '重排逻辑、合并句子，更流畅书面语';
+
+  @override
+  String get polishDone => '已美化';
+
+  @override
+  String get polishFailed => '美化失败，请重试';
+
+  @override
+  String get polishEmpty => '请先输入内容再美化';
+
+  @override
+  String get polishUndo => '撤销美化';
 }

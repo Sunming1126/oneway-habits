@@ -23,8 +23,14 @@ class SubscriptionEvent {
   final SubscriptionEventType type;
   final String? subscriptionType;
   final String? message;
+  final bool alreadySubscribed;
 
-  const SubscriptionEvent(this.type, {this.subscriptionType, this.message});
+  const SubscriptionEvent(
+    this.type, {
+    this.subscriptionType,
+    this.message,
+    this.alreadySubscribed = false,
+  });
 }
 
 class SubscriptionManager {
@@ -32,8 +38,10 @@ class SubscriptionManager {
   static final SubscriptionManager instance = SubscriptionManager._();
 
   /// App Store Connect subscription product IDs.
-  static const String _iosMonthlyProductId = 'onesay_premium_monthly';
-  static const String _iosYearlyProductId = 'onesay_premium_yearly';
+  /// 新独立 app（habits）的订阅商品，与原 onesay app 的 onesay_premium_*
+  /// 完全隔离：两 app 订阅互不影响。
+  static const String _iosMonthlyProductId = 'onesayhabits_premium_monthly';
+  static const String _iosYearlyProductId = 'onesayhabits_premium_yearly';
 
   /// Legacy Google Play product ID. Android is not the current shipping target,
   /// but keeping this path avoids breaking old development builds.
@@ -94,6 +102,12 @@ class SubscriptionManager {
       debugPrint(
         '[SubscriptionManager] Connected. monthly=${_monthlyProduct != null}, yearly=${_yearlyProduct != null}, missing=${result.notFoundIDs}',
       );
+      if (kDebugMode && !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+        debugPrint(
+          '[SubscriptionManager] Sandbox: sign in at Settings > App Store > Sandbox Account. '
+          'If purchase shows canceled without payment UI, the sandbox Apple ID may already be subscribed.',
+        );
+      }
 
       if (SessionService.instance.isLoggedIn) {
         unawaited(QuotaService.instance.syncSubscriptionFromBackend());
@@ -167,10 +181,23 @@ class SubscriptionManager {
           ),
         );
       } else if (result.status == PurchaseStatus.canceled) {
+        final isPremium = QuotaService.instance.status.isPremium;
+        debugPrint(
+          '[SubscriptionManager] Purchase canceled: productID=${result.productID}, '
+          'isPremium=$isPremium, activePurchase=$_activePurchaseProductId, '
+          'errorCode=${result.error?.code}, errorMessage=${result.error?.message}',
+        );
+        if (isPremium) {
+          debugPrint(
+            '[SubscriptionManager] Sandbox hint: Apple ID likely already subscribed. '
+            'Check Settings > Apple ID > Subscriptions, or use Restore Purchase.',
+          );
+        }
         onSubscriptionEvent?.call(
           SubscriptionEvent(
             SubscriptionEventType.purchaseCancelled,
             subscriptionType: _determineSubType(result),
+            alreadySubscribed: isPremium,
           ),
         );
         if (result.pendingCompletePurchase) {
@@ -324,7 +351,8 @@ class SubscriptionManager {
 
     debugPrint(
       '[SubscriptionManager] apply SUCCESS -> emitting '
-      '${isRestore ? 'purchaseRestored' : 'purchaseSucceeded'}',
+      '${isRestore ? 'purchaseRestored' : 'purchaseSucceeded'}. '
+      'isPremium=true, subType=$subType',
     );
     _clearPurchaseFlow(purchase);
     onSubscriptionChanged?.call(true, subType);

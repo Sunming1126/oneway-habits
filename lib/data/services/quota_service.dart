@@ -23,12 +23,18 @@ class SubscriptionStatus {
     this.monthlyLimit = freeMonthlyLimit,
   });
 
-  bool get canRecord => isPremium || monthCount < monthlyLimit;
+  bool get hasActivePremium {
+    if (!isPremium || subscriptionExpiry <= 0) return false;
+    final nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    return subscriptionExpiry > nowSec;
+  }
+
+  bool get canRecord => hasActivePremium || monthCount < monthlyLimit;
 
   int get remainingFree => (monthlyLimit - monthCount).clamp(0, monthlyLimit);
 
   String get displayLimit =>
-      isPremium ? 'Unlimited' : '$remainingFree / $monthlyLimit';
+      hasActivePremium ? 'Unlimited' : '$remainingFree / $monthlyLimit';
 
   SubscriptionStatus copyWith({
     bool? isPremium,
@@ -61,6 +67,13 @@ class QuotaService {
   SubscriptionStatus get status => _status;
   String? _lastSubscriptionErrorMessage;
   String? get lastSubscriptionErrorMessage => _lastSubscriptionErrorMessage;
+
+  // 当 sync 返回 BOUND_TO_OTHER_ACCOUNT 时，服务端附带的一次性换绑 token + 原账号提示，
+  // 供 paywall 弹确认框引导用户把会员从原账号转移到当前账号。
+  String? _lastRebindToken;
+  String? get lastRebindToken => _lastRebindToken;
+  String? _lastBoundAccountIdHint;
+  String? get lastBoundAccountIdHint => _lastBoundAccountIdHint;
 
   void Function(SubscriptionStatus)? onStatusChanged;
 
@@ -172,7 +185,7 @@ class QuotaService {
   }
 
   Future<bool> checkCanRecord() async {
-    if (_status.isPremium) return true;
+    if (_status.hasActivePremium) return true;
     if (_status.monthCount < _status.monthlyLimit) return true;
 
     await _syncWithServer();
@@ -180,7 +193,7 @@ class QuotaService {
   }
 
   Future<void> recordUsage() async {
-    if (_status.isPremium) return;
+    if (_status.hasActivePremium) return;
 
     final prefs = await SharedPreferences.getInstance();
     final newCount = (_status.monthCount + 1);
@@ -259,6 +272,8 @@ class QuotaService {
     String? appAccountToken,
   }) async {
     _lastSubscriptionErrorMessage = null;
+    _lastRebindToken = null;
+    _lastBoundAccountIdHint = null;
     debugPrint(
       '[QuotaService] applySubscription: userId=${_getUserId()}, platform=$platform, '
       'productId=$productId, isRestore=$isRestore, isPremium=$isPremium, '
@@ -388,9 +403,13 @@ class QuotaService {
       final code = json['code'] as String?;
       switch (code) {
         case 'APPLE_SUBSCRIPTION_BOUND_TO_OTHER_ACCOUNT':
+          // 服务端附带一次性换绑 token：透传给 paywall 弹确认框。
+          _lastRebindToken = (json['rebindToken'] as String?)?.trim();
+          _lastBoundAccountIdHint = (json['boundAccountId'] as String?)?.trim();
           return l10n.appleSubscriptionBoundToOtherAccount;
         case 'APPLE_SUBSCRIPTION_EXPIRED':
           return l10n.appleSubscriptionExpired;
+        case 'APPLE_SUBSCRIPTION_CANNOT_VERIFY':
         case 'APPLE_SUBSCRIPTION_MISSING_TRANSACTION':
         case 'APPLE_SUBSCRIPTION_PRODUCT_MISMATCH':
           return l10n.appleSubscriptionCannotVerify;
@@ -401,6 +420,52 @@ class QuotaService {
       }
     } catch (_) {}
     return l10n.purchaseFailedRetry;
+  }
+
+  /// 把一份已绑在别的账号的 Apple 订阅转移到当前账号（换绑）。
+  /// 用 sync 返回的 [lastRebindToken]；成功后同步本地会员态。
+  /// 返回是否换绑成功。失败时设置 [lastSubscriptionErrorMessage]。
+  Future<bool> rebindSubscription(String rebindToken) async {
+    _lastSubscriptionErrorMessage = null;
+    final token = rebindToken.trim();
+    if (token.isEmpty || _getUserId() == 'anonymous') {
+      return false;
+    }
+    final cloud = CloudService.instance;
+    if (!cloud.isConfigured) {
+      return false;
+    }
+    final uri = Uri.parse('${cloud.baseUrl}/api/subscription/rebind');
+    final headers = {
+      'Authorization': 'Bearer ${_getUserId()}',
+      'Content-Type': 'application/json',
+    };
+    final body = jsonEncode({'rebindToken': token});
+    http.Response? resp;
+    try {
+      resp = await http
+          .post(uri, headers: headers, body: body)
+          .timeout(const Duration(seconds: 10));
+    } catch (e) {
+      debugPrint('[QuotaService] rebindSubscription network error: $e');
+      _lastSubscriptionErrorMessage = appL10n().purchaseFailedRetry;
+      return false;
+    }
+    debugPrint(
+      '[QuotaService] rebindSubscription: response status=${resp.statusCode}, '
+      'body=${resp.body.length > 300 ? '${resp.body.substring(0, 300)}...' : resp.body}',
+    );
+    if (resp.statusCode < 200 || resp.statusCode >= 300) {
+      _lastSubscriptionErrorMessage = _subscriptionErrorMessage(resp.body);
+      await syncSubscriptionFromBackend();
+      _lastRebindToken = null;
+      return false;
+    }
+    // 换绑成功，清理 token 并从服务端同步最新会员态。
+    _lastRebindToken = null;
+    _lastBoundAccountIdHint = null;
+    await syncSubscriptionFromBackend();
+    return true;
   }
 
   Future<void> _storeSubscriptionStatus({

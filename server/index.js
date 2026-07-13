@@ -105,9 +105,16 @@ function saveMonthlyUsage(userId, data) {
 }
 
 const FREE_MONTHLY_LIMIT = 100;
+// 这份 index.js 被三个实例共用：
+//  - onesay-ios-server(8013, 原 onesay app) 认 onesay_premium_*
+//  - onesay-habits-server(8023, 新 habits app) 认 onesayhabits_premium_*
+// 两套都放入白名单；Apple 按 Bundle ID 隔离交易，新 app 客户端只能买到
+// 自己的商品，不会与原 app 订阅串。chatbill-server(8003, 安卓) 不涉及。
 const APPLE_SUBSCRIPTION_PRODUCT_IDS = new Set([
   'onesay_premium_monthly',
   'onesay_premium_yearly',
+  'onesayhabits_premium_monthly',
+  'onesayhabits_premium_yearly',
 ]);
 
 // ── App Store Server API ──────────────────────────────────────
@@ -169,9 +176,15 @@ async function verifyAppleSubscription(originalTransactionId, environment, produ
     for (const group of groups) {
       const txs = Array.isArray(group.lastTransactions) ? group.lastTransactions : [];
       for (const tx of txs) {
-        if (productId && tx.productId && tx.productId !== productId) continue;
-        const txExpiry = Number(tx.expiresDate || 0);
-        if (!best || txExpiry > Number(best.expiresDate || 0)) best = tx;
+        // expiresDate/productId live inside the signedTransactionInfo JWS
+        // payload, not as direct fields on lastTransactions.
+        const payload = parseAppleSignedTransaction(tx.signedTransactionInfo);
+        if (!payload) continue;
+        if (productId && payload.productId && payload.productId !== productId) continue;
+        const txExpiry = Number(payload.expiresDate || 0);
+        if (!best || txExpiry > Number(best.expiresDate || 0)) {
+          best = { expiresDate: payload.expiresDate, status: tx.status };
+        }
       }
     }
     if (!best) return null;
@@ -259,15 +272,25 @@ function findAppleEntitlementOwner(users, entitlementKeys) {
   return null;
 }
 
+// 从 Apple productId 推导订阅周期（monthly / yearly），用于服务端权威写入
+// subscriptionType，而不盲目信任客户端上报的值。
+function appleSubscriptionTypeFromProductId(productId) {
+  const id = String(productId || '');
+  if (id.includes('yearly')) return 'yearly';
+  if (id.includes('monthly')) return 'monthly';
+  return null;
+}
+
 // ── Subscription Guardian ─────────────────────────────────────
 let _guardianInterval = null;
 
 async function runSubscriptionGuardian() {
-  const users = load('users');
+  const users = load('users') || {};
   let changed = false;
 
   for (const emailKey of Object.keys(users)) {
     const user = users[emailKey];
+    if (!user) continue;
     if (user.isPremium !== true || !user.purchaseToken) continue;
 
     try {
@@ -342,6 +365,100 @@ function load(name) {
 }
 function save(name, data) {
   fs.writeFileSync(path.join(DATA_DIR, name + '.json'), JSON.stringify(data, null, 2));
+}
+
+// ── Apple subscription rebind (换绑) tokens ───────────────────
+// 当一份 Apple 订阅已绑在账号 A、当前账号 B 想用时，sync 返回 409 并附一个
+// 一次性 rebindToken；B 用它在 /api/subscription/rebind 把订阅从 A 转到 B。
+// 存储复用 email_codes 的文件模式（data/rebind_tokens.json），零新依赖。
+const REBIND_TOKEN_TTL_MS = 5 * 60 * 1000; // 5 分钟
+
+function loadRebindTokens() {
+  return load('rebind_tokens') || {};
+}
+
+function saveRebindTokens(tokens) {
+  save('rebind_tokens', tokens);
+}
+
+// 原账号 id 脱敏，用于客户端确认文案，不泄露完整邮箱/id。
+function maskAccountId(id) {
+  const s = String(id || '');
+  if (s.length <= 6) return s ? s[0] + '***' : '***';
+  return s.slice(0, 4) + '***' + s.slice(-2);
+}
+
+function pruneExpiredRebindTokens(tokens) {
+  const now = Date.now();
+  let changed = false;
+  for (const key of Object.keys(tokens)) {
+    if (tokens[key] && tokens[key].expiresAt <= now) {
+      delete tokens[key];
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+// 生成一次性换绑 token，绑定到原账号 + 这份 Apple 订阅的身份信息。
+function issueRebindToken({
+  boundEmailKey,
+  boundUserId,
+  appleOriginalTransactionId,
+  entitlementKeys,
+  verificationData,
+  productId,
+  environment,
+}) {
+  const tokens = loadRebindTokens();
+  pruneExpiredRebindTokens(tokens);
+  const token = crypto.randomBytes(24).toString('hex');
+  tokens[token] = {
+    boundEmailKey,
+    boundUserId,
+    appleOriginalTransactionId: normalizeAppleEntitlementValue(appleOriginalTransactionId),
+    entitlementKeys: entitlementKeys.filter(Boolean),
+    verificationData: normalizeAppleEntitlementValue(verificationData),
+    productId: normalizeAppleEntitlementValue(productId),
+    environment: normalizeAppleEntitlementValue(environment),
+    createdAt: Date.now(),
+    expiresAt: Date.now() + REBIND_TOKEN_TTL_MS,
+    used: false,
+  };
+  saveRebindTokens(tokens);
+  return token;
+}
+
+// 校验并消费 token（一次性）。返回 token 记录或 null（无效/过期/已用）。
+function consumeRebindToken(token) {
+  const s = normalizeAppleEntitlementValue(token);
+  if (!s) return null;
+  const tokens = loadRebindTokens();
+  pruneExpiredRebindTokens(tokens);
+  const record = tokens[s];
+  if (!record) {
+    saveRebindTokens(tokens);
+    return null;
+  }
+  if (record.used || record.expiresAt <= Date.now()) {
+    delete tokens[s];
+    saveRebindTokens(tokens);
+    return null;
+  }
+  record.used = true;
+  saveRebindTokens(tokens);
+  return record;
+}
+
+// 标记 token 成功完成换绑后删除（配合 consume 形成一次性语义）。
+function deleteRebindToken(token) {
+  const s = normalizeAppleEntitlementValue(token);
+  if (!s) return;
+  const tokens = loadRebindTokens();
+  if (tokens[s]) {
+    delete tokens[s];
+    saveRebindTokens(tokens);
+  }
 }
 
 // ── WebSocket channel management ─────────────────────────────
@@ -1020,20 +1137,6 @@ app.patch('/api/subscription/sync', async (req, res) => {
       verificationData,
       transactionPayload: appleTransactionPayload,
     });
-    const entitlementOwner = findAppleEntitlementOwner(users, entitlementKeys);
-    if (entitlementKeys.length === 0) {
-      return res.status(403).json({
-        code: 'APPLE_SUBSCRIPTION_MISSING_TRANSACTION',
-        error: 'Missing Apple transaction identity.',
-      });
-    }
-    if (entitlementOwner && entitlementOwner.user.id !== userId) {
-      return res.status(409).json({
-        code: 'APPLE_SUBSCRIPTION_BOUND_TO_OTHER_ACCOUNT',
-        error: 'This Apple subscription is already linked to another OneSay account.',
-      });
-    }
-
     const receiptHash = appleReceiptHash(verificationData);
     const normalizedOriginalTransactionId =
       normalizeAppleEntitlementValue(appleTransactionPayload?.originalTransactionId) ||
@@ -1043,13 +1146,43 @@ app.patch('/api/subscription/sync', async (req, res) => {
       normalizeAppleEntitlementValue(purchaseId) || normalizedTransactionId;
     const transactionKey =
       normalizedOriginalTransactionId || normalizedPurchaseId || receiptHash;
-
     const environment = normalizeAppleEntitlementValue(appleTransactionPayload?.environment);
+
+    const entitlementOwner = findAppleEntitlementOwner(users, entitlementKeys);
+    if (entitlementKeys.length === 0) {
+      return res.status(403).json({
+        code: 'APPLE_SUBSCRIPTION_MISSING_TRANSACTION',
+        error: 'Missing Apple transaction identity.',
+      });
+    }
+    if (entitlementOwner && entitlementOwner.user.id !== userId) {
+      // 这份 Apple 订阅已绑在别的账号：签发一次性换绑 token，让当前账号
+      // 可在确认后把它从原账号转移到自己（见 /api/subscription/rebind）。
+      const rebindToken = issueRebindToken({
+        boundEmailKey: entitlementOwner.emailKey,
+        boundUserId: entitlementOwner.user.id,
+        appleOriginalTransactionId: normalizedOriginalTransactionId,
+        entitlementKeys,
+        verificationData,
+        productId: effectiveProductId,
+        environment,
+      });
+      return res.status(409).json({
+        code: 'APPLE_SUBSCRIPTION_BOUND_TO_OTHER_ACCOUNT',
+        error: 'This Apple subscription is already linked to another OneSay account.',
+        boundAccountId: maskAccountId(entitlementOwner.user.id),
+        rebindToken,
+        rebindExpiresIn: Math.floor(REBIND_TOKEN_TTL_MS / 1000),
+      });
+    }
+
     const appleVerified = normalizedOriginalTransactionId
       ? await verifyAppleSubscription(normalizedOriginalTransactionId, environment, effectiveProductId)
       : null;
 
     let expirySec;
+    let appleVerificationStatus = null;
+    let verifiedProductId = effectiveProductId;
     if (appleVerified) {
       if (!appleVerified.isActive) {
         return res.status(403).json({
@@ -1058,12 +1191,20 @@ app.patch('/api/subscription/sync', async (req, res) => {
         });
       }
       expirySec = appleVerified.expirySec;
+      appleVerificationStatus = appleVerified.status;
+      verifiedProductId = appleVerified.productId || effectiveProductId;
     } else {
-      // Fallback to local JWS judgement when Apple API is unavailable.
+      // Fallback only to Apple's signed transaction expiry. Never trust the
+      // client-estimated subscriptionExpiry for iOS entitlement duration.
       const appleExpirySec = appleExpirySecondsFromPayload(appleTransactionPayload);
-      const clientExpirySec = Number(subscriptionExpiry || 0);
-      expirySec = appleExpirySec > 0 ? appleExpirySec : clientExpirySec;
       const nowSec = Math.floor(Date.now() / 1000);
+      if (appleExpirySec <= 0) {
+        return res.status(403).json({
+          code: 'APPLE_SUBSCRIPTION_CANNOT_VERIFY',
+          error: 'Unable to verify Apple subscription expiry.',
+        });
+      }
+      expirySec = appleExpirySec;
       if (expirySec <= nowSec) {
         return res.status(403).json({
           code: 'APPLE_SUBSCRIPTION_EXPIRED',
@@ -1075,11 +1216,15 @@ app.patch('/api/subscription/sync', async (req, res) => {
     users[emailKey] = {
       ...user,
       isPremium: true,
-      subscriptionType: subscriptionType || user.subscriptionType || null,
+      subscriptionType:
+        appleSubscriptionTypeFromProductId(verifiedProductId) ||
+        subscriptionType ||
+        user.subscriptionType ||
+        null,
       subscriptionExpiry: expirySec,
       purchaseToken: user.purchaseToken || null,
       purchasePlatform: 'ios',
-      productId: effectiveProductId,
+      productId: verifiedProductId,
       purchaseId: normalizedPurchaseId || user.purchaseId || null,
       appleOriginalTransactionId:
         normalizedOriginalTransactionId || user.appleOriginalTransactionId || null,
@@ -1090,6 +1235,9 @@ app.patch('/api/subscription/sync', async (req, res) => {
         normalizeAppleEntitlementValue(appAccountToken) || user.appAccountToken || null,
       appleReceiptData: verificationData || user.appleReceiptData || null,
       appleEnvironment: environment || user.appleEnvironment || null,
+      appleLastVerifiedAt: Date.now(),
+      appleLastVerificationStatus: appleVerificationStatus,
+      appleLastVerificationError: null,
       updatedAt: new Date().toISOString(),
     };
   } else {
@@ -1108,6 +1256,138 @@ app.patch('/api/subscription/sync', async (req, res) => {
     isPremium: users[emailKey].isPremium === true,
     subscriptionType: users[emailKey].subscriptionType || null,
     subscriptionExpiry: users[emailKey].subscriptionExpiry || 0,
+  });
+});
+
+// 把一份已绑在账号 A 的 Apple 订阅转移到当前账号 B（换绑）。
+// 流程：sync 撞 409 时签发一次性 rebindToken，B 确认后用本接口转移。
+app.post('/api/subscription/rebind', async (req, res) => {
+  const authHeader = req.headers.authorization || '';
+  const userId = authHeader.replace('Bearer ', '').trim();
+  if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+
+  const users = load('users') || {};
+  const currentUser = Object.values(users).find(u => u.id === userId);
+  if (!currentUser) return res.status(404).json({ error: 'User not found' });
+  const currentEmailKey = currentUser.email;
+
+  const record = consumeRebindToken(req.body && req.body.rebindToken);
+  if (!record) {
+    return res.status(410).json({
+      code: 'REBIND_TOKEN_INVALID',
+      error: 'The transfer link is invalid or expired. Please retry the purchase.',
+    });
+  }
+  if (record.boundUserId === userId) {
+    // 自己绑在自己身上：无需转移，直接恢复。
+    deleteRebindToken(req.body.rebindToken);
+    return res.json({ ok: true, isPremium: true });
+  }
+
+  const originalTransactionId = record.appleOriginalTransactionId;
+  if (!originalTransactionId) {
+    deleteRebindToken(req.body.rebindToken);
+    return res.status(400).json({ error: 'Invalid rebind record.' });
+  }
+
+  // 守底线：换绑前必须确认订阅确实处于有效期内。过期订阅不允许转移。
+  // 行为与 sync 保持一致：优先用真实 Apple App Store Server API 验证；
+  // 当 Apple API 不可用（网络抖动 / 凭证缺失返回 null）时，回退到本地 JWS
+  // 判断（用 token 里存的 verificationData 重新解析 expiresDate）。
+  const appleVerified = await verifyAppleSubscription(
+    originalTransactionId,
+    record.environment,
+    record.productId,
+  );
+  let expirySec;
+  let verifiedProductId = record.productId;
+  if (appleVerified) {
+    if (!appleVerified.isActive) {
+      deleteRebindToken(req.body.rebindToken);
+      return res.status(403).json({
+        code: 'APPLE_SUBSCRIPTION_EXPIRED',
+        error: 'Subscription has expired.',
+      });
+    }
+    expirySec = appleVerified.expirySec;
+    verifiedProductId = appleVerified.productId || record.productId;
+  } else {
+    // Fallback to local JWS judgement when Apple API is unavailable.
+    const fallbackPayload = parseAppleSignedTransaction(record.verificationData);
+    const fallbackExpiry = appleExpirySecondsFromPayload(fallbackPayload);
+    expirySec = fallbackExpiry > 0 ? fallbackExpiry : 0;
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (expirySec <= nowSec) {
+      deleteRebindToken(req.body.rebindToken);
+      return res.status(403).json({
+        code: 'APPLE_SUBSCRIPTION_EXPIRED',
+        error: 'Subscription has expired.',
+      });
+    }
+  }
+
+  // 1) 清空原账号 A 的 Apple 绑定字段并降级（保留身份/邮箱/purchaseToken）。
+  const aRecord = users[record.boundEmailKey];
+  if (aRecord) {
+    users[record.boundEmailKey] = {
+      ...aRecord,
+      isPremium: false,
+      subscriptionType: null,
+      subscriptionExpiry: 0,
+      appleOriginalTransactionId: null,
+      appleTransactionId: null,
+      appleTransactionKey: null,
+      appleReceiptHash: null,
+      appleReceiptData: null,
+      appleEnvironment: null,
+      appAccountToken: null,
+      purchaseId: null,
+      purchasePlatform: null,
+      productId: null,
+      appleLastVerifiedAt: null,
+      appleLastVerificationStatus: null,
+      appleLastVerificationError: null,
+      updatedAt: new Date().toISOString(),
+    };
+  }
+
+  // 2) 把验证后的会员态写入当前账号 B（字段集与 sync 成功分支一致）。
+  users[currentEmailKey] = {
+    ...currentUser,
+    isPremium: true,
+    subscriptionType:
+      appleSubscriptionTypeFromProductId(verifiedProductId) || currentUser.subscriptionType || null,
+    subscriptionExpiry: expirySec,
+    purchaseToken: currentUser.purchaseToken || null,
+    purchasePlatform: 'ios',
+    productId: verifiedProductId,
+    purchaseId: null,
+    appleOriginalTransactionId: originalTransactionId,
+    appleTransactionId: null,
+    appleTransactionKey: originalTransactionId,
+    appleReceiptHash: appleReceiptHash(record.verificationData),
+    appleReceiptData: record.verificationData || null,
+    appleEnvironment: record.environment || null,
+    appAccountToken: null,
+    appleLastVerifiedAt: Date.now(),
+    appleLastVerificationStatus: appleVerified ? appleVerified.status : null,
+    appleLastVerificationError: null,
+    updatedAt: new Date().toISOString(),
+  };
+
+  deleteRebindToken(req.body.rebindToken);
+  save('users', users);
+
+  console.log(
+    `[Rebind] Apple subscription ${originalTransactionId} transferred from ` +
+    `${maskAccountId(record.boundUserId)} to ${maskAccountId(userId)}.`,
+  );
+
+  res.json({
+    ok: true,
+    isPremium: true,
+    subscriptionType: users[currentEmailKey].subscriptionType || null,
+    subscriptionExpiry: users[currentEmailKey].subscriptionExpiry || 0,
   });
 });
 

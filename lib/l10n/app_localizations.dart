@@ -1503,13 +1503,13 @@ abstract class AppLocalizations {
   /// No description provided for @guideStep1Title.
   ///
   /// In en, this message translates to:
-  /// **'Expenses Tab'**
+  /// **'Habits Tab'**
   String get guideStep1Title;
 
   /// No description provided for @guideStep1Desc.
   ///
   /// In en, this message translates to:
-  /// **'Open Expenses here. View income, spending, category stats, and records by date, or quickly add daily transactions.'**
+  /// **'Open Habits here. Switch between the Habits and Stats segments: check in by time of day on Habits, and review your heatmap, streaks, and completion rate on Stats.'**
   String get guideStep1Desc;
 
   /// No description provided for @guideStep2Title.
@@ -1545,7 +1545,7 @@ abstract class AppLocalizations {
   /// No description provided for @guideStep4Desc.
   ///
   /// In en, this message translates to:
-  /// **'Press and hold the microphone to speak. AI detects your intent, routes it to a task, expense, or note when possible, and organizes the result. Release to create, or drag away to cancel.'**
+  /// **'Press and hold the microphone to speak. AI detects your intent, routes it to a task or note when possible, and organizes the result. Release to create, or drag away to cancel.'**
   String get guideStep4Desc;
 
   /// No description provided for @guideStep5Title.
@@ -1557,7 +1557,7 @@ abstract class AppLocalizations {
   /// No description provided for @guideStep5Desc.
   ///
   /// In en, this message translates to:
-  /// **'Drag this plus button to either screen edge. Tap it to add in the current page: a task in Tasks, a transaction in Expenses, or a manual note in Notes.'**
+  /// **'Drag this plus button to either screen edge. Tap it to add in the current page: a task in Tasks, a new habit in Habits, or a manual note in Notes.'**
   String get guideStep5Desc;
 
   /// No description provided for @speakTooShort.
@@ -1827,14 +1827,50 @@ abstract class AppLocalizations {
   /// No description provided for @purchaseCancelled.
   ///
   /// In en, this message translates to:
-  /// **'Purchase cancelled'**
+  /// **'Purchase was not completed. If you are already subscribed, use Restore Purchase or check Subscriptions in Settings.'**
   String get purchaseCancelled;
+
+  /// No description provided for @purchaseCancelledAlreadySubscribed.
+  ///
+  /// In en, this message translates to:
+  /// **'This Apple ID already has an active subscription. Use Restore Purchase to sync your membership.'**
+  String get purchaseCancelledAlreadySubscribed;
 
   /// No description provided for @restorePurchases.
   ///
   /// In en, this message translates to:
   /// **'Restore Purchase'**
   String get restorePurchases;
+
+  /// No description provided for @rebindDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer membership to this account?'**
+  String get rebindDialogTitle;
+
+  /// No description provided for @rebindDialogBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This Apple membership is currently linked to account {accountHint}. Transfer it to the current account? The original account will no longer be premium.'**
+  String rebindDialogBody(String accountHint);
+
+  /// No description provided for @rebindConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer & continue'**
+  String get rebindConfirm;
+
+  /// No description provided for @rebindSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Membership transferred to this account'**
+  String get rebindSuccess;
+
+  /// No description provided for @rebindFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer failed, please retry the purchase'**
+  String get rebindFailed;
 
   /// No description provided for @yearlyPlan.
   ///
@@ -2909,6 +2945,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Expense ¥{amount}{income}'**
   String expenseTotalFormat(Object amount, Object income);
+
+  /// No description provided for @polishChip.
+  ///
+  /// In en, this message translates to:
+  /// **'AI Polish'**
+  String get polishChip;
+
+  /// No description provided for @polishPolishing.
+  ///
+  /// In en, this message translates to:
+  /// **'Polishing…'**
+  String get polishPolishing;
+
+  /// No description provided for @polishPickerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose polish level'**
+  String get polishPickerTitle;
+
+  /// No description provided for @polishLightTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Light tidy'**
+  String get polishLightTitle;
+
+  /// No description provided for @polishLightDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove fillers and slips, fix typos, keep your words'**
+  String get polishLightDesc;
+
+  /// No description provided for @polishDeepTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Deep rewrite'**
+  String get polishDeepTitle;
+
+  /// No description provided for @polishDeepDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Reorder logic, merge sentences, smoother written style'**
+  String get polishDeepDesc;
+
+  /// No description provided for @polishDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Polished'**
+  String get polishDone;
+
+  /// No description provided for @polishFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Polish failed, please retry'**
+  String get polishFailed;
+
+  /// No description provided for @polishEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Type something first to polish'**
+  String get polishEmpty;
+
+  /// No description provided for @polishUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo polish'**
+  String get polishUndo;
 }
 
 class _AppLocalizationsDelegate

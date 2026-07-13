@@ -324,8 +324,75 @@ class _RecordSttSession implements SttSession {
       _joinTranscript(_committedText, _currentSegmentText);
 
   String _updateFinalText() {
-    _finalText = _combinedTranscript.trim();
+    // 只净化输出（实时流 / _finalText），不触碰内部段合并状态
+    // （_mergeResultText 仍用原始文本做纠错与拼接判定）。
+    _finalText = _normalizeFillers(_dedupRepeated(_combinedTranscript)).trim();
     return _finalText;
+  }
+
+  /// 整句完全重复去重（最后一道防线）。
+  ///
+  /// 即便句段边界判别漏网，流式 ASR 偶发会把用户重复说的一整句拼成「A A」
+  /// （如「今天吃火锅今天吃火锅」）。这里检测「整串恰好由同一单元重复 k 次
+  /// （k≥2，单元≥2 字）」并收敛为一份，零误判地修复这种重复。
+  /// 与 [_normalizeFillers] 互补：那层处理单字语气词，这层处理完整句重复。
+  String _dedupRepeated(String text) {
+    if (text.length < 4) return text;
+    var current = text;
+    for (var loop = 0; loop < 4; loop++) {
+      final n = current.length;
+      var changed = false;
+      // 寻找最短重复单元 A（len>=2），使 current = A * k (k>=2)。
+      for (var len = 1; len <= n ~/ 2; len++) {
+        if (n % len != 0) continue;
+        final unit = current.substring(0, len);
+        var allSame = true;
+        for (var i = len; i < n; i += len) {
+          if (current.substring(i, i + len) != unit) {
+            allSame = false;
+            break;
+          }
+        }
+        if (allSame && len >= 2) {
+          current = unit;
+          changed = true;
+          break;
+        }
+      }
+      if (!changed) break;
+    }
+    return current;
+  }
+
+  /// 收敛口语语气助词。
+  ///
+  /// 流式 ASR（fun-asr-realtime）会把思考时的拖音「嗯--」切成多个独立句段，
+  /// 拼接后变成「嗯嗯嗯嗯嗯嗯」。这里在最终文本上做两件事：
+  ///   1) 连续重复的同一语气助词收敛为一个（嗯嗯嗯 -> 嗯，那个那个 -> 那个）；
+  ///   2) 若整段仅剩语气助词与标点/空白，视为无有效内容，返回空串——
+  ///      调用方据此走「未检测到语音」分支，而非建一条全是语气词的废记事。
+  ///
+  /// 只净化输出（实时流 / [_finalText]）；段内合并比较仍使用原始文本，
+  /// 因此不影响 [_mergeResultText] 的纠错与拼接判定。
+  static final _fillerRepetition = RegExp(
+    r'(嗯|呃|额|啊|哈|哦|噢|喔|唉|哎|诶|嘛|呢|呀|哟|嗨|咳|那个|这个|然后)\1+',
+  );
+  static final _onlyFiller = RegExp(
+    r'^[\s，,。；;！!？?、~～…·]*'
+    r'(?:嗯|呃|额|啊|哈|哦|噢|喔|唉|哎|诶|嘛|呢|呀|哟|嗨|咳|那个|这个|然后)'
+    r'(?:[\s，,。；;！!？?、~～…·]*'
+    r'(?:嗯|呃|额|啊|哈|哦|噢|喔|唉|哎|诶|嘛|呢|呀|哟|嗨|咳|那个|这个|然后))*'
+    r'[\s，,。；;！!？?、~～…·]*$',
+  );
+
+  String _normalizeFillers(String text) {
+    if (text.isEmpty) return text;
+    final collapsed = text.replaceAllMapped(
+      _fillerRepetition,
+      (m) => m.group(1)!,
+    );
+    if (_onlyFiller.hasMatch(collapsed)) return '';
+    return collapsed;
   }
 
   void _commitCurrentSegment() {

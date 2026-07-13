@@ -40,13 +40,14 @@ class DefaultFirebaseOptions {
   );
 
   static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: 'AIzaSyDx--XNz5rmwlsmREnT4M9wyiiuOMxEZII',
-    appId: '1:767105169260:ios:6c6dd8a400511e52b1e549',
-    messagingSenderId: '767105169260',
-    projectId: 'onesay-f76e0',
-    storageBucket: 'onesay-f76e0.firebasestorage.app',
+    apiKey: 'AIzaSyCyKyHtLKihUrgiNT1dAeHIc1YFtmS1xfM',
+    appId: '1:437380061416:ios:0f167910ff06c2de9b515d',
+    messagingSenderId: '437380061416',
+    projectId: 'onesay-habits',
+    storageBucket: 'onesay-habits.firebasestorage.app',
+    // iOS Google Sign-In 必需：来自新 Firebase 项目 onesay-habits 的 iOS OAuth Client ID。
     iosClientId:
-        '767105169260-0dbsmeha6gpjkphfn6mk6fqftj1akt6c.apps.googleusercontent.com',
-    iosBundleId: 'com.caoyuming.onesayapp',
+        '437380061416-ctnaskurfo9imuet5h4eush3ohiqbm0t.apps.googleusercontent.com',
+    iosBundleId: 'com.caoyuming.onesayhabits',
   );
 }

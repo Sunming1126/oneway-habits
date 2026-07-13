@@ -29,9 +29,12 @@ void main() async {
     DeviceOrientation.portraitUp,
     DeviceOrientation.portraitDown,
   ]);
+  // 新独立 app：iOS 后端指向独立的 habits.onesay.top 实例（8023），
+  // 与原 onesay.top（8013，原 iOS app）物理隔离、数据不混。
+  // 仍可用 --dart-define=ONESAY_IOS_API_BASE_URL=... 临时覆盖（如切沙箱）。
   const iosApiBaseUrl = String.fromEnvironment(
     'ONESAY_IOS_API_BASE_URL',
-    defaultValue: 'https://onesay.top',
+    defaultValue: 'https://habits.onesay.top',
   );
   CloudService.instance.configure(
     baseUrl: defaultTargetPlatform == TargetPlatform.iOS

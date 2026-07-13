@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/constants/app_colors.dart';
@@ -10,6 +13,7 @@ import '../../../data/services/subscription_manager.dart';
 import '../../../data/services/theme_service.dart';
 import '../../../data/services/database_service.dart';
 import '../../../data/services/lock_screen_live_activity_service.dart';
+import '../../widgets/app_toast.dart';
 import '../../widgets/glass_container.dart';
 import '../../widgets/guide_overlay.dart';
 import '../../widgets/google_logo_icon.dart';
@@ -40,6 +44,10 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   SubscriptionStatus _quotaStatus = const SubscriptionStatus();
+  bool _restoringSubscription = false;
+  Timer? _restoreTimeout;
+  void Function(SubscriptionEvent event)? _restoreEventHandler;
+  void Function(SubscriptionEvent event)? _previousSubscriptionEventHandler;
 
   @override
   void initState() {
@@ -52,6 +60,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   void _onQuotaChanged(SubscriptionStatus status) {
     if (mounted) setState(() => _quotaStatus = status);
+    if (kDebugMode && status.isPremium) {
+      debugPrint(
+        '[Profile] Premium active: subType=${status.subscriptionType}, '
+        'expiry=${status.subscriptionExpiry}',
+      );
+    }
   }
 
   Future<void> _loadQuota() async {
@@ -61,9 +75,87 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   void dispose() {
+    _restoreTimeout?.cancel();
+    _detachRestoreHandler();
     ThemeService.instance.removeListener(_onThemeChanged);
     LockScreenLiveActivityService.instance.removeListener(_onLockScreenChanged);
     super.dispose();
+  }
+
+  void _detachRestoreHandler() {
+    if (_restoreEventHandler != null &&
+        SubscriptionManager.instance.onSubscriptionEvent ==
+            _restoreEventHandler) {
+      SubscriptionManager.instance.onSubscriptionEvent =
+          _previousSubscriptionEventHandler;
+    }
+    _restoreEventHandler = null;
+    _previousSubscriptionEventHandler = null;
+  }
+
+  Future<void> _restorePurchases() async {
+    if (!SessionService.instance.isLoggedIn ||
+        _quotaStatus.isPremium ||
+        _restoringSubscription) {
+      return;
+    }
+
+    setState(() => _restoringSubscription = true);
+    _restoreTimeout?.cancel();
+    _restoreTimeout = Timer(const Duration(seconds: 90), () {
+      if (!mounted || !_restoringSubscription) return;
+      _finishRestore(message: context.l10n.restoreNotFound, success: false);
+    });
+
+    _previousSubscriptionEventHandler =
+        SubscriptionManager.instance.onSubscriptionEvent;
+    _restoreEventHandler = (event) {
+      _previousSubscriptionEventHandler?.call(event);
+      _handleRestoreEvent(event);
+    };
+    SubscriptionManager.instance.onSubscriptionEvent = _restoreEventHandler;
+
+    await SubscriptionManager.instance.restorePurchases();
+  }
+
+  void _handleRestoreEvent(SubscriptionEvent event) {
+    if (!mounted || !_restoringSubscription) return;
+
+    switch (event.type) {
+      case SubscriptionEventType.purchaseRestored:
+      case SubscriptionEventType.purchaseSucceeded:
+        _finishRestore(message: context.l10n.purchaseRestored, success: true);
+      case SubscriptionEventType.restoreNotFound:
+      case SubscriptionEventType.purchaseFailed:
+        _finishRestore(
+          message: event.message ?? context.l10n.restoreNotFound,
+          success: false,
+        );
+      case SubscriptionEventType.purchaseCancelled:
+        _finishRestore(cancelled: true);
+      case SubscriptionEventType.purchaseStarted:
+      case SubscriptionEventType.purchasePending:
+      case SubscriptionEventType.restoreStarted:
+        break;
+    }
+  }
+
+  void _finishRestore({
+    String? message,
+    bool success = false,
+    bool cancelled = false,
+  }) {
+    _restoreTimeout?.cancel();
+    _detachRestoreHandler();
+    if (!mounted) return;
+    setState(() => _restoringSubscription = false);
+    if (cancelled || message == null) return;
+    showAppToast(
+      context,
+      message: message,
+      icon: success ? Icons.check_rounded : Icons.error_outline_rounded,
+      accent: success ? AppColors.accentGreen : AppColors.accentRed,
+    );
   }
 
   void _onThemeChanged() {
@@ -172,6 +264,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       _quotaStatus,
                     );
                   },
+                  onRestore: _restorePurchases,
+                  restoring: _restoringSubscription,
                 ),
 
                 const SizedBox(height: 10),
@@ -1954,8 +2048,15 @@ class _AuthMessage extends StatelessWidget {
 class _SubscriptionCard extends StatelessWidget {
   final SubscriptionStatus status;
   final VoidCallback onUpgrade;
+  final VoidCallback? onRestore;
+  final bool restoring;
 
-  const _SubscriptionCard({required this.status, required this.onUpgrade});
+  const _SubscriptionCard({
+    required this.status,
+    required this.onUpgrade,
+    this.onRestore,
+    this.restoring = false,
+  });
 
   String _formatExpiry(int seconds) {
     final date = DateTime.fromMillisecondsSinceEpoch(seconds * 1000).toLocal();
@@ -1974,30 +2075,41 @@ class _SubscriptionCard extends StatelessWidget {
     required IconData icon,
     required VoidCallback onTap,
     Color? color,
+    bool enabled = true,
   }) {
     final c = color ?? AppColors.accent;
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: c.withValues(alpha: 0.10),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 15, color: c),
-            const SizedBox(width: 4),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: c,
+    return Opacity(
+      opacity: enabled ? 1 : 0.5,
+      child: GestureDetector(
+        onTap: enabled ? onTap : null,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: c.withValues(alpha: 0.10),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (!enabled)
+                SizedBox(
+                  width: 15,
+                  height: 15,
+                  child: CircularProgressIndicator(strokeWidth: 2, color: c),
+                )
+              else
+                Icon(icon, size: 15, color: c),
+              const SizedBox(width: 4),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: c,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -2087,36 +2199,20 @@ class _SubscriptionCard extends StatelessWidget {
                   color: accent.withValues(alpha: 0.72),
                 ),
                 const SizedBox(width: 6),
-                Text(
-                  isPremium
-                      ? l10n.memberPremiumDesc
-                      : l10n.memberFreeDesc('${status.monthlyLimit}'),
-                  style: const TextStyle(fontSize: 13, color: AppColors.muted),
+                Flexible(
+                  child: Text(
+                    isPremium
+                        ? (status.subscriptionExpiry > 0
+                            ? '${l10n.memberPremiumDesc}  ·  ${l10n.subscriptionExpiry(_formatExpiry(status.subscriptionExpiry))}'
+                            : l10n.memberPremiumDesc)
+                        : l10n.memberFreeDesc('${status.monthlyLimit}'),
+                    style: const TextStyle(fontSize: 13, color: AppColors.muted),
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
+                  ),
                 ),
               ],
             ),
-            if (isPremium && status.subscriptionExpiry > 0) ...[
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Icon(
-                    Icons.event_available_outlined,
-                    size: 14,
-                    color: AppColors.muted.withValues(alpha: 0.6),
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    l10n.subscriptionExpiry(
-                      _formatExpiry(status.subscriptionExpiry),
-                    ),
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: AppColors.muted.withValues(alpha: 0.68),
-                    ),
-                  ),
-                ],
-              ),
-            ],
             if (isPremium) ...[
               const SizedBox(height: 10),
               Wrap(
@@ -2180,6 +2276,18 @@ class _SubscriptionCard extends StatelessWidget {
                     minHeight: 4,
                   ),
                 ),
+                if (!kIsWeb &&
+                    defaultTargetPlatform == TargetPlatform.iOS &&
+                    onRestore != null) ...[
+                  const SizedBox(height: 10),
+                  _subscriptionActionChip(
+                    label: l10n.restorePurchases,
+                    icon: Icons.restore_rounded,
+                    color: AppColors.muted,
+                    enabled: !restoring,
+                    onTap: onRestore!,
+                  ),
+                ],
               ],
             ],
           ],

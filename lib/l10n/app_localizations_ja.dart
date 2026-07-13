@@ -787,11 +787,11 @@ class AppLocalizationsJa extends AppLocalizations {
       'ここから「タスク」を開きます。今日または選択した日のタスクを確認し、リスト表示と予定表示を切り替え、リマインダー、優先度、終日項目を管理できます。';
 
   @override
-  String get guideStep1Title => '記帳タブ';
+  String get guideStep1Title => '習慣タブ';
 
   @override
   String get guideStep1Desc =>
-      'ここから「記帳」を開きます。日付ごとの収支、カテゴリ統計、記録を確認し、日々の支出や収入をすばやく追加できます。';
+      'ここから「習慣」を開きます。「習慣／統計」を切り替え：習慣ページでは時間帯ごとにチェックインし、毎日の積み重ねを記録；統計ページではヒートマップ、連続日数、達成率を確認できます。';
 
   @override
   String get guideStep2Title => 'メモタブ';
@@ -812,14 +812,14 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get guideStep4Desc =>
-      '下部のマイクを長押しして話します。AI が意図を判断し、タスク、記帳、メモのどれかに振り分け、内容を整理します。離すと作成、外へ動かすとキャンセルできます。';
+      '下部のマイクを長押しして話します。AI が意図を判断し、タスクかメモのどちらかに振り分け、内容を整理します。離すと作成、外へ動かすとキャンセルできます。';
 
   @override
   String get guideStep5Title => 'ドラッグできる追加ボタン';
 
   @override
   String get guideStep5Desc =>
-      'この追加ボタンは画面の左右端へドラッグできます。タップすると現在のページに合わせて、タスク、記帳、または手動メモを追加します。';
+      'この追加ボタンは画面の左右端へドラッグできます。タップすると現在のページに合わせて、タスク、習慣、または手動メモを追加します。';
 
   @override
   String get speakTooShort => '長押しして音声入力';
@@ -959,10 +959,32 @@ class AppLocalizationsJa extends AppLocalizations {
   String get restoreNotFound => '復元できる有効な購読が見つかりません';
 
   @override
-  String get purchaseCancelled => '購入をキャンセルしました';
+  String get purchaseCancelled =>
+      '購入が完了しませんでした。すでに購読中の場合は「購入を復元」を使うか、設定のサブスクリプションを確認してください。';
+
+  @override
+  String get purchaseCancelledAlreadySubscribed =>
+      'この Apple ID には有効な購読があります。重複購入は不要です。「購入を復元」で会員状態を同期してください。';
 
   @override
   String get restorePurchases => '購入を復元';
+
+  @override
+  String get rebindDialogTitle => 'メンバーシップをこのアカウントに移行しますか？';
+
+  @override
+  String rebindDialogBody(String accountHint) {
+    return 'このAppleメンバーシップは現在アカウント $accountHint に連携されています。現在のアカウントに移行しますか？移行後、元のアカウントはプレミアム解除されます。';
+  }
+
+  @override
+  String get rebindConfirm => '移行して続行';
+
+  @override
+  String get rebindSuccess => 'メンバーシップをこのアカウントに移行しました';
+
+  @override
+  String get rebindFailed => '移行に失敗しました。もう一度購入をお試しください';
 
   @override
   String get yearlyPlan => '年額プラン';
@@ -1542,4 +1564,37 @@ class AppLocalizationsJa extends AppLocalizations {
   String expenseTotalFormat(Object amount, Object income) {
     return '支出 ¥$amount$income';
   }
+
+  @override
+  String get polishChip => 'AI整理';
+
+  @override
+  String get polishPolishing => '整理中…';
+
+  @override
+  String get polishPickerTitle => '整理の強さを選ぶ';
+
+  @override
+  String get polishLightTitle => '軽く整理';
+
+  @override
+  String get polishLightDesc => '言い淀みや繰り返しを削り、誤字を直して原文を保持';
+
+  @override
+  String get polishDeepTitle => 'しっかり整える';
+
+  @override
+  String get polishDeepDesc => '文の順序を整え、文を統合し、滑らかな文章に';
+
+  @override
+  String get polishDone => '整理しました';
+
+  @override
+  String get polishFailed => '整理に失敗しました。もう一度お試しください';
+
+  @override
+  String get polishEmpty => '整理するにはまず入力してください';
+
+  @override
+  String get polishUndo => '整理を取り消す';
 }

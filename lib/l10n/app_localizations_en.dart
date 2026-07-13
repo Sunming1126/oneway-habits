@@ -798,11 +798,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'Open Tasks here. Review today or the selected date, switch between list and schedule views, and manage reminders, priority, and all-day items.';
 
   @override
-  String get guideStep1Title => 'Expenses Tab';
+  String get guideStep1Title => 'Habits Tab';
 
   @override
   String get guideStep1Desc =>
-      'Open Expenses here. View income, spending, category stats, and records by date, or quickly add daily transactions.';
+      'Open Habits here. Switch between the Habits and Stats segments: check in by time of day on Habits, and review your heatmap, streaks, and completion rate on Stats.';
 
   @override
   String get guideStep2Title => 'Notes Tab';
@@ -823,14 +823,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guideStep4Desc =>
-      'Press and hold the microphone to speak. AI detects your intent, routes it to a task, expense, or note when possible, and organizes the result. Release to create, or drag away to cancel.';
+      'Press and hold the microphone to speak. AI detects your intent, routes it to a task or note when possible, and organizes the result. Release to create, or drag away to cancel.';
 
   @override
   String get guideStep5Title => 'Draggable Plus';
 
   @override
   String get guideStep5Desc =>
-      'Drag this plus button to either screen edge. Tap it to add in the current page: a task in Tasks, a transaction in Expenses, or a manual note in Notes.';
+      'Drag this plus button to either screen edge. Tap it to add in the current page: a task in Tasks, a new habit in Habits, or a manual note in Notes.';
 
   @override
   String get speakTooShort => 'Press and hold to enter voice';
@@ -972,10 +972,32 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restoreNotFound => 'No active subscription found';
 
   @override
-  String get purchaseCancelled => 'Purchase cancelled';
+  String get purchaseCancelled =>
+      'Purchase was not completed. If you are already subscribed, use Restore Purchase or check Subscriptions in Settings.';
+
+  @override
+  String get purchaseCancelledAlreadySubscribed =>
+      'This Apple ID already has an active subscription. Use Restore Purchase to sync your membership.';
 
   @override
   String get restorePurchases => 'Restore Purchase';
+
+  @override
+  String get rebindDialogTitle => 'Transfer membership to this account?';
+
+  @override
+  String rebindDialogBody(String accountHint) {
+    return 'This Apple membership is currently linked to account $accountHint. Transfer it to the current account? The original account will no longer be premium.';
+  }
+
+  @override
+  String get rebindConfirm => 'Transfer & continue';
+
+  @override
+  String get rebindSuccess => 'Membership transferred to this account';
+
+  @override
+  String get rebindFailed => 'Transfer failed, please retry the purchase';
 
   @override
   String get yearlyPlan => 'Yearly';
@@ -1557,4 +1579,39 @@ class AppLocalizationsEn extends AppLocalizations {
   String expenseTotalFormat(Object amount, Object income) {
     return 'Expense ¥$amount$income';
   }
+
+  @override
+  String get polishChip => 'AI Polish';
+
+  @override
+  String get polishPolishing => 'Polishing…';
+
+  @override
+  String get polishPickerTitle => 'Choose polish level';
+
+  @override
+  String get polishLightTitle => 'Light tidy';
+
+  @override
+  String get polishLightDesc =>
+      'Remove fillers and slips, fix typos, keep your words';
+
+  @override
+  String get polishDeepTitle => 'Deep rewrite';
+
+  @override
+  String get polishDeepDesc =>
+      'Reorder logic, merge sentences, smoother written style';
+
+  @override
+  String get polishDone => 'Polished';
+
+  @override
+  String get polishFailed => 'Polish failed, please retry';
+
+  @override
+  String get polishEmpty => 'Type something first to polish';
+
+  @override
+  String get polishUndo => 'Undo polish';
 }
