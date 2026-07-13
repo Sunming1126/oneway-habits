@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -46,13 +48,46 @@ void main() async {
   await ThemeService.instance.init();
   await SessionService.instance.init();
 
-  await QuotaService.instance.init();
-  SubscriptionManager.instance.init();
-
-  await NotificationService.instance.init();
   await LockScreenLiveActivityService.instance.init();
 
   runApp(const ChatBillApp());
+
+  // These services are not required to paint the first usable frame. Starting
+  // them after that frame keeps a real cold launch responsive while preserving
+  // their normal startup behavior.
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    unawaited(_initializeDeferredServices());
+  });
+}
+
+Future<void> _initializeDeferredServices() async {
+  final quota = _runDeferredInit('quota', QuotaService.instance.init);
+  final notifications = _runDeferredInit(
+    'notifications',
+    NotificationService.instance.init,
+  );
+
+  await Future.wait([quota, notifications]);
+
+  await Future.wait([
+    _runDeferredInit('subscriptions', SubscriptionManager.instance.init),
+    _runDeferredInit(
+      'notification reschedule',
+      NotificationService.instance.rescheduleAllFromDatabase,
+    ),
+  ]);
+}
+
+Future<void> _runDeferredInit(
+  String name,
+  Future<void> Function() initialize,
+) async {
+  try {
+    await initialize();
+  } catch (error, stackTrace) {
+    debugPrint('[Startup] Deferred $name initialization failed: $error');
+    debugPrintStack(stackTrace: stackTrace);
+  }
 }
 
 class ChatBillApp extends StatefulWidget {
