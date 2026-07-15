@@ -7,6 +7,7 @@ SSH_PORT="${SSH_PORT:-22}"
 REMOTE_DIR="${REMOTE_DIR:-/var/www/onesay-ios}"
 REMOTE_PORT="${REMOTE_PORT:-8013}"
 PM2_NAME="${PM2_NAME:-onesay-ios-server}"
+EXPECTED_APPLE_BUNDLE_ID="${EXPECTED_APPLE_BUNDLE_ID:-}"
 ARCHIVE="/tmp/onesay-ios-server.tar.gz"
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
@@ -35,12 +36,13 @@ ssh \
   -o ServerAliveInterval=20 \
   -o ServerAliveCountMax=6 \
   "$REMOTE_USER@$REMOTE_HOST" \
-  "bash -s" -- "$REMOTE_DIR" "$REMOTE_PORT" "$PM2_NAME" <<'REMOTE_SCRIPT'
+  "bash -s" -- "$REMOTE_DIR" "$REMOTE_PORT" "$PM2_NAME" "$EXPECTED_APPLE_BUNDLE_ID" <<'REMOTE_SCRIPT'
 set -euo pipefail
 
 REMOTE_DIR="$1"
 REMOTE_PORT="$2"
 PM2_NAME="$3"
+EXPECTED_APPLE_BUNDLE_ID="$4"
 TS="$(date +%Y%m%d%H%M%S)"
 RELEASE_DIR="$REMOTE_DIR/releases/$TS"
 SHARED_DATA="$REMOTE_DIR/data"
@@ -71,6 +73,12 @@ if [ -f "$ENV_FILE" ]; then
   set -a
   . "$ENV_FILE"
   set +a
+fi
+
+if [ -n "$EXPECTED_APPLE_BUNDLE_ID" ] && \
+   [ "${APPLE_BUNDLE_ID:-}" != "$EXPECTED_APPLE_BUNDLE_ID" ]; then
+  echo "APPLE_BUNDLE_ID mismatch: expected $EXPECTED_APPLE_BUNDLE_ID" >&2
+  exit 1
 fi
 
 cat > "$REMOTE_DIR/ecosystem.config.js" <<EOF

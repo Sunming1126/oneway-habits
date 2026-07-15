@@ -21,6 +21,14 @@ import 'habit_stats_screen.dart';
 /// 数据全部本地（sqflite），不触达后端。
 enum _DashSegment { habits, stats }
 
+String _localizedHabitLabel() {
+  final lang = LocaleService.instance.localeCode;
+  if (lang == 'en') return 'Habits';
+  if (lang == 'ja') return '習慣';
+  if (lang == 'es') return 'Hábitos';
+  return '习惯';
+}
+
 class HabitDashboardScreen extends StatefulWidget {
   final ValueNotifier<int>? reloadTrigger;
   final ValueNotifier<int>? addTrigger;
@@ -292,6 +300,7 @@ class _HabitDashboardScreenState extends State<HabitDashboardScreen> {
         bottom: false,
         child: Column(
           children: [
+            const _HabitHeader(),
             _SegmentedBar(
               segment: _segment,
               onChanged: (s) => setState(() => _segment = s),
@@ -330,6 +339,28 @@ class _HabitDashboardScreenState extends State<HabitDashboardScreen> {
 
 // ─── Segmented control ───────────────────────────────────────────────────────
 
+class _HabitHeader extends StatelessWidget {
+  const _HabitHeader();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 4, 14, 0),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Text(
+          _localizedHabitLabel(),
+          style: const TextStyle(
+            fontSize: 30,
+            fontWeight: FontWeight.w800,
+            color: AppColors.fg,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _SegmentedBar extends StatelessWidget {
   final _DashSegment segment;
   final ValueChanged<_DashSegment> onChanged;
@@ -338,12 +369,7 @@ class _SegmentedBar extends StatelessWidget {
 
   String _label(_DashSegment s) {
     final lang = LocaleService.instance.localeCode;
-    if (s == _DashSegment.habits) {
-      if (lang == 'en') return 'Habits';
-      if (lang == 'ja') return '習慣';
-      if (lang == 'es') return 'Hábitos';
-      return '习惯';
-    }
+    if (s == _DashSegment.habits) return _localizedHabitLabel();
     if (lang == 'en') return 'Stats';
     if (lang == 'ja') return '統計';
     if (lang == 'es') return 'Estadísticas';

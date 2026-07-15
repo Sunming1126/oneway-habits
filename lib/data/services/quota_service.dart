@@ -74,22 +74,38 @@ class QuotaService {
   String? get lastRebindToken => _lastRebindToken;
   String? _lastBoundAccountIdHint;
   String? get lastBoundAccountIdHint => _lastBoundAccountIdHint;
+  Future<void>? _refreshInFlight;
 
   void Function(SubscriptionStatus)? onStatusChanged;
 
-  Future<void> init() async {
-    await _resetIfNewMonth();
-    await _syncWithServer();
-  }
+  Future<void> init() => refreshForCurrentUser();
 
   Future<void> refreshForCurrentUser() async {
+    final activeRefresh = _refreshInFlight;
+    if (activeRefresh != null) {
+      await activeRefresh;
+      return;
+    }
+
+    final refresh = _refreshForCurrentUser();
+    _refreshInFlight = refresh;
+    try {
+      await refresh;
+    } finally {
+      if (identical(_refreshInFlight, refresh)) {
+        _refreshInFlight = null;
+      }
+    }
+  }
+
+  Future<void> _refreshForCurrentUser() async {
     if (_getUserId() == 'anonymous') {
       await resetForSignedOut();
       return;
     }
     await _resetIfNewMonth();
-    await _syncWithServer();
     await syncSubscriptionFromBackend();
+    await _syncWithServer();
   }
 
   Future<void> resetForSignedOut() async {
@@ -261,22 +277,19 @@ class QuotaService {
   Future<bool> applySubscription({
     required bool isPremium,
     String? subscriptionType,
-    int? subscriptionExpiry,
     String? purchaseToken,
     String? platform,
     String? productId,
     String? purchaseId,
     String? verificationData,
-    bool isRestore = false,
     String? appleOriginalTransactionId,
-    String? appAccountToken,
   }) async {
     _lastSubscriptionErrorMessage = null;
     _lastRebindToken = null;
     _lastBoundAccountIdHint = null;
     debugPrint(
       '[QuotaService] applySubscription: userId=${_getUserId()}, platform=$platform, '
-      'productId=$productId, isRestore=$isRestore, isPremium=$isPremium, '
+      'productId=$productId, isPremium=$isPremium, '
       'subType=$subscriptionType',
     );
     if (_getUserId() == 'anonymous') {
@@ -288,14 +301,10 @@ class QuotaService {
     final cloud = CloudService.instance;
     if (!cloud.isConfigured) {
       debugPrint(
-        '[QuotaService] applySubscription: cloud not configured, storing locally',
+        '[QuotaService] applySubscription: cloud not configured, aborting grant',
       );
-      await _storeSubscriptionStatus(
-        isPremium: isPremium,
-        subscriptionType: subscriptionType,
-        subscriptionExpiry: subscriptionExpiry,
-      );
-      return true;
+      _lastSubscriptionErrorMessage = appL10n().purchaseFailedRetry;
+      return false;
     }
 
     debugPrint(
@@ -309,24 +318,30 @@ class QuotaService {
     final body = jsonEncode({
       'isPremium': isPremium,
       'subscriptionType': subscriptionType,
-      'subscriptionExpiry': subscriptionExpiry ?? 0,
       'purchaseToken': purchaseToken,
       'platform': platform,
       'productId': productId,
       'purchaseId': purchaseId,
       'verificationData': verificationData,
-      'isRestore': isRestore,
       'appleOriginalTransactionId': appleOriginalTransactionId,
-      'appAccountToken': appAccountToken,
     });
 
     // Retry transient network errors (e.g. TLS handshake interruptions).
     http.Response? resp;
     for (var attempt = 1; attempt <= 3; attempt++) {
       try {
-        resp = await http
+        final candidate = await http
             .patch(uri, headers: headers, body: body)
             .timeout(const Duration(seconds: 10));
+        if (candidate.statusCode >= 500 && attempt < 3) {
+          debugPrint(
+            '[QuotaService] applySubscription: attempt $attempt '
+            'server error ${candidate.statusCode}, retrying',
+          );
+          await Future.delayed(const Duration(seconds: 1));
+          continue;
+        }
+        resp = candidate;
         break;
       } catch (e) {
         debugPrint(
@@ -357,7 +372,9 @@ class QuotaService {
         debugPrint(
           '[QuotaService] subscription sync failed: ${response.statusCode} ${response.body}',
         );
-        _lastSubscriptionErrorMessage = _subscriptionErrorMessage(response.body);
+        _lastSubscriptionErrorMessage = _subscriptionErrorMessage(
+          response.body,
+        );
         await syncSubscriptionFromBackend();
         return false;
       }
@@ -377,12 +394,25 @@ class QuotaService {
         return false;
       }
 
+      final serverExpiry = _intFromJson(json['subscriptionExpiry']);
+      final nowSeconds = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      if (serverIsPremium &&
+          (serverExpiry == null || serverExpiry <= nowSeconds)) {
+        debugPrint(
+          '[QuotaService] applySubscription: server returned no active expiry',
+        );
+        _lastSubscriptionErrorMessage = appL10n().purchaseFailedRetry;
+        await syncSubscriptionFromBackend();
+        return false;
+      }
+
       await _storeSubscriptionStatus(
         isPremium: serverIsPremium,
         subscriptionType:
             json['subscriptionType'] as String? ?? subscriptionType,
-        subscriptionExpiry:
-            _intFromJson(json['subscriptionExpiry']) ?? subscriptionExpiry,
+        // A premium grant must always carry the server-authoritative expiry.
+        // Never fall back to a client estimate if an old backend omits it.
+        subscriptionExpiry: serverExpiry,
       );
       debugPrint(
         '[QuotaService] applySubscription: SUCCESS, premium stored locally',
@@ -406,6 +436,8 @@ class QuotaService {
           // 服务端附带一次性换绑 token：透传给 paywall 弹确认框。
           _lastRebindToken = (json['rebindToken'] as String?)?.trim();
           _lastBoundAccountIdHint = (json['boundAccountId'] as String?)?.trim();
+          return l10n.appleSubscriptionBoundToOtherAccount;
+        case 'APPLE_SUBSCRIPTION_ACCOUNT_MISMATCH':
           return l10n.appleSubscriptionBoundToOtherAccount;
         case 'APPLE_SUBSCRIPTION_EXPIRED':
           return l10n.appleSubscriptionExpired;

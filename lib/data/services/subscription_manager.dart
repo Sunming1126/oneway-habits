@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import 'package:crypto/crypto.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:in_app_purchase_android/in_app_purchase_android.dart';
 import 'package:in_app_purchase_storekit/in_app_purchase_storekit.dart';
@@ -7,6 +9,24 @@ import 'package:in_app_purchase_storekit/store_kit_2_wrappers.dart';
 import 'package:in_app_purchase_storekit/store_kit_wrappers.dart';
 import 'quota_service.dart';
 import 'session_service.dart';
+
+@visibleForTesting
+String appleAppAccountTokenForUserId(String userId) {
+  final bytes = sha256.convert(utf8.encode('onesayhabits:$userId')).bytes;
+  final uuidBytes = bytes.take(16).toList(growable: false);
+  // StoreKit requires a UUID. Use a stable, one-way token so Apple can bind
+  // the transaction to this app account without exposing the raw user ID.
+  uuidBytes[6] = (uuidBytes[6] & 0x0f) | 0x50;
+  uuidBytes[8] = (uuidBytes[8] & 0x3f) | 0x80;
+  final hex = uuidBytes
+      .map((value) => value.toRadixString(16).padLeft(2, '0'))
+      .join();
+  return '${hex.substring(0, 8)}-'
+      '${hex.substring(8, 12)}-'
+      '${hex.substring(12, 16)}-'
+      '${hex.substring(16, 20)}-'
+      '${hex.substring(20, 32)}';
+}
 
 enum SubscriptionEventType {
   purchaseStarted,
@@ -102,7 +122,9 @@ class SubscriptionManager {
       debugPrint(
         '[SubscriptionManager] Connected. monthly=${_monthlyProduct != null}, yearly=${_yearlyProduct != null}, missing=${result.notFoundIDs}',
       );
-      if (kDebugMode && !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+      if (kDebugMode &&
+          !kIsWeb &&
+          defaultTargetPlatform == TargetPlatform.iOS) {
         debugPrint(
           '[SubscriptionManager] Sandbox: sign in at Settings > App Store > Sandbox Account. '
           'If purchase shows canceled without payment UI, the sandbox Apple ID may already be subscribed.',
@@ -110,7 +132,7 @@ class SubscriptionManager {
       }
 
       if (SessionService.instance.isLoggedIn) {
-        unawaited(QuotaService.instance.syncSubscriptionFromBackend());
+        unawaited(QuotaService.instance.refreshForCurrentUser());
         unawaited(restorePurchases(silent: true));
       }
     } catch (e) {
@@ -181,7 +203,7 @@ class SubscriptionManager {
           ),
         );
       } else if (result.status == PurchaseStatus.canceled) {
-        final isPremium = QuotaService.instance.status.isPremium;
+        final isPremium = QuotaService.instance.status.hasActivePremium;
         debugPrint(
           '[SubscriptionManager] Purchase canceled: productID=${result.productID}, '
           'isPremium=$isPremium, activePurchase=$_activePurchaseProductId, '
@@ -261,14 +283,6 @@ class SubscriptionManager {
     }
   }
 
-  int _estimatedExpiryFor(String subType) {
-    final now = DateTime.now();
-    final expires = subType == 'yearly'
-        ? DateTime(now.year + 1, now.month, now.day, now.hour, now.minute)
-        : DateTime(now.year, now.month + 1, now.day, now.hour, now.minute);
-    return expires.millisecondsSinceEpoch ~/ 1000;
-  }
-
   Future<void> _handlePurchaseDetails(PurchaseDetails purchase) async {
     debugPrint(
       '[SubscriptionManager] _handlePurchaseDetails: productID=${purchase.productID}, '
@@ -306,15 +320,12 @@ class SubscriptionManager {
     final applied = await QuotaService.instance.applySubscription(
       isPremium: true,
       subscriptionType: subType,
-      subscriptionExpiry: _estimatedExpiryFor(subType),
       purchaseToken: purchaseToken,
       platform: platform,
       productId: purchase.productID,
       purchaseId: purchase.purchaseID,
       verificationData: purchase.verificationData.serverVerificationData,
-      isRestore: isRestore,
       appleOriginalTransactionId: _appleOriginalTransactionId(purchase),
-      appAccountToken: _appAccountToken(purchase),
     );
     debugPrint(
       '[SubscriptionManager] applySubscription returned: applied=$applied',
@@ -369,7 +380,11 @@ class SubscriptionManager {
   String? _applicationUserName() {
     if (!SessionService.instance.isLoggedIn) return null;
     final userId = SessionService.instance.currentUserId.trim();
-    return userId.isEmpty || userId == 'anonymous' ? null : userId;
+    if (userId.isEmpty || userId == 'anonymous') return null;
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+      return appleAppAccountTokenForUserId(userId);
+    }
+    return userId;
   }
 
   String? _appleOriginalTransactionId(PurchaseDetails purchase) {
@@ -381,13 +396,6 @@ class SubscriptionManager {
     }
     if (purchase is SK2PurchaseDetails) {
       return purchase.purchaseID;
-    }
-    return null;
-  }
-
-  String? _appAccountToken(PurchaseDetails purchase) {
-    if (purchase is SK2PurchaseDetails) {
-      return purchase.appAccountToken;
     }
     return null;
   }

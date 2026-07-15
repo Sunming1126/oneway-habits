@@ -70,8 +70,7 @@ class _RecordSttSession implements SttSession {
   Object? _terminalError;
   String _taskId = '';
   String _finalText = '';
-  String _committedText = '';
-  String _currentSegmentText = '';
+  final _transcriptAssembler = SttTranscriptAssembler();
   bool _wsHandshakeCompleted = false;
 
   _RecordSttSession({required this.lang});
@@ -155,14 +154,25 @@ class _RecordSttSession implements SttSession {
                 }
               }
             } else if (event == 'result-generated') {
-              final text =
-                  msg['payload']?['output']?['sentence']?['text'] as String?;
-              debugPrint('[WS-STT] Real-time text output: "$text"');
-              if (text != null && text.isNotEmpty) {
-                final mergedText = _mergeResultText(text);
-                if (mergedText.isNotEmpty) {
-                  _textCtrl.add(mergedText);
-                }
+              final sentence = msg['payload']?['output']?['sentence'];
+              if (sentence is! Map<String, dynamic>) return;
+
+              final text = sentence['text'] as String? ?? '';
+              final sentenceId = (sentence['sentence_id'] as num?)?.toInt();
+              final sentenceEnd = sentence['sentence_end'] == true;
+              final heartbeat = sentence['heartbeat'] == true;
+              debugPrint(
+                '[WS-STT] Real-time text output: id=$sentenceId, '
+                'final=$sentenceEnd, heartbeat=$heartbeat, text="$text"',
+              );
+
+              if (!heartbeat) {
+                _finalText = _transcriptAssembler.addResult(
+                  sentenceId: sentenceId,
+                  text: text,
+                  isFinal: sentenceEnd,
+                );
+                _textCtrl.add(_finalText);
               }
             } else if (event == 'task-finished') {
               debugPrint('[WS-STT] Task finished successfully by server.');
@@ -203,7 +213,12 @@ class _RecordSttSession implements SttSession {
           'task': 'asr',
           'function': 'recognition',
           'model': 'fun-asr-realtime',
-          'parameters': {'sample_rate': 16000, 'format': 'pcm'},
+          'parameters': {
+            'sample_rate': 16000,
+            'format': 'pcm',
+            if (_languageHint case final language?)
+              'language_hints': [language],
+          },
           'input': {},
         },
       };
@@ -266,200 +281,10 @@ class _RecordSttSession implements SttSession {
   @override
   Future<String> stop() => _stopFuture ??= _stop();
 
-  String _mergeResultText(String rawText) {
-    final text = rawText.trim();
-    if (text.isEmpty) return _finalText;
-
-    final combined = _combinedTranscript;
-    if (combined.isEmpty) {
-      _currentSegmentText = text;
-      return _updateFinalText();
-    }
-
-    // Some ASR engines occasionally resend the whole transcript. Treat that as
-    // the source of truth instead of appending it as a new sentence.
-    if (text.startsWith(combined)) {
-      _committedText = '';
-      _currentSegmentText = text;
-      return _updateFinalText();
-    }
-
-    // Shorter partials may arrive while the current segment is being corrected.
-    // Keeping the richer transcript avoids text disappearing in the UI.
-    if (combined.startsWith(text) || combined.endsWith(text)) {
-      return _updateFinalText();
-    }
-
-    if (_currentSegmentText.isEmpty) {
-      _currentSegmentText = text;
-      return _updateFinalText();
-    }
-
-    if (text == _currentSegmentText || _currentSegmentText.startsWith(text)) {
-      return _updateFinalText();
-    }
-
-    if (text.startsWith(_currentSegmentText)) {
-      _currentSegmentText = text;
-      return _updateFinalText();
-    }
-
-    if (_looksLikeSameSegmentCorrection(_currentSegmentText, text)) {
-      _currentSegmentText = text;
-      return _updateFinalText();
-    }
-
-    final overlap = _suffixPrefixOverlap(_currentSegmentText, text);
-    if (overlap >= 2) {
-      _currentSegmentText += text.substring(overlap);
-      return _updateFinalText();
-    }
-
-    _commitCurrentSegment();
-    _currentSegmentText = text;
-    return _updateFinalText();
-  }
-
-  String get _combinedTranscript =>
-      _joinTranscript(_committedText, _currentSegmentText);
-
-  String _updateFinalText() {
-    // 只净化输出（实时流 / _finalText），不触碰内部段合并状态
-    // （_mergeResultText 仍用原始文本做纠错与拼接判定）。
-    _finalText = _normalizeFillers(_dedupRepeated(_combinedTranscript)).trim();
-    return _finalText;
-  }
-
-  /// 整句完全重复去重（最后一道防线）。
-  ///
-  /// 即便句段边界判别漏网，流式 ASR 偶发会把用户重复说的一整句拼成「A A」
-  /// （如「今天吃火锅今天吃火锅」）。这里检测「整串恰好由同一单元重复 k 次
-  /// （k≥2，单元≥2 字）」并收敛为一份，零误判地修复这种重复。
-  /// 与 [_normalizeFillers] 互补：那层处理单字语气词，这层处理完整句重复。
-  String _dedupRepeated(String text) {
-    if (text.length < 4) return text;
-    var current = text;
-    for (var loop = 0; loop < 4; loop++) {
-      final n = current.length;
-      var changed = false;
-      // 寻找最短重复单元 A（len>=2），使 current = A * k (k>=2)。
-      for (var len = 1; len <= n ~/ 2; len++) {
-        if (n % len != 0) continue;
-        final unit = current.substring(0, len);
-        var allSame = true;
-        for (var i = len; i < n; i += len) {
-          if (current.substring(i, i + len) != unit) {
-            allSame = false;
-            break;
-          }
-        }
-        if (allSame && len >= 2) {
-          current = unit;
-          changed = true;
-          break;
-        }
-      }
-      if (!changed) break;
-    }
-    return current;
-  }
-
-  /// 收敛口语语气助词。
-  ///
-  /// 流式 ASR（fun-asr-realtime）会把思考时的拖音「嗯--」切成多个独立句段，
-  /// 拼接后变成「嗯嗯嗯嗯嗯嗯」。这里在最终文本上做两件事：
-  ///   1) 连续重复的同一语气助词收敛为一个（嗯嗯嗯 -> 嗯，那个那个 -> 那个）；
-  ///   2) 若整段仅剩语气助词与标点/空白，视为无有效内容，返回空串——
-  ///      调用方据此走「未检测到语音」分支，而非建一条全是语气词的废记事。
-  ///
-  /// 只净化输出（实时流 / [_finalText]）；段内合并比较仍使用原始文本，
-  /// 因此不影响 [_mergeResultText] 的纠错与拼接判定。
-  static final _fillerRepetition = RegExp(
-    r'(嗯|呃|额|啊|哈|哦|噢|喔|唉|哎|诶|嘛|呢|呀|哟|嗨|咳|那个|这个|然后)\1+',
-  );
-  static final _onlyFiller = RegExp(
-    r'^[\s，,。；;！!？?、~～…·]*'
-    r'(?:嗯|呃|额|啊|哈|哦|噢|喔|唉|哎|诶|嘛|呢|呀|哟|嗨|咳|那个|这个|然后)'
-    r'(?:[\s，,。；;！!？?、~～…·]*'
-    r'(?:嗯|呃|额|啊|哈|哦|噢|喔|唉|哎|诶|嘛|呢|呀|哟|嗨|咳|那个|这个|然后))*'
-    r'[\s，,。；;！!？?、~～…·]*$',
-  );
-
-  String _normalizeFillers(String text) {
-    if (text.isEmpty) return text;
-    final collapsed = text.replaceAllMapped(
-      _fillerRepetition,
-      (m) => m.group(1)!,
-    );
-    if (_onlyFiller.hasMatch(collapsed)) return '';
-    return collapsed;
-  }
-
-  void _commitCurrentSegment() {
-    final segment = _currentSegmentText.trim();
-    if (segment.isEmpty) return;
-    _committedText = _joinTranscript(_committedText, segment);
-    _currentSegmentText = '';
-  }
-
-  bool _looksLikeSameSegmentCorrection(String current, String next) {
-    final prefixLength = _commonPrefixLength(current, next);
-    if (prefixLength >= 4) return true;
-
-    final shorterLength = math.min(current.length, next.length);
-    if (shorterLength == 0) return false;
-    return prefixLength >= 2 && prefixLength / shorterLength >= 0.6;
-  }
-
-  int _commonPrefixLength(String a, String b) {
-    final max = math.min(a.length, b.length);
-    for (var i = 0; i < max; i++) {
-      if (a.codeUnitAt(i) != b.codeUnitAt(i)) return i;
-    }
-    return max;
-  }
-
-  int _suffixPrefixOverlap(String left, String right) {
-    final max = math.min(left.length, right.length);
-    for (var i = max; i > 0; i--) {
-      if (left.endsWith(right.substring(0, i))) return i;
-    }
-    return 0;
-  }
-
-  String _joinTranscript(String first, String second) {
-    final left = first.trim();
-    final right = second.trim();
-    if (left.isEmpty) return right;
-    if (right.isEmpty) return left;
-
-    if (_shouldInsertJoinSpace(left, right)) {
-      return '$left $right';
-    }
-    return '$left$right';
-  }
-
-  bool _shouldInsertJoinSpace(String left, String right) {
-    final leftCode = left.runes.last;
-    final rightCode = right.runes.first;
-    if (_isCjkCode(leftCode) || _isCjkCode(rightCode)) return false;
-    if (_isLeadingPunctuation(rightCode) || _isTrailingPunctuation(leftCode)) {
-      return false;
-    }
-    return true;
-  }
-
-  bool _isCjkCode(int code) =>
-      (code >= 0x3400 && code <= 0x9FFF) || (code >= 0xF900 && code <= 0xFAFF);
-
-  bool _isLeadingPunctuation(int code) {
-    const chars = '，。！？；：、,.!?;:)]}）】》」』';
-    return chars.contains(String.fromCharCode(code));
-  }
-
-  bool _isTrailingPunctuation(int code) {
-    const chars = '([{（【《「『';
-    return chars.contains(String.fromCharCode(code));
+  String? get _languageHint {
+    final code = lang.toLowerCase().split(RegExp('[-_]')).first;
+    const supported = {'zh', 'en', 'ja', 'es'};
+    return supported.contains(code) ? code : null;
   }
 
   Future<String> _stop() async {
@@ -549,4 +374,119 @@ class _RecordSttSession implements SttSession {
       debugPrint('[WS-STT] Recorder stop ignored during $reason: $e');
     }
   }
+}
+
+/// Builds one transcript from Fun-ASR realtime sentence events.
+///
+/// Fun-ASR can revise the text of a sentence several times before emitting its
+/// final form. [sentenceId] is the stable identity of that sentence, so every
+/// update replaces the previous text for that ID instead of being appended.
+class SttTranscriptAssembler {
+  final Map<int, _SttSentence> _sentences = {};
+  int? _fallbackActiveSentenceId;
+
+  String addResult({
+    required int? sentenceId,
+    required String text,
+    required bool isFinal,
+  }) {
+    final id = _resolveSentenceId(sentenceId, isFinal: isFinal);
+    final normalizedText = text.trim();
+    final existing = _sentences[id];
+
+    // A final sentence is authoritative. Ignore a late interim packet for the
+    // same ID, but allow a repeated final packet to replace it idempotently.
+    if (existing?.isFinal == true && !isFinal) return transcript;
+
+    if (normalizedText.isNotEmpty) {
+      _sentences[id] = _SttSentence(text: normalizedText, isFinal: isFinal);
+    } else if (existing != null && isFinal) {
+      _sentences[id] = _SttSentence(text: existing.text, isFinal: true);
+    }
+
+    return transcript;
+  }
+
+  String get transcript {
+    final entries = _sentences.entries.toList()
+      ..sort((a, b) => a.key.compareTo(b.key));
+    var result = '';
+    for (final entry in entries) {
+      result = _joinTranscript(result, entry.value.text);
+    }
+    return _normalizeFillers(result).trim();
+  }
+
+  int _resolveSentenceId(int? sentenceId, {required bool isFinal}) {
+    if (sentenceId != null && sentenceId > 0) return sentenceId;
+
+    final id = _fallbackActiveSentenceId ??= _nextSentenceId();
+    if (isFinal) _fallbackActiveSentenceId = null;
+    return id;
+  }
+
+  int _nextSentenceId() {
+    if (_sentences.isEmpty) return 1;
+    return _sentences.keys.reduce(math.max) + 1;
+  }
+
+  static final _fillerRepetition = RegExp(
+    r'(嗯|呃|额|啊|哈|哦|噢|喔|唉|哎|诶|嘛|呢|呀|哟|嗨|咳|那个|这个|然后)\1+',
+  );
+  static final _onlyFiller = RegExp(
+    r'^[\s，,。；;！!？?、~～…·]*'
+    r'(?:嗯|呃|额|啊|哈|哦|噢|喔|唉|哎|诶|嘛|呢|呀|哟|嗨|咳|那个|这个|然后)'
+    r'(?:[\s，,。；;！!？?、~～…·]*'
+    r'(?:嗯|呃|额|啊|哈|哦|噢|喔|唉|哎|诶|嘛|呢|呀|哟|嗨|咳|那个|这个|然后))*'
+    r'[\s，,。；;！!？?、~～…·]*$',
+  );
+
+  String _normalizeFillers(String text) {
+    if (text.isEmpty) return text;
+    final collapsed = text.replaceAllMapped(
+      _fillerRepetition,
+      (match) => match.group(1)!,
+    );
+    return _onlyFiller.hasMatch(collapsed) ? '' : collapsed;
+  }
+
+  String _joinTranscript(String first, String second) {
+    final left = first.trim();
+    final right = second.trim();
+    if (left.isEmpty) return right;
+    if (right.isEmpty) return left;
+
+    if (_shouldInsertJoinSpace(left, right)) return '$left $right';
+    return '$left$right';
+  }
+
+  bool _shouldInsertJoinSpace(String left, String right) {
+    final leftCode = left.runes.last;
+    final rightCode = right.runes.first;
+    if (_isCjkCode(leftCode) || _isCjkCode(rightCode)) return false;
+    if (_isLeadingPunctuation(rightCode) || _isTrailingPunctuation(leftCode)) {
+      return false;
+    }
+    return true;
+  }
+
+  bool _isCjkCode(int code) =>
+      (code >= 0x3400 && code <= 0x9FFF) || (code >= 0xF900 && code <= 0xFAFF);
+
+  bool _isLeadingPunctuation(int code) {
+    const chars = '，。！？；：、,.!?;:)]}）】》」』';
+    return chars.contains(String.fromCharCode(code));
+  }
+
+  bool _isTrailingPunctuation(int code) {
+    const chars = '([{（【《「『';
+    return chars.contains(String.fromCharCode(code));
+  }
+}
+
+class _SttSentence {
+  final String text;
+  final bool isFinal;
+
+  const _SttSentence({required this.text, required this.isFinal});
 }

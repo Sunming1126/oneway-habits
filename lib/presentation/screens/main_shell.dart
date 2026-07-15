@@ -158,6 +158,11 @@ class _MainShellState extends State<MainShell>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed &&
+        SessionService.instance.isLoggedIn) {
+      // Renewals and expirations may happen while the app is backgrounded.
+      unawaited(QuotaService.instance.refreshForCurrentUser());
+    }
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.inactive) {
       if (_recording) {

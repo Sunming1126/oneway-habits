@@ -46,6 +46,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   SubscriptionStatus _quotaStatus = const SubscriptionStatus();
   bool _restoringSubscription = false;
   Timer? _restoreTimeout;
+  Timer? _subscriptionExpiryTimer;
   void Function(SubscriptionEvent event)? _restoreEventHandler;
   void Function(SubscriptionEvent event)? _previousSubscriptionEventHandler;
 
@@ -59,8 +60,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   void _onQuotaChanged(SubscriptionStatus status) {
-    if (mounted) setState(() => _quotaStatus = status);
-    if (kDebugMode && status.isPremium) {
+    if (!mounted) return;
+    setState(() => _quotaStatus = status);
+    _scheduleSubscriptionExpiryRefresh(status);
+    if (kDebugMode && status.hasActivePremium) {
       debugPrint(
         '[Profile] Premium active: subType=${status.subscriptionType}, '
         'expiry=${status.subscriptionExpiry}',
@@ -70,13 +73,38 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Future<void> _loadQuota() async {
     await QuotaService.instance.init();
-    if (mounted) setState(() => _quotaStatus = QuotaService.instance.status);
+    if (!mounted) return;
+    final status = QuotaService.instance.status;
+    setState(() => _quotaStatus = status);
+    _scheduleSubscriptionExpiryRefresh(status);
+  }
+
+  void _scheduleSubscriptionExpiryRefresh(SubscriptionStatus status) {
+    _subscriptionExpiryTimer?.cancel();
+    if (!status.hasActivePremium) return;
+
+    final nowSeconds = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final delaySeconds = status.subscriptionExpiry - nowSeconds + 1;
+    _subscriptionExpiryTimer = Timer(
+      Duration(seconds: delaySeconds.clamp(1, 24 * 60 * 60).toInt()),
+      () {
+        if (!mounted) return;
+        final latestStatus = QuotaService.instance.status;
+        setState(() => _quotaStatus = latestStatus);
+        _scheduleSubscriptionExpiryRefresh(latestStatus);
+        unawaited(QuotaService.instance.syncSubscriptionFromBackend());
+      },
+    );
   }
 
   @override
   void dispose() {
     _restoreTimeout?.cancel();
+    _subscriptionExpiryTimer?.cancel();
     _detachRestoreHandler();
+    if (QuotaService.instance.onStatusChanged == _onQuotaChanged) {
+      QuotaService.instance.onStatusChanged = null;
+    }
     ThemeService.instance.removeListener(_onThemeChanged);
     LockScreenLiveActivityService.instance.removeListener(_onLockScreenChanged);
     super.dispose();
@@ -95,7 +123,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Future<void> _restorePurchases() async {
     if (!SessionService.instance.isLoggedIn ||
-        _quotaStatus.isPremium ||
+        _quotaStatus.hasActivePremium ||
         _restoringSubscription) {
       return;
     }
@@ -2060,7 +2088,11 @@ class _SubscriptionCard extends StatelessWidget {
 
   String _formatExpiry(int seconds) {
     final date = DateTime.fromMillisecondsSinceEpoch(seconds * 1000).toLocal();
-    return '${date.year}/${date.month.toString().padLeft(2, '0')}/${date.day.toString().padLeft(2, '0')}';
+    final month = date.month.toString().padLeft(2, '0');
+    final day = date.day.toString().padLeft(2, '0');
+    final hour = date.hour.toString().padLeft(2, '0');
+    final minute = date.minute.toString().padLeft(2, '0');
+    return '${date.year}/$month/$day $hour:$minute';
   }
 
   Future<void> _launchUrl(String url) async {
@@ -2118,7 +2150,7 @@ class _SubscriptionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final isPremium = status.isPremium;
+    final isPremium = status.hasActivePremium;
     final accent = AppColors.accent;
 
     return GlassContainer(
@@ -2203,10 +2235,13 @@ class _SubscriptionCard extends StatelessWidget {
                   child: Text(
                     isPremium
                         ? (status.subscriptionExpiry > 0
-                            ? '${l10n.memberPremiumDesc}  ·  ${l10n.subscriptionExpiry(_formatExpiry(status.subscriptionExpiry))}'
-                            : l10n.memberPremiumDesc)
+                              ? '${l10n.memberPremiumDesc}  ·  ${l10n.subscriptionExpiry(_formatExpiry(status.subscriptionExpiry))}'
+                              : l10n.memberPremiumDesc)
                         : l10n.memberFreeDesc('${status.monthlyLimit}'),
-                    style: const TextStyle(fontSize: 13, color: AppColors.muted),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: AppColors.muted,
+                    ),
                     overflow: TextOverflow.ellipsis,
                     maxLines: 1,
                   ),
@@ -2230,9 +2265,7 @@ class _SubscriptionCard extends StatelessWidget {
                     label: l10n.requestRefund,
                     icon: Icons.receipt_long_outlined,
                     color: AppColors.muted,
-                    onTap: () => _launchUrl(
-                      'https://reportaproblem.apple.com',
-                    ),
+                    onTap: () => _launchUrl('https://reportaproblem.apple.com'),
                   ),
                 ],
               ),

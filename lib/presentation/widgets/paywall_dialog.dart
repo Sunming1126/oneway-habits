@@ -481,7 +481,7 @@ class _PaywallDialogState extends State<PaywallDialog> {
               if (!kIsWeb &&
                   defaultTargetPlatform == TargetPlatform.iOS &&
                   SessionService.instance.isLoggedIn &&
-                  !widget.currentStatus.isPremium)
+                  !widget.currentStatus.hasActivePremium)
                 TextButton(
                   onPressed: _busy ? null : _restorePurchases,
                   child: _restoring

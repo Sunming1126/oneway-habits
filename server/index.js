@@ -7,6 +7,7 @@ const rateLimit = require('express-rate-limit');
 const crypto = require('crypto');
 const https = require('https');
 const jwt = require('jsonwebtoken');
+const { appleAppAccountTokenForUserId } = require('./subscription_utils');
 let nodemailer = null;
 try {
   nodemailer = require('nodemailer');
@@ -158,40 +159,64 @@ function appleApiGet(host, requestPath) {
 // Returns { isActive, expirySec, status } or null on failure.
 // status: 1=active, 2=expired, 3=in_billing_retry_period, 4=in_grace_period, 5=revoked
 async function verifyAppleSubscription(originalTransactionId, environment, productId) {
-  const host = environment === 'Sandbox'
-    ? 'api.storekit-sandbox.itunes.apple.com'
-    : 'api.storekit.itunes.apple.com';
+  const hosts = environment === 'Sandbox'
+    ? ['api.storekit-sandbox.itunes.apple.com']
+    : environment === 'Production'
+      ? ['api.storekit.itunes.apple.com']
+      : [
+          'api.storekit.itunes.apple.com',
+          'api.storekit-sandbox.itunes.apple.com',
+        ];
   try {
-    const { status, body } = await appleApiGet(
-      host,
-      `/inApps/v1/subscriptions/${encodeURIComponent(originalTransactionId)}`
-    );
-    if (status !== 200) {
-      console.error('[AppleAPI] status query failed:', status, body);
-      return null;
-    }
-    const parsed = JSON.parse(body);
-    const groups = Array.isArray(parsed.data) ? parsed.data : [];
-    let best = null;
-    for (const group of groups) {
-      const txs = Array.isArray(group.lastTransactions) ? group.lastTransactions : [];
-      for (const tx of txs) {
-        // expiresDate/productId live inside the signedTransactionInfo JWS
-        // payload, not as direct fields on lastTransactions.
-        const payload = parseAppleSignedTransaction(tx.signedTransactionInfo);
-        if (!payload) continue;
-        if (productId && payload.productId && payload.productId !== productId) continue;
-        const txExpiry = Number(payload.expiresDate || 0);
-        if (!best || txExpiry > Number(best.expiresDate || 0)) {
-          best = { expiresDate: payload.expiresDate, status: tx.status };
+    for (const host of hosts) {
+      const { status, body } = await appleApiGet(
+        host,
+        `/inApps/v1/subscriptions/${encodeURIComponent(originalTransactionId)}`
+      );
+      if (status !== 200) {
+        console.error('[AppleAPI] status query failed:', host, status, body);
+        continue;
+      }
+      const parsed = JSON.parse(body);
+      const groups = Array.isArray(parsed.data) ? parsed.data : [];
+      let best = null;
+      for (const group of groups) {
+        const txs = Array.isArray(group.lastTransactions) ? group.lastTransactions : [];
+        for (const tx of txs) {
+          // expiresDate/productId live inside the signedTransactionInfo JWS
+          // payload, not as direct fields on lastTransactions.
+          const payload = parseAppleSignedTransaction(tx.signedTransactionInfo);
+          if (!payload) continue;
+          if (productId && payload.productId && payload.productId !== productId) continue;
+          const txExpiry = Number(payload.expiresDate || 0);
+          if (!best || txExpiry > Number(best.expiresDate || 0)) {
+            best = {
+              appAccountToken: payload.appAccountToken,
+              expiresDate: payload.expiresDate,
+              originalTransactionId: payload.originalTransactionId,
+              productId: payload.productId,
+              transactionId: payload.transactionId,
+              status: tx.status,
+            };
+          }
         }
       }
+      if (!best) continue;
+      const isActive = best.status === 1 || best.status === 4;
+      const expiryMs = Number(best.expiresDate || 0);
+      const expirySec = expiryMs > 0 ? Math.floor(expiryMs / 1000) : 0;
+      return {
+        isActive,
+        appAccountToken: normalizeAppleEntitlementValue(best.appAccountToken),
+        environment: host.includes('sandbox') ? 'Sandbox' : 'Production',
+        expirySec,
+        originalTransactionId: normalizeAppleEntitlementValue(best.originalTransactionId),
+        productId: normalizeAppleEntitlementValue(best.productId),
+        status: best.status,
+        transactionId: normalizeAppleEntitlementValue(best.transactionId),
+      };
     }
-    if (!best) return null;
-    const isActive = best.status === 1 || best.status === 4;
-    const expiryMs = Number(best.expiresDate || 0);
-    const expirySec = expiryMs > 0 ? Math.floor(expiryMs / 1000) : 0;
-    return { isActive, expirySec, status: best.status };
+    return null;
   } catch (e) {
     console.error('[AppleAPI] verify error:', e.message);
     return null;
@@ -225,13 +250,6 @@ function parseAppleSignedTransaction(verificationData) {
   const parts = raw.split('.');
   if (parts.length < 3) return null;
   return decodeBase64UrlJson(parts[1]);
-}
-
-function appleExpirySecondsFromPayload(payload) {
-  if (!payload) return 0;
-  const raw = Number(payload.expiresDate || payload.expirationDate || 0);
-  if (!Number.isFinite(raw) || raw <= 0) return 0;
-  return raw > 100000000000 ? Math.floor(raw / 1000) : Math.floor(raw);
 }
 
 function appleEntitlementKeysFromPayload({
@@ -281,6 +299,83 @@ function appleSubscriptionTypeFromProductId(productId) {
   return null;
 }
 
+function appleLookupTransactionId(user) {
+  if (!user || user.purchasePlatform !== 'ios') return null;
+  const storedTransaction = parseAppleSignedTransaction(user.appleReceiptData);
+  return (
+    normalizeAppleEntitlementValue(user.appleOriginalTransactionId) ||
+    normalizeAppleEntitlementValue(user.appleTransactionId) ||
+    normalizeAppleEntitlementValue(user.purchaseId) ||
+    normalizeAppleEntitlementValue(storedTransaction?.originalTransactionId) ||
+    normalizeAppleEntitlementValue(storedTransaction?.transactionId)
+  );
+}
+
+function isApplePlatformUser(user) {
+  return Boolean(user && user.purchasePlatform === 'ios');
+}
+
+function isAppleSubscriptionUser(user) {
+  return Boolean(appleLookupTransactionId(user));
+}
+
+function hasAuthoritativeAppleVerification(user) {
+  const status = Number(user && user.appleLastVerificationStatus);
+  return (
+    Number(user && user.appleLastVerifiedAt) > 0 &&
+    Number.isInteger(status) &&
+    status >= 1 &&
+    status <= 5
+  );
+}
+
+function applyAppleVerificationToUser(user, verified) {
+  const nowSec = Math.floor(Date.now() / 1000);
+  const expirySec = Number(verified.expirySec || 0);
+  const productId =
+    normalizeAppleEntitlementValue(verified.productId) ||
+    normalizeAppleEntitlementValue(user.productId);
+  const isPremium = verified.isActive === true && expirySec > nowSec;
+
+  user.isPremium = isPremium;
+  user.subscriptionExpiry = expirySec;
+  user.productId = productId;
+  user.subscriptionType =
+    appleSubscriptionTypeFromProductId(productId) ||
+    user.subscriptionType ||
+    null;
+  user.appleOriginalTransactionId =
+    normalizeAppleEntitlementValue(verified.originalTransactionId) ||
+    user.appleOriginalTransactionId ||
+    null;
+  user.appleTransactionId =
+    normalizeAppleEntitlementValue(verified.transactionId) ||
+    user.appleTransactionId ||
+    null;
+  user.appleEnvironment =
+    normalizeAppleEntitlementValue(verified.environment) ||
+    user.appleEnvironment ||
+    null;
+  user.appleLastVerifiedAt = Date.now();
+  user.appleLastVerificationStatus = verified.status;
+  user.appleLastVerificationError = null;
+  user.updatedAt = new Date().toISOString();
+}
+
+async function refreshAppleSubscriptionUser(user) {
+  if (!isAppleSubscriptionUser(user)) return null;
+  const verified = await verifyAppleSubscription(
+    appleLookupTransactionId(user),
+    user.appleEnvironment,
+    null,
+  );
+  if (!verified || !APPLE_SUBSCRIPTION_PRODUCT_IDS.has(verified.productId)) {
+    return null;
+  }
+  applyAppleVerificationToUser(user, verified);
+  return verified;
+}
+
 // ── Subscription Guardian ─────────────────────────────────────
 let _guardianInterval = null;
 
@@ -291,9 +386,35 @@ async function runSubscriptionGuardian() {
   for (const emailKey of Object.keys(users)) {
     const user = users[emailKey];
     if (!user) continue;
-    if (user.isPremium !== true || !user.purchaseToken) continue;
 
     try {
+      if (isApplePlatformUser(user)) {
+        if (!isAppleSubscriptionUser(user)) {
+          user.isPremium = false;
+          user.appleLastVerificationError = 'missing_transaction_identity';
+          user.updatedAt = new Date().toISOString();
+          changed = true;
+          continue;
+        }
+        const verified = await refreshAppleSubscriptionUser(user);
+        if (verified) {
+          console.log(
+            `[Guardian] Apple user ${user.id} entitlement=${user.isPremium} ` +
+            `expiry=${new Date(user.subscriptionExpiry * 1000).toISOString()}`
+          );
+          changed = true;
+        } else if (!hasAuthoritativeAppleVerification(user)) {
+          // Never preserve a legacy entitlement that was created only from a
+          // client-estimated or locally decoded expiry.
+          user.isPremium = false;
+          user.appleLastVerificationError = 'authoritative_verification_required';
+          user.updatedAt = new Date().toISOString();
+          changed = true;
+        }
+        continue;
+      }
+
+      if (user.isPremium !== true || !user.purchaseToken) continue;
       const verified = await verifyGooglePlaySubscription(user.purchaseToken);
       const stillActive = verified && verified.isEntitlementActive && verified.expiryMs > Date.now();
       const newExpirySec = verified ? Math.floor(verified.expiryMs / 1000) : 0;
@@ -1034,13 +1155,30 @@ app.get('/api/groups/:gid/permissions', (req, res) => {
 
 // ── Voice Quota ──────────────────────────────────────────────
 
-app.get('/api/voice/can-use', (req, res) => {
+app.get('/api/voice/can-use', async (req, res) => {
   const authHeader = req.headers.authorization || '';
   const userId = authHeader.replace('Bearer ', '').trim();
   if (!userId) return res.status(401).json({ error: 'Unauthorized' });
 
   const users = load('users') || {};
-  const user = Object.values(users).find(u => u.id === userId);
+  const userEntry = Object.entries(users).find(([, candidate]) => candidate.id === userId);
+  let user = userEntry && userEntry[1];
+  if (userEntry && isApplePlatformUser(user)) {
+    if (!isAppleSubscriptionUser(user)) {
+      user.isPremium = false;
+      save('users', users);
+    }
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (isAppleSubscriptionUser(user) && (user.subscriptionExpiry || 0) <= nowSec + 60) {
+      const verified = await refreshAppleSubscriptionUser(user);
+      if (verified) save('users', users);
+      if (!verified && !hasAuthoritativeAppleVerification(user)) {
+        user.isPremium = false;
+        save('users', users);
+      }
+      user = users[userEntry[0]];
+    }
+  }
   const nowSec = Math.floor(Date.now() / 1000);
   const isPremium = user && user.isPremium === true && (user.subscriptionExpiry || 0) > nowSec;
 
@@ -1050,13 +1188,30 @@ app.get('/api/voice/can-use', (req, res) => {
   res.json({ canUse: isPremium || count < limit, isPremium, count, limit });
 });
 
-app.post('/api/voice/record', (req, res) => {
+app.post('/api/voice/record', async (req, res) => {
   const authHeader = req.headers.authorization || '';
   const userId = authHeader.replace('Bearer ', '').trim();
   if (!userId) return res.status(401).json({ error: 'Unauthorized' });
 
   const users = load('users') || {};
-  const user = Object.values(users).find(u => u.id === userId);
+  const userEntry = Object.entries(users).find(([, candidate]) => candidate.id === userId);
+  let user = userEntry && userEntry[1];
+  if (userEntry && isApplePlatformUser(user)) {
+    if (!isAppleSubscriptionUser(user)) {
+      user.isPremium = false;
+      save('users', users);
+    }
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (isAppleSubscriptionUser(user) && (user.subscriptionExpiry || 0) <= nowSec + 60) {
+      const verified = await refreshAppleSubscriptionUser(user);
+      if (verified) save('users', users);
+      if (!verified && !hasAuthoritativeAppleVerification(user)) {
+        user.isPremium = false;
+        save('users', users);
+      }
+      user = users[userEntry[0]];
+    }
+  }
   const nowSec = Math.floor(Date.now() / 1000);
   const isPremium = user && user.isPremium === true && (user.subscriptionExpiry || 0) > nowSec;
 
@@ -1078,6 +1233,71 @@ app.post('/api/voice/record', (req, res) => {
 
 // ── Subscription ──────────────────────────────────────────────
 
+// App Store Server Notifications V2 endpoint. The notification payload is
+// decoded only to locate the subscription; entitlement changes are applied
+// exclusively after an authoritative App Store Server API lookup succeeds.
+app.post('/api/subscription/apple/notifications', async (req, res) => {
+  const signedPayload = normalizeAppleEntitlementValue(req.body && req.body.signedPayload);
+  const notification = parseAppleSignedTransaction(signedPayload);
+  if (!notification) {
+    return res.status(400).json({ error: 'Invalid signedPayload.' });
+  }
+
+  // Apple's TEST notification intentionally carries no transaction.
+  if (notification.notificationType === 'TEST') {
+    return res.json({ ok: true, test: true });
+  }
+
+  const notificationData = notification.data || {};
+  const transactionPayload = parseAppleSignedTransaction(
+    notificationData.signedTransactionInfo,
+  );
+  const originalTransactionId = normalizeAppleEntitlementValue(
+    transactionPayload && transactionPayload.originalTransactionId,
+  );
+  const productId = normalizeAppleEntitlementValue(
+    transactionPayload && transactionPayload.productId,
+  );
+  const environment =
+    normalizeAppleEntitlementValue(transactionPayload && transactionPayload.environment) ||
+    normalizeAppleEntitlementValue(notificationData.environment);
+
+  if (!originalTransactionId || !APPLE_SUBSCRIPTION_PRODUCT_IDS.has(productId)) {
+    return res.status(400).json({ error: 'Missing or unsupported Apple transaction.' });
+  }
+
+  const users = load('users') || {};
+  const owner = findAppleEntitlementOwner(users, [
+    originalTransactionId,
+    normalizeAppleEntitlementValue(transactionPayload && transactionPayload.transactionId),
+  ]);
+  if (!owner) {
+    // The transaction has not been linked to an app account yet. A later
+    // purchase/restore sync will establish ownership and query Apple again.
+    return res.json({ ok: true, matched: false });
+  }
+
+  const verified = await verifyAppleSubscription(
+    originalTransactionId,
+    environment,
+    productId,
+  );
+  if (!verified) {
+    // A non-2xx response asks Apple to retry the notification later.
+    return res.status(503).json({ error: 'Apple verification unavailable.' });
+  }
+
+  applyAppleVerificationToUser(owner.user, verified);
+  owner.user.appleEnvironment = environment || owner.user.appleEnvironment || null;
+  save('users', users);
+  return res.json({
+    ok: true,
+    matched: true,
+    isPremium: owner.user.isPremium === true,
+    subscriptionExpiry: owner.user.subscriptionExpiry || 0,
+  });
+});
+
 app.patch('/api/subscription/sync', async (req, res) => {
   const authHeader = req.headers.authorization || '';
   const userId = authHeader.replace('Bearer ', '').trim();
@@ -1090,15 +1310,12 @@ app.patch('/api/subscription/sync', async (req, res) => {
   const {
     isPremium,
     subscriptionType,
-    subscriptionExpiry,
     purchaseToken,
     platform,
     productId,
     purchaseId,
     verificationData,
-    isRestore,
     appleOriginalTransactionId,
-    appAccountToken,
   } = req.body;
   const emailKey = user.email;
 
@@ -1184,7 +1401,8 @@ app.patch('/api/subscription/sync', async (req, res) => {
     let appleVerificationStatus = null;
     let verifiedProductId = effectiveProductId;
     if (appleVerified) {
-      if (!appleVerified.isActive) {
+      const nowSec = Math.floor(Date.now() / 1000);
+      if (!appleVerified.isActive || appleVerified.expirySec <= nowSec) {
         return res.status(403).json({
           code: 'APPLE_SUBSCRIPTION_EXPIRED',
           error: 'Subscription has expired.',
@@ -1193,24 +1411,28 @@ app.patch('/api/subscription/sync', async (req, res) => {
       expirySec = appleVerified.expirySec;
       appleVerificationStatus = appleVerified.status;
       verifiedProductId = appleVerified.productId || effectiveProductId;
+      const verifiedAppAccountToken = normalizeAppleEntitlementValue(
+        appleVerified.appAccountToken,
+      );
+      const expectedAppAccountToken = appleAppAccountTokenForUserId(userId);
+      if (
+        verifiedAppAccountToken &&
+        verifiedAppAccountToken !== expectedAppAccountToken &&
+        (!entitlementOwner || entitlementOwner.user.id !== userId)
+      ) {
+        return res.status(403).json({
+          code: 'APPLE_SUBSCRIPTION_ACCOUNT_MISMATCH',
+          error: 'Apple subscription belongs to a different app account.',
+        });
+      }
     } else {
-      // Fallback only to Apple's signed transaction expiry. Never trust the
-      // client-estimated subscriptionExpiry for iOS entitlement duration.
-      const appleExpirySec = appleExpirySecondsFromPayload(appleTransactionPayload);
-      const nowSec = Math.floor(Date.now() / 1000);
-      if (appleExpirySec <= 0) {
-        return res.status(403).json({
-          code: 'APPLE_SUBSCRIPTION_CANNOT_VERIFY',
-          error: 'Unable to verify Apple subscription expiry.',
-        });
-      }
-      expirySec = appleExpirySec;
-      if (expirySec <= nowSec) {
-        return res.status(403).json({
-          code: 'APPLE_SUBSCRIPTION_EXPIRED',
-          error: 'Subscription has expired.',
-        });
-      }
+      // The JWS payload above is useful for locating the Apple transaction,
+      // but this server does not treat a merely decoded (unverified) payload
+      // as proof of entitlement. Fail closed until Apple can confirm it.
+      return res.status(503).json({
+        code: 'APPLE_SUBSCRIPTION_CANNOT_VERIFY',
+        error: 'Apple subscription verification is temporarily unavailable.',
+      });
     }
 
     users[emailKey] = {
@@ -1232,9 +1454,12 @@ app.patch('/api/subscription/sync', async (req, res) => {
       appleTransactionKey: transactionKey || user.appleTransactionKey || null,
       appleReceiptHash: receiptHash || user.appleReceiptHash || null,
       appAccountToken:
-        normalizeAppleEntitlementValue(appAccountToken) || user.appAccountToken || null,
+        normalizeAppleEntitlementValue(appleVerified.appAccountToken) ||
+        user.appAccountToken ||
+        null,
       appleReceiptData: verificationData || user.appleReceiptData || null,
-      appleEnvironment: environment || user.appleEnvironment || null,
+      appleEnvironment:
+        appleVerified.environment || environment || user.appleEnvironment || null,
       appleLastVerifiedAt: Date.now(),
       appleLastVerificationStatus: appleVerificationStatus,
       appleLastVerificationError: null,
@@ -1278,12 +1503,6 @@ app.post('/api/subscription/rebind', async (req, res) => {
       error: 'The transfer link is invalid or expired. Please retry the purchase.',
     });
   }
-  if (record.boundUserId === userId) {
-    // 自己绑在自己身上：无需转移，直接恢复。
-    deleteRebindToken(req.body.rebindToken);
-    return res.json({ ok: true, isPremium: true });
-  }
-
   const originalTransactionId = record.appleOriginalTransactionId;
   if (!originalTransactionId) {
     deleteRebindToken(req.body.rebindToken);
@@ -1291,9 +1510,7 @@ app.post('/api/subscription/rebind', async (req, res) => {
   }
 
   // 守底线：换绑前必须确认订阅确实处于有效期内。过期订阅不允许转移。
-  // 行为与 sync 保持一致：优先用真实 Apple App Store Server API 验证；
-  // 当 Apple API 不可用（网络抖动 / 凭证缺失返回 null）时，回退到本地 JWS
-  // 判断（用 token 里存的 verificationData 重新解析 expiresDate）。
+  // 行为与 sync 保持一致：必须用真实 Apple App Store Server API 验证。
   const appleVerified = await verifyAppleSubscription(
     originalTransactionId,
     record.environment,
@@ -1302,7 +1519,8 @@ app.post('/api/subscription/rebind', async (req, res) => {
   let expirySec;
   let verifiedProductId = record.productId;
   if (appleVerified) {
-    if (!appleVerified.isActive) {
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (!appleVerified.isActive || appleVerified.expirySec <= nowSec) {
       deleteRebindToken(req.body.rebindToken);
       return res.status(403).json({
         code: 'APPLE_SUBSCRIPTION_EXPIRED',
@@ -1312,18 +1530,11 @@ app.post('/api/subscription/rebind', async (req, res) => {
     expirySec = appleVerified.expirySec;
     verifiedProductId = appleVerified.productId || record.productId;
   } else {
-    // Fallback to local JWS judgement when Apple API is unavailable.
-    const fallbackPayload = parseAppleSignedTransaction(record.verificationData);
-    const fallbackExpiry = appleExpirySecondsFromPayload(fallbackPayload);
-    expirySec = fallbackExpiry > 0 ? fallbackExpiry : 0;
-    const nowSec = Math.floor(Date.now() / 1000);
-    if (expirySec <= nowSec) {
-      deleteRebindToken(req.body.rebindToken);
-      return res.status(403).json({
-        code: 'APPLE_SUBSCRIPTION_EXPIRED',
-        error: 'Subscription has expired.',
-      });
-    }
+    deleteRebindToken(req.body.rebindToken);
+    return res.status(503).json({
+      code: 'APPLE_SUBSCRIPTION_CANNOT_VERIFY',
+      error: 'Apple subscription verification is temporarily unavailable.',
+    });
   }
 
   // 1) 清空原账号 A 的 Apple 绑定字段并降级（保留身份/邮箱/purchaseToken）。
@@ -1367,8 +1578,9 @@ app.post('/api/subscription/rebind', async (req, res) => {
     appleTransactionKey: originalTransactionId,
     appleReceiptHash: appleReceiptHash(record.verificationData),
     appleReceiptData: record.verificationData || null,
-    appleEnvironment: record.environment || null,
-    appAccountToken: null,
+    appleEnvironment: appleVerified.environment || record.environment || null,
+    appAccountToken:
+      normalizeAppleEntitlementValue(appleVerified.appAccountToken) || null,
     appleLastVerifiedAt: Date.now(),
     appleLastVerificationStatus: appleVerified ? appleVerified.status : null,
     appleLastVerificationError: null,
@@ -1391,14 +1603,30 @@ app.post('/api/subscription/rebind', async (req, res) => {
   });
 });
 
-app.get('/api/subscription/status', (req, res) => {
+app.get('/api/subscription/status', async (req, res) => {
   const authHeader = req.headers.authorization || '';
   const userId = authHeader.replace('Bearer ', '').trim();
   if (!userId) return res.status(401).json({ error: 'Unauthorized' });
 
   const users = load('users') || {};
-  const user = Object.values(users).find(u => u.id === userId);
-  if (!user) return res.status(404).json({ error: 'User not found' });
+  const userEntry = Object.entries(users).find(([, candidate]) => candidate.id === userId);
+  if (!userEntry) return res.status(404).json({ error: 'User not found' });
+  const [, user] = userEntry;
+  if (isApplePlatformUser(user)) {
+    const verified = isAppleSubscriptionUser(user)
+      ? await refreshAppleSubscriptionUser(user)
+      : null;
+    if (verified) {
+      save('users', users);
+    } else if (!hasAuthoritativeAppleVerification(user)) {
+      user.isPremium = false;
+      user.appleLastVerificationError = isAppleSubscriptionUser(user)
+        ? 'authoritative_verification_required'
+        : 'missing_transaction_identity';
+      user.updatedAt = new Date().toISOString();
+      save('users', users);
+    }
+  }
 
   const nowSec = Math.floor(Date.now() / 1000);
   const isPremium = user.isPremium === true && (user.subscriptionExpiry || 0) > nowSec;
@@ -1632,6 +1860,13 @@ app.get('/health', (req, res) => res.json({
   status: 'ok',
   uptime: process.uptime(),
   wsClients: wss.clients.size,
+  membershipRevision: 'apple-authoritative-v2',
+  appleSubscriptionVerificationConfigured: Boolean(
+    process.env.APPLE_ISSUER_ID &&
+    process.env.APPLE_KEY_ID &&
+    process.env.APPLE_BUNDLE_ID &&
+    process.env.APPLE_PRIVATE_KEY
+  ),
 }));
 
 server.listen(PORT, '0.0.0.0', () => {
